@@ -56,7 +56,9 @@ def strip_brackets(text: str) -> str:
 
 
 def make_summary(spell: dict) -> str:
-    first = re.split(r"[。；]", spell["description"], maxsplit=1)[0]
+    # 取第一句够长的，避免「仪式可施」这种开头
+    parts = [part.strip() for part in re.split(r"[。；]", spell["description"]) if part.strip()]
+    first = next((part for part in parts if len(part) >= 10), parts[0] if parts else "")
     first = strip_brackets(first).strip()
     label = LEVEL_LABEL.get(spell["level"], f"{spell['level']} 环")
     summary = f"{label}·{spell['school']}：{first}"

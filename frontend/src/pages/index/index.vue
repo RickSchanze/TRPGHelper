@@ -288,7 +288,8 @@ onShow(() => {
 
   .card-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    /* PC 上最多两张一行 */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
 

@@ -850,7 +850,7 @@
               <text class="muted">法术加载失败，点这里重试</text>
             </view>
             <template v-else>
-              <view class="bg-block-title">戏法</view>
+              <view class="bg-block-title">戏法 · 选 {{ cantripLimit }} 个</view>
               <view class="skill-grid">
                 <view
                   v-for="row in cantripRows"
@@ -866,7 +866,7 @@
                 已选 {{ draft.selectedCantrips.length }} / {{ cantripLimit }}
               </view>
 
-              <view class="bg-block-title">1 环法术</view>
+              <view class="bg-block-title">1 环法术 · 选 {{ spellLimit }} 个</view>
               <view class="spell-list">
                 <view
                   v-for="row in spellRows1"
@@ -2784,13 +2784,8 @@ const spellsReady = computed(
 )
 const spellHintText = computed(() => {
   const known = classOption.value?.spellsKnown ?? 0
-  if (known > 0) {
-    return classOption.value?.preparedStat
-      ? `戏法 ${cantripLimit.value} 个，1 环 ${spellLimit.value} 个（法术书）`
-      : `戏法 ${cantripLimit.value} 个，1 环 ${spellLimit.value} 个`
-  }
-
-  return `戏法 ${cantripLimit.value} 个，1 环准备 ${spellLimit.value} 个`
+  const tail = known > 0 && classOption.value?.preparedStat ? '（法术书）' : ''
+  return `下面是可选池：戏法挑 ${cantripLimit.value} 个、1 环挑 ${spellLimit.value} 个${tail}`
 })
 
 const grantedLanguages = computed(() => raceOption.value?.languages ?? [])
@@ -5341,6 +5336,16 @@ function scrollTop(): void {
 @media (min-width: 900px) {
   .page {
     max-width: 860px;
+  }
+
+  /* PC 上卡片最多两张一行 */
+  .class-list,
+  .subclass-list,
+  .race-list,
+  .subrace-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 
   .hero {
