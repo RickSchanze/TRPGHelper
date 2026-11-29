@@ -1,0 +1,180 @@
+# 交接文档（2026-11-29）
+
+> 给下一次会话的入口文档：现状、怎么跑、待办和坑。内容以 `data/*.xlsx` 为准，
+> 改完 xlsx 重启后端即同步；配图和工具都在仓库里。
+
+## 一句话现状
+
+车卡流程的职业内容齐了：**12 个 PHB 职业、40 个子职、580 条关键词、7 个新职业的 1-20 级详情页全部写完并关键词化**；
+其中 474 条职业 / 规则 / 种族类词条已按 5E 不全书重审一遍：`content` 都是完整讲解（触发时机 / 数值 / 限制），
+顺手修掉十几处名称与机制不符的旧文案（如「幻象真实」改成 10 级的「幻象自我」）。
+车卡流程补了「选择法术」：**6 个 1 级就施法的职业共 183 条法术**（戏法 + 1 环），
+已知制 / 准备制 / 法师法术书三种选法都按 5E 算好名额；84 个唯一法术名各自成词条，点名字弹窗看完整效果。
+**12 个职业和 40 个子职的配图全部出齐**（本地 Z-Image Turbo，电影剧照写实风，1200×674），
+`data/*.xlsx` 里的 `imageUrl` 与文件名一一对应，52 张图都已就位。
+本轮工作**已全部提交并推送**到 `origin/main`：`6771370`（关键词重审 + 配图 + 子职收口）→
+`caed356`（1 级法术选择 + 法术名词条）→ `5b8b481`（法术译名校正 + PC 两列）。工作区干净，下次从这里接着做，先看「待办」。
+
+## 怎么跑
+
+```powershell
+# 后端（内容同步 + API）
+dotnet run --project src/TRPGHelper.Api            # http://localhost:5080，/health、/scalar/v1
+
+# H5 前端
+cd frontend; npm install; npm run dev:h5           # http://localhost:5173
+
+# 管理台
+cd admin; npm install; npm run dev                 # http://localhost:5174
+```
+
+本地生图（ComfyUI，`D:\AI\ComfyUI`）：
+
+```powershell
+& 'D:\AI\ComfyUI\python_embeded\python.exe' -s 'D:\AI\ComfyUI\ComfyUI\main.py' --windows-standalone-build --port 8188
+```
+
+上次会话结束时服务都停了（5080/5173/5174/8188 都没在跑），下次从上面的命令重新拉起即可。
+
+## 数据与管线
+
+| 文件 | 内容 |
+| --- | --- |
+| `data/职业.xlsx` | 12 个职业：描述、生命骰、主要属性、豁免、熟练、技能选项、`imageUrl` |
+| `data/子职.xlsx` | 40 个子职：描述、`imageUrl`、accent、`features`（按等级的带 `[关键词]` 文本） |
+| `data/职业等级.xlsx` | 各职业 1-20 级成长（详情弹窗用），旧 5 职业 + 新 7 职业共 282 行 |
+| `data/装备.xlsx` | 护甲 / 武器 / `kits`（目前只有 5 个旧职业的起始套装） |
+| `data/关键词*.xlsx` | 按分类拆文件：法术 / 职业 / 属性 / 规则 / 战斗 / 种族 / 阵营 / 背景 / 技能 / 怪物 / 地形 |
+| `tools/keyword_copy.json` | 580 条关键词文案的手写准稿（`summary` + `content`，含全部法术名与施法术语），是词条文字的唯一来源 |
+| `frontend/src/static/classes/*.jpg` | 职业卡图，1200×674 |
+| `frontend/src/static/subclasses/*.jpg` | 子职卡图，1200×674 |
+
+启动后端时 `ContentLoader` 会把 `data/` 整份同步进 SQLite；所以**改完 xlsx 重启后端**才生效。
+管理台改内容后要点「概览 → 导出内容到 data/」写回文件，否则下次启动会被 xlsx 覆盖。
+
+改词条文案的正确姿势：改 `tools/keyword_copy.json` → `python tools/apply_keyword_copy.py`
+（`--check` 先看差异）→ 重启后端。它也会处理词条改名（脚本里的 `RENAMES`）并同步其它表里的 `[旧名]` 引用。
+
+## 配图风格与命名（已确定）
+
+- 统一用本地 Z-Image Turbo 出「电影剧照」写实风（`generate_class_art.py --engine zimage --styles 电影剧照`），候选 seed 从 20261128 起
+- 出图套路：`--count 8` 出候选 → 看 `.tmp/art/<class>-<tag>/_sheet.png` 挑一张 → `fit_class_art.py` 裁成 1200×674 写进 `frontend/src/static/`
+- 职业图文件名故意带后缀，避免浏览器缓存（`ranger-forest.jpg` / `fighter-warrior.jpg` / `monk-warrior.jpg` / `druid-circle.jpg`）；
+  其余职业直接用 `<classId>.jpg`（这些名字以前没被访问过，不会撞缓存）
+- 圣武士三个子职用同一张底图做图生图（`--init/--denoise`），脸和甲保持同一角色
+- **2026-11-29 已把 12 职业 + 40 子职全部出齐**（52 张），提示词都在 `ZIMAGE_PROMPTS` 里，键名 = 职业 id / `<职业id>-<子职id>`
+- 几个当下的取向：法师系走「长袍 + 尖帽 + 符文」；牧师七领域靠场景区分（营帐治疗 / 书库 / 火把游行 / 森林 / 风暴崖 / 小巷幻影 / 战阵）；
+  术士两系一火一彩；邪术师三系分别是地狱火 / 水下触手 / 妖精石阵；野蛮人两条道是狂战（双斧赤膊）与图腾（熊皮兜帽 + 图腾柱）
+- 只有 `bard` 的乐器不太听话：Z-Image 不认识鲁特琴，出的是现代吉他形状，但整体可读，先用着
+
+## 本次会话完成的事
+
+1. **圣武士、游侠、战士、武僧、德鲁伊**：职业图和子职图（本地 Z-Image，电影剧照写实风），子职内容按 5E 不全书写入
+2. **补齐 7 个职业的文字**：野蛮人 / 吟游诗人 / 牧师 / 游荡者 / 术士 / 邪术师 / 法师，含 27 个子职
+3. **全面关键词化**：新职业和子职的 `description` / `features` 全部括成 `[关键词]`；连同子职名与等级表特性共新增约 190 条词条（ID 002001xx 段），总词条 **474**
+4. **详情页**：7 个新职业的 1-20 级成长写入 `职业等级.xlsx`（155 行，含子职节点），并关键词化
+5. **关键词全面重审**（2026-11-29）：474 条 `content` 全部重写成完整讲解——触发时机（被动/动作/附赠/反应/休息）、
+   具体数值（距离、骰子、次数、豁免与恢复）、限制与例外；`summary` 统一成一句话结论。修掉的问题包括：
+   - 名称与机制不符：`幻象真实` → `幻象自我`（10 级 Illusory Self，14 级才是 `幻象现实`）
+   - 数值/机制错：荒野变形短休回满、狂暴 1 分钟且只长休恢复、黎明之光体质豁免、风暴之怒不在室内/地下、
+     `斗篷之影` 持续到你下回合结束且消耗引导神力、破胆斥喝没有重复豁免、月华之光 40 尺高 …
+   - 14 组「同一等级行两个特性共用一句 summary」的错位（切割话语/额外熟练、元素亲和/龙族韧性等）
+   - 术语统一：吟游激励、灵力点、力竭（不再写诗人激励 / 术法点 / 疲劳）
+6. **车卡流程按规则收口子职步骤**：只有 1 级就获得子职的职业（牧师 / 术士 / 邪术师）才在车卡时要求选子职；
+   德鲁伊、法师（2 级）和其余 7 个职业（3 级）整个「选择子职」步骤都不再出现。
+   H5 / App 步骤条右上角有「开发者模式」开关（`#ifndef MP-WEIXIN`，小程序构建里不存在），
+   打开后子职步骤回到流程，方便看卡片与配图效果。
+7. **工具**（都在 `tools/`，幂等，尽量带 `--check`）：
+   - `keyword_copy.json` + `apply_keyword_copy.py`：词条文案准稿与写回工具（本轮新增）
+   - `build_remaining_classes.py`：追加 7 职业 + 27 子职文字
+   - `build_class_keywords.py`：把特性名括成关键词并按首现行自动生成词条
+   - `build_class_levels.py`：生成 1-20 级成长 + 等级表用到的词条
+   - `generate_class_art.py`：本地 ComfyUI 出图（`--engine zimage` 写实 / `--engine illustrious` 二次元，`--count` 多 seed，`--init/--denoise` 图生图）
+   - `fit_class_art.py`：把候选图裁成 1200×674 jpg 并覆盖到 static
+   - 更早的：`build_race_content.py`、`build_creation_keywords.py`、`build_background_detail.py`、`build_equipment_kits.py`
+
+8. **配图全部出齐**（2026-11-29 第二轮）：野蛮人 3/3、吟游诗人 3/3、牧师 8/8、游荡者 4/4、术士 3/3、邪术师 4/4、法师 9/9，
+   连同前 5 个职业共 **52 张**（12 职业 + 40 子职），全部 1200×674，`imageUrl` 与文件名一一对应、已核对无缺。
+   提示词一次写进 `ZIMAGE_PROMPTS`（键名 = 职业 id / `<职业id>-<子职id>`），以后加职业照抄这套键名即可。
+
+9. **1 级法术选择**：新增 `data/法术.xlsx`（183 条，6 个职业 × 戏法 + 1 环）与 /api/generator/spells 接口；
+   法术直接并进「技能与特性」步骤（不单独占一步），1 级不施法的职业在那一块不出现。
+   名额：吟游诗人 2 戏法 / 4 已知、术士 4 / 2、邪术师 2 / 2、牧师 3 戏法 / 感知+1 准备、德鲁伊 2 / 感知+1、
+   法师 3 戏法 / 6 条法术书（另提示每长休可准备 智力+1 个）。卡面「法术」区按环阶列出。
+   法术文案在 `tools/spell_data/<classId>.json`，改完跑 `python tools/build_spells.py`；译名已跨职业统一
+   （颤栗之触 / 克敌先击 / 毒气喷涌 / 治愈真言 / 脚底抹油 / 迷幻手稿 / 巫术箭 / 雷鸣波 / 化兽为友 / 魅惑类人）。
+   讲解里 577 处 `[关键词]`，为此补了 28 条术语词条（专注 / 升环 / 戏法 / 法术攻击 / 仪式 / 掩护 / 动作 /
+   附赠动作 / 反应 / 免疫 / 隐形 / 失能 / 目盲 / 耳聋 / 中毒 / 昏迷 / 类人 / 妖精 / 元素 / 九种伤害类型…），
+   总词条 **502**。批量括词用 `python tools/bracket_spells.py`，同形词误括用 `fix_spell_brackets.py` 修。
+   另外 84 个去重后的法术名各自也是词条（`tools/build_spell_keywords.py`；已存在的 6 个手写词条不覆盖），
+   点法术名弹窗显示「环阶｜学派｜施法时间｜距离｜成分｜持续时间 + 完整效果」，总词条 **580**；
+   车卡面板和卡面都按 `[法术名]` 渲染，`KeywordText` 新增 `stop` 开关让点名字只弹窗、不误触选中。
+10. **步骤说明不再显示**：前端各面板顶部那段长说明已删（`create.vue` 里 8 处 `currentStep.description`），
+   `data/车卡流程.xlsx` 的 description 也清空；每一步只留一行短提示（例如「自选 2 项技能」「已选 1 / 2」）。
+
+11. **法术译名校正 + PC 两列**（2026-11-29 收尾，`5b8b481`）：对照 5E 不全书的职业法术列表改了 15 处译名
+   （抵抗术 / 疗伤术 / 致伤术 / 光导箭 / 虔诚护盾 / 云雾术 / 燃火术 / 荆棘之鞭 / 繁彩球 / 易容术 / 寻获魔宠 /
+   浮碟术 / 净化饮食 / 侦测毒性和疾病 / 造水枯水术），跨职业同名法术合并，唯一法术名 86 → **84**、词条 **580**；
+   映射与正文 / 词条引用同步由 `tools/fix_spell_names.py` 完成。法术池提示改成讲清「可选池、只能选 N 个」，
+   分组标题带「选 N 个」。PC（≥900px）下卡库与车卡里的职业 / 子职 / 种族列表改成最多两列网格。
+
+## 待办
+
+本轮改动已全部提交并推送（`6771370` / `caed356` / `5b8b481`），`git status` 干净，没有遗留未推送的东西。
+`dotnet test tests/TRPGHelper.Tests` 已跑过：45/45 通过；`npm run build:h5` 与 `npm run build:mp-weixin` 都能过。
+下面按优先级列还没做的：
+
+### 优先级 1：补起始装备
+
+`build_equipment_kits.py` 里的 `KITS` 只配了 fighter / ranger / monk / druid / paladin。
+其余职业现在走到「起始装备」会直接跳过（kits 为空时 `equipmentReady` 返回 true），
+要按 5E 不全书给它们补套装（每个职业 2 套），再重跑脚本、重启后端。
+
+### 优先级 2：继续补词条覆盖面
+
+关键词现在 580 条：`关键词.法术.xlsx` 114 条 = 84 个唯一法术名（戏法 + 1 环全在）+ 30 条施法术语。
+缺的是**高环法术（2-9 环）**和子职白送的「圣誓法术 / 领域法术 / 特性法术」——目前多是纯文字，点了不会弹窗。
+补法：查 5E 不全书 → 在 `tools/keyword_copy.json` 里加 key/summary/content →
+`apply_keyword_copy.py` 写回（注意 ID 与 key 全局唯一；新词条要先在 xlsx 里补一行）。
+同理可补状态词（中毒、力竭、隐形之外还缺）与常见怪物词条。
+
+### 优先级 3：润色 `content` 的「教学感」
+
+这轮 `content` 已经补齐数值与限制，但风格偏「规则摘要」。如果想让第一次玩 DND 的人更容易懂，
+可以给高频词（优势、豁免、偷袭、法术位）加一句具体情景例子，仍写在 `keyword_copy.json` 里。
+
+### 优先级 4（可选）
+
+- `ClassDetailModal.vue` 底部还写着「子职（武术范型…）暂未接入」；等级表里已经写了子职节点，可以考虑改成真正的子职入口
+- 法系职业（牧师 7 领域、法师 8 学派）目前只有文字和色块，出图时建议统一风格
+
+## 约定与坑
+
+- **关键词全局唯一**：key 和 id 都不能重复（跨分类文件也算）。重复会让后端启动直接抛 `ContentException`，启动失败。自动生成词条前先读所有 `data/关键词*.xlsx` 的 key。
+- **子职等级**：写在前端 `create.vue` 的 `SUBCLASS_LEVEL`（牧师/术士/邪术师 1 级、德鲁伊/法师 2 级、其余 3 级）。
+  加新职业时要在这里补一行，否则默认按 3 级处理。开发者模式开关用 `#ifndef MP-WEIXIN` 包住，别让小程序带上。
+- **关键词 summary 不能有方括号**（加载器校验），content 可以有。
+- **图片换名防缓存**：浏览器按 URL 缓存静态图，覆盖同名文件后页面可能一直显示旧图；换新文件名 + 改 `imageUrl` 最稳（游侠、战士、武僧、德鲁伊的职业图都是这么处理的）。
+- **生成图尺寸**：sd 出图 1344×768，用 `fit_class_art.py` 居中裁成 1200×674 jpg 再放 static。
+- **不要手写关键词 ID 续号**：`openpyxl` 遍历时用 `.value` 取单元格值，别 `str(cell)`（会把 `<Cell ...>` 当 id）。
+- **等级行去重**用 `(classId, level, title)` 三元组比较，别拿带 description 的四元组和三元组比。
+- **测试与后端冲突**：后端跑着时 `dotnet test` 会因 dll 被锁失败；先停后端，或用 `dotnet test --no-build`（数据改动不需要重新编译）。
+- **出图时别跑吃 GPU 的游戏**：2026-11-29 边玩高负载游戏边生成，ComfyUI 中途直接退出（后续请求 `WinError 10061` 连接被拒），
+  这一轮图腾武士 8 张一张没写出来。生成前先确认 8188 活着、显存空着，跑完再回游戏。
+- **工具和临时产物**：一次性脚本放 `tools/`，不要放 `.tmp/`（`.tmp/` 只放候选图和临时导出，已 gitignore）。
+- **职业卡/子职卡图** 1200×674，`imageUrl` 用 `/static/...` 路径。
+
+## 快速验证
+
+```powershell
+# 职业 / 子职数量
+Invoke-RestMethod http://localhost:5080/api/generator/classes?systemCode=dnd5e | Select-Object -ExpandProperty Count   # 12
+(Invoke-RestMethod 'http://localhost:5080/api/generator/subclasses?systemCode=dnd5e&classId=wizard').Count              # 8
+
+# 等级详情
+(Invoke-RestMethod 'http://localhost:5080/api/classes/barbarian/levels').features | Measure-Object                     # 22 条
+
+# 测试（先停后端，或 --no-build）
+dotnet test tests/TRPGHelper.Tests --no-build
+```
+
