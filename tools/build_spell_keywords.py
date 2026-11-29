@@ -34,13 +34,32 @@ CATEGORY = "法术"
 CATEGORY_CODE = "001"
 KEYWORD_FILE = os.path.join(DATA, f"关键词.{CATEGORY}.xlsx")
 
-LEVEL_LABEL = {0: "戏法", 1: "1 环", 2: "2 环", 3: "3 环", 4: "4 环", 5: "5 环"}
+LEVEL_LABEL = {
+    0: "戏法",
+    1: "1 环",
+    2: "2 环",
+    3: "3 环",
+    4: "4 环",
+    5: "5 环",
+    6: "6 环",
+    7: "7 环",
+    8: "8 环",
+    9: "9 环",
+}
 
 
 def collect_spells() -> "collections.OrderedDict[str, dict]":
     spells: "collections.OrderedDict[str, dict]" = collections.OrderedDict()
     for path in sorted(glob.glob(os.path.join(SPELL_DIR, "*.json"))):
         data = json.load(open(path, encoding="utf-8"))
+        if "spells" in data:
+            # 高环法术：每项自带 level 字段（tools/spell_data/expanded.json）
+            for spell in data["spells"]:
+                item = dict(spell)
+                name = item["name"]
+                if name not in spells or len(item["description"]) > len(spells[name]["description"]):
+                    spells[name] = item
+            continue
         for level, group in ((0, "cantrips"), (1, "spells1")):
             for spell in data.get(group, []):
                 item = dict(spell)

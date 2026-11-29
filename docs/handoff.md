@@ -5,15 +5,18 @@
 
 ## 一句话现状
 
-车卡流程的职业内容齐了：**12 个 PHB 职业、40 个子职、580 条关键词、7 个新职业的 1-20 级详情页全部写完并关键词化**；
+车卡流程的职业内容齐了：**12 个 PHB 职业、40 个子职、654 条关键词、7 个新职业的 1-20 级详情页全部写完并关键词化**；
 其中 474 条职业 / 规则 / 种族类词条已按 5E 不全书重审一遍：`content` 都是完整讲解（触发时机 / 数值 / 限制），
 顺手修掉十几处名称与机制不符的旧文案（如「幻象真实」改成 10 级的「幻象自我」）。
 车卡流程补了「选择法术」：**6 个 1 级就施法的职业共 183 条法术**（戏法 + 1 环），
-已知制 / 准备制 / 法师法术书三种选法都按 5E 算好名额；84 个唯一法术名各自成词条，点名字弹窗看完整效果。
+已知制 / 准备制 / 法师法术书三种选法都按 5E 算好名额；**158 条法术名各有词条**（1 环内 84 + 新增 2-5 环 74），点名字弹窗看完整效果。
+**14 个子职的附赠法术表**（圣武士 3 誓约 / 牧师 7 领域 / 邪术师 3 宗主 / 德鲁伊大地结社 8 地形）已经写进 features 并全部括号化。
+**12 个职业的起始装备各 2 套（24 套）齐全**，`weapons` 表补到 17 种。
 **12 个职业和 40 个子职的配图全部出齐**（本地 Z-Image Turbo，电影剧照写实风，1200×674），
 `data/*.xlsx` 里的 `imageUrl` 与文件名一一对应，52 张图都已就位。
 本轮工作**已全部提交并推送**到 `origin/main`：`6771370`（关键词重审 + 配图 + 子职收口）→
-`caed356`（1 级法术选择 + 法术名词条）→ `5b8b481`（法术译名校正 + PC 两列）。工作区干净，下次从这里接着做，先看「待办」。
+`caed356`（1 级法术选择 + 法术名词条）→ `5b8b481`（法术译名校正 + PC 两列）→ `fc696bb`（起始装备补齐）。
+下次从这里接着做，先看「待办」。
 
 ## 怎么跑
 
@@ -43,9 +46,11 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
 | `data/职业.xlsx` | 12 个职业：描述、生命骰、主要属性、豁免、熟练、技能选项、`imageUrl` |
 | `data/子职.xlsx` | 40 个子职：描述、`imageUrl`、accent、`features`（按等级的带 `[关键词]` 文本） |
 | `data/职业等级.xlsx` | 各职业 1-20 级成长（详情弹窗用），旧 5 职业 + 新 7 职业共 282 行 |
-| `data/装备.xlsx` | 护甲 / 武器 / `kits`（目前只有 5 个旧职业的起始套装） |
-| `data/关键词*.xlsx` | 按分类拆文件：法术 / 职业 / 属性 / 规则 / 战斗 / 种族 / 阵营 / 背景 / 技能 / 怪物 / 地形 |
-| `tools/keyword_copy.json` | 580 条关键词文案的手写准稿（`summary` + `content`，含全部法术名与施法术语），是词条文字的唯一来源 |
+| `data/装备.xlsx` | 护甲 6 / 武器 17 / `kits` 24 套（12 个职业各 2 套） |
+| `data/关键词*.xlsx` | 按分类拆文件：法术 / 职业 / 属性 / 规则 / 战斗 / 种族 / 阵营 / 背景 / 技能 / 怪物 / 地形，共 654 条 |
+| `tools/keyword_copy.json` | 654 条关键词文案的手写准稿（`summary` + `content`，含全部法术名与施法术语），是词条文字的唯一来源 |
+| `tools/spell_data/*.json` | 法术文案：`<职业>.json` 是 1 环内的戏法 + 1 环池，`expanded.json` 是 2-5 环（自带 `level`） |
+| `tools/spell_lists.json` | 14 个子职的附赠法术表（圣誓 / 领域 / 扩展 / 结社），`apply_spell_lists.py` 写进子职 features |
 | `frontend/src/static/classes/*.jpg` | 职业卡图，1200×674 |
 | `frontend/src/static/subclasses/*.jpg` | 子职卡图，1200×674 |
 
@@ -107,7 +112,7 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
    附赠动作 / 反应 / 免疫 / 隐形 / 失能 / 目盲 / 耳聋 / 中毒 / 昏迷 / 类人 / 妖精 / 元素 / 九种伤害类型…），
    总词条 **502**。批量括词用 `python tools/bracket_spells.py`，同形词误括用 `fix_spell_brackets.py` 修。
    另外 84 个去重后的法术名各自也是词条（`tools/build_spell_keywords.py`；已存在的 6 个手写词条不覆盖），
-   点法术名弹窗显示「环阶｜学派｜施法时间｜距离｜成分｜持续时间 + 完整效果」，总词条 **580**；
+   点法术名弹窗显示「环阶｜学派｜施法时间｜距离｜成分｜持续时间 + 完整效果」，总词条 **580**（补完 2-5 环后是 **654**）；
    车卡面板和卡面都按 `[法术名]` 渲染，`KeywordText` 新增 `stop` 开关让点名字只弹窗、不误触选中。
 10. **步骤说明不再显示**：前端各面板顶部那段长说明已删（`create.vue` 里 8 处 `currentStep.description`），
    `data/车卡流程.xlsx` 的 description 也清空；每一步只留一行短提示（例如「自选 2 项技能」「已选 1 / 2」）。
@@ -118,25 +123,36 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
    映射与正文 / 词条引用同步由 `tools/fix_spell_names.py` 完成。法术池提示改成讲清「可选池、只能选 N 个」，
    分组标题带「选 N 个」。PC（≥900px）下卡库与车卡里的职业 / 子职 / 种族列表改成最多两列网格。
 
+12. **起始装备补齐**（`fc696bb`）：`build_equipment_kits.py` 的 `KITS` 从 10 套扩到 **24 套**，野蛮人 / 吟游诗人 /
+   牧师 / 游荡者 / 术士 / 邪术师 / 法师各 2 套，按 PHB 的起始装备选项配（巨斧狂战 / 刺剑诗人 / 战锤牧师 /
+   短弓盗贼 / 轻弩术士 / 长棍邪术师 / 长棍法师 …）。`weapons` 表补了 8 种原来缺的武器：巨斧 / 手斧 / 钉头锤 /
+   战锤 / 长棍 / 刺剑 / 短弓 / 轻弩；脚本现在会补齐 weapons 并校验「套装引用的 id 必须存在」。
+
+13. **子职附赠法术表 + 2-5 环词条**（2026-11-29 第二轮）：
+   - `tools/spell_data/expanded.json` 新增 **74 条 2-5 环法术**（自带 `level`，`build_spell_keywords.py` 会一起收），
+     词条从 580 → **654**，法术类词条 114 → **188**
+   - `tools/spell_lists.json` 记录 14 个子职的法术表：圣武士 3 誓约（3/5/9/13/17 级）、牧师 7 领域（1/3/5/7/9 级）、
+     邪术师 3 宗主（扩展法术 1-5 环）、德鲁伊大地结社（8 地形 × 3/5/7/9 级），表已与 PHB 核对过
+   - `tools/apply_spell_lists.py` 把它渲染成「圣誓法术：… / 3 级：[防护善恶]、[庇护术]」这样的段落写进
+     `子职.xlsx` 的 features，法术名全部括号化（点开就是词条弹窗）；脚本幂等，重跑会替换旧段落
+   - 14 个子职卡片现在能直接看到「这一级白拿哪两个法术」，共 194 处法术引用，引用完整性校验 0 缺失
+
 ## 待办
 
-本轮改动已全部提交并推送（`6771370` / `caed356` / `5b8b481`），`git status` 干净，没有遗留未推送的东西。
-`dotnet test tests/TRPGHelper.Tests` 已跑过：45/45 通过；`npm run build:h5` 与 `npm run build:mp-weixin` 都能过。
+本轮改动已全部提交并推送（`6771370` / `caed356` / `5b8b481` / `fc696bb` 以及补词条这一次），`git status` 干净。
+`dotnet test tests/TRPGHelper.Tests` 已跑过：46/46 通过；`npm run build:h5` 与 `npm run build:mp-weixin` 都能过。
 下面按优先级列还没做的：
 
-### 优先级 1：补起始装备
+### 优先级 1：6-9 环法术词条
 
-`build_equipment_kits.py` 里的 `KITS` 只配了 fighter / ranger / monk / druid / paladin。
-其余职业现在走到「起始装备」会直接跳过（kits 为空时 `equipmentReady` 返回 true），
-要按 5E 不全书给它们补套装（每个职业 2 套），再重跑脚本、重启后端。
+现在词条覆盖到 5 环（法术类 188 条：戏法 + 1-5 环），6-9 环还是空白。若要补，照
+`tools/spell_data/expanded.json` 的格式加（自带 `level`，`build_spell_keywords.py` 会一起收），
+再跑 `python tools/build_spell_keywords.py`。另外「状态词」（中毒、力竭、隐形之外还缺）与常见怪物词条也还能补。
 
-### 优先级 2：继续补词条覆盖面
+### 优先级 2：车卡只到 1 级，法术表用不上
 
-关键词现在 580 条：`关键词.法术.xlsx` 114 条 = 84 个唯一法术名（戏法 + 1 环全在）+ 30 条施法术语。
-缺的是**高环法术（2-9 环）**和子职白送的「圣誓法术 / 领域法术 / 特性法术」——目前多是纯文字，点了不会弹窗。
-补法：查 5E 不全书 → 在 `tools/keyword_copy.json` 里加 key/summary/content →
-`apply_keyword_copy.py` 写回（注意 ID 与 key 全局唯一；新词条要先在 xlsx 里补一行）。
-同理可补状态词（中毒、力竭、隐形之外还缺）与常见怪物词条。
+`子职.xlsx` 里已经把 3-9 级的常备法术写进去了，但现在的车卡流程只造 1 级角色，
+所以子职卡上的法术表更像「预览」。要做升级流程（或者至少允许建高等级角色）时，这张表可以直接当数据源。
 
 ### 优先级 3：润色 `content` 的「教学感」
 
@@ -154,6 +170,13 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
 - **子职等级**：写在前端 `create.vue` 的 `SUBCLASS_LEVEL`（牧师/术士/邪术师 1 级、德鲁伊/法师 2 级、其余 3 级）。
   加新职业时要在这里补一行，否则默认按 3 级处理。开发者模式开关用 `#ifndef MP-WEIXIN` 包住，别让小程序带上。
 - **关键词 summary 不能有方括号**（加载器校验），content 可以有。
+- **法术词条有两条来源**：1 环内走 `tools/spell_data/<职业>.json`（`build_spells.py` 生成 `data/法术.xlsx`），
+  2 环以上只进 `tools/spell_data/expanded.json`（不写 `法术.xlsx`，因为车卡只选 1 级的法术）。
+  两边改完都跑 `python tools/build_spell_keywords.py` 生成 / 刷新词条。
+- **子职法术表别手改 xlsx**：改 `tools/spell_lists.json` → `python tools/apply_spell_lists.py`。
+  脚本按「`<标签>：` 开头的段落」整体替换，所以重跑不会堆叠；要改渲染格式就改脚本，别改 xlsx 里的成品。
+- **改装备同理**：`tools/build_equipment_kits.py` 里 `KITS` 与 `WEAPONS` 是准稿，重跑会重写 `kits` 并补齐 `weapons`；
+  直接在管理台改装备不会被保留。
 - **图片换名防缓存**：浏览器按 URL 缓存静态图，覆盖同名文件后页面可能一直显示旧图；换新文件名 + 改 `imageUrl` 最稳（游侠、战士、武僧、德鲁伊的职业图都是这么处理的）。
 - **生成图尺寸**：sd 出图 1344×768，用 `fit_class_art.py` 居中裁成 1200×674 jpg 再放 static。
 - **不要手写关键词 ID 续号**：`openpyxl` 遍历时用 `.value` 取单元格值，别 `str(cell)`（会把 `<Cell ...>` 当 id）。
@@ -173,6 +196,16 @@ Invoke-RestMethod http://localhost:5080/api/generator/classes?systemCode=dnd5e |
 
 # 等级详情
 (Invoke-RestMethod 'http://localhost:5080/api/classes/barbarian/levels').features | Measure-Object                     # 22 条
+
+# 词条总数 / 每个职业的起始装备套数
+(Invoke-RestMethod http://localhost:5080/api/keywords).Count                                                            # 654
+foreach ($c in 'barbarian','bard','cleric','rogue','sorcerer','warlock','wizard') {
+  "$c " + (Invoke-RestMethod "http://localhost:5080/api/generator/equipment?systemCode=dnd5e&classId=$c").kits.Count      # 各 2
+}
+
+# 子职卡上的法术表（features 里应有「圣誓法术：」这类段落）
+(Invoke-RestMethod 'http://localhost:5080/api/generator/subclasses?systemCode=dnd5e&classId=paladin' |
+  Where-Object { $_.code -eq 'devotion' }).features
 
 # 测试（先停后端，或 --no-build）
 dotnet test tests/TRPGHelper.Tests --no-build

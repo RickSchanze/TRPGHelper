@@ -23,7 +23,7 @@
 | 属性生成 | `src/TRPGHelper.Domain/Cards/AttributeGenerator.cs` |
 | 管理台页面 | `admin/src/views/` |
 | 关键词组件 | `frontend/src/components/KeywordText`、`KeywordModal` |
-| 内容生成脚本 | `tools/build_*.py`（种族 / 关键词 / 背景详情 / 起始装备 / 缺失职业 / 等级成长），配图 `tools/generate_class_art.py` + `tools/fit_class_art.py` |
+| 内容生成脚本 | `tools/build_*.py`（种族 / 关键词 / 背景详情 / 起始装备 / 缺失职业 / 等级成长 / 法术词条），子职法术表 `tools/apply_spell_lists.py` + `tools/spell_lists.json`，配图 `tools/generate_class_art.py` + `tools/fit_class_art.py` |
 | 数据库迁移 | `src/TRPGHelper.Infrastructure/Data/Migrations` |
 
 产品向的介绍和启动步骤见根目录 [README.md](../README.md)。
