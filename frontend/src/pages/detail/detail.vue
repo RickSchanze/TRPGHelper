@@ -275,7 +275,8 @@ function goUpgrade(): void {
     return
   }
 
-  uni.navigateTo({ url: `/pages/upgrade/upgrade?id=${card.value.id}` })
+  // 升级直接走车卡流程：同一套步骤与排版，数据从原卡填进草稿
+  uni.navigateTo({ url: `/pages/create/create?upgrade=${card.value.id}` })
 }
 
 function remove(): void {

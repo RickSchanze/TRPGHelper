@@ -68,11 +68,15 @@ export interface CreateDraft {
   houseRuleAbilityScores: boolean
   /** 每个职业各自保留的子职选择，来回切职业时不丢 */
   classStates: Record<string, ClassSelectionState>
+  /** 升级模式：正在升级的卡 id；空表示在车新卡 */
+  upgradeCardId: string | null
+  /** 升级前的等级，提交时按 +1 保存 */
+  upgradeFromLevel: number
   updatedAt: string
 }
 
 const STORAGE_KEY = 'trpg_create_draft'
-const DRAFT_VERSION = 17
+const DRAFT_VERSION = 18
 
 export function emptyDraft(): CreateDraft {
   return {
@@ -122,6 +126,8 @@ export function emptyDraft(): CreateDraft {
     flaw: '',
     houseRuleAbilityScores: false,
     classStates: {},
+    upgradeCardId: null,
+    upgradeFromLevel: 0,
     updatedAt: new Date().toISOString(),
   }
 }
@@ -231,7 +237,7 @@ function normalize(raw: unknown): CreateDraft | null {
   const draft = raw as Partial<CreateDraft> & { version?: number; attributeBase?: unknown }
   const version = Number(draft.version)
   // 5 以后的老草稿都能升上来，缺的字段补默认值
-  if (![5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, DRAFT_VERSION].includes(version)) {
+  if (![5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, DRAFT_VERSION].includes(version)) {
     return null
   }
 
@@ -286,6 +292,8 @@ function normalize(raw: unknown): CreateDraft | null {
     flaw: asString(draft.flaw),
     houseRuleAbilityScores: draft.houseRuleAbilityScores === true,
     classStates,
+    upgradeCardId: asCode(draft.upgradeCardId),
+    upgradeFromLevel: Number.isFinite(Number(draft.upgradeFromLevel)) ? Math.max(0, Math.floor(Number(draft.upgradeFromLevel))) : 0,
     updatedAt: typeof draft.updatedAt === 'string' ? draft.updatedAt : new Date().toISOString(),
   }
 }

@@ -25,12 +25,6 @@
       }
     },
     {
-      "path": "pages/upgrade/upgrade",
-      "style": {
-        "navigationBarTitleText": "升级"
-      }
-    },
-    {
       "path": "pages/mine/mine",
       "style": {
         "navigationBarTitleText": "我的"

@@ -3,8 +3,19 @@
     <AppHeader current="create" />
 
     <view class="hero">
-      <view class="hero-en">WHO ARE YOU</view>
-      <view class="hero-zh">你是谁</view>
+      <view class="hero-en">{{ isUpgrade ? 'LEVEL UP' : 'WHO ARE YOU' }}</view>
+      <view class="hero-zh">{{ isUpgrade ? '升级' : '你是谁' }}</view>
+    </view>
+
+    <!-- 升级模式：同一套车卡流程，数据从原卡来，最后存回原卡 -->
+    <view v-if="isUpgrade && upgradeCard" class="upgrade-banner">
+      <view class="upgrade-banner-head">
+        <text class="upgrade-badge">升级模式</text>
+        <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
+      </view>
+      <view class="muted upgrade-banner-text">
+        正在给「{{ upgradeCard.name }}」升级：种族、背景、起始装备、技能都已按原卡填好，改完走到最后点「保存升级」写回这张卡。
+      </view>
     </view>
 
     <!-- 前置条件：选择规则书。它不算车卡流程里的步骤。 -->
@@ -776,7 +787,12 @@
               </view>
             </view>
 
-            <view v-if="attributeSnapshot.length" class="attr-snapshot">
+            <view v-if="isUpgrade" class="upgrade-hint muted">
+              升级时属性提升（4/8/12/16/19 级，一项 +2 或两项 +1）直接改上面的初始值即可：最终属性会重算，
+              生命值、技能、豁免等按新数值写回原卡。
+            </view>
+
+            <view v-if="attributeSnapshot.length && !isUpgrade" class="attr-snapshot">
               <view
                 v-for="item in attributeSnapshot"
                 :key="item.key"
@@ -896,6 +912,9 @@
         <!-- 起始装备 -->
         <view v-else-if="isEquipmentStep" class="panel">
           <view class="panel-title"><KeywordText :text="currentStep?.title || '起始装备'" /></view>
+          <view v-if="isUpgrade" class="upgrade-hint muted">
+            升级不改装备：这里只做展示，卡上原来的装备会原样保留（换装备留给以后的「改卡」）。
+          </view>
           <view v-if="!equipmentCatalog" class="muted">正在加载装备…</view>
           <view v-else-if="!equipmentKits.length" class="muted">这个职业还没配置起始装备，直接下一步。</view>
           <template v-else>
@@ -1186,6 +1205,7 @@ import type {
   AbilityScoresResponse,
   AlignmentOption,
   BackgroundDetail,
+  CharacterDetail,
   ClassOption,
   CreationFlow,
   CreationStep,
@@ -1255,6 +1275,10 @@ interface StatRow {
 }
 
 const draft = ref<CreateDraft>(emptyDraft())
+/** 升级模式：从哪张卡升上来（空 = 车新卡）；流程和排版与车卡完全同一套 */
+const upgradeId = ref('')
+const upgradeCard = ref<CharacterDetail | null>(null)
+const isUpgrade = computed(() => Boolean(upgradeId.value))
 const systems = ref<GameSystem[]>([])
 const steps = ref<CreationStep[]>([])
 const classes = ref<ClassOption[]>([])
@@ -1631,6 +1655,10 @@ const nextLabel = computed(() => {
     return '下一步'
   }
 
+  if (isUpgrade.value) {
+    return finishing.value ? '保存中…' : '保存升级'
+  }
+
   return finishing.value ? '提交中…' : '完成'
 })
 const canNext = computed(() => {
@@ -1763,7 +1791,7 @@ function scheduleSave(): void {
   }
 
   saveTimer = setTimeout(() => {
-    saveDraft(draft.value)
+    persistDraft()
   }, 250)
 }
 
@@ -1835,12 +1863,12 @@ watch(
 
 onHide(() => {
   if (ready.value) {
-    saveDraft(draft.value)
+    persistDraft()
   }
 })
 onUnload(() => {
   if (ready.value) {
-    saveDraft(draft.value)
+    persistDraft()
   }
 
   if (railIdleTimer) {
@@ -1854,7 +1882,8 @@ onUnload(() => {
   // #endif
 })
 
-onLoad(() => {
+onLoad((options?: Record<string, string>) => {
+  upgradeId.value = options?.upgrade ?? ''
   void init()
   // #ifdef H5
   window.addEventListener('resize', measureStepper)
@@ -2092,6 +2121,12 @@ function scrollToRail(index: number): void {
 async function init(): Promise<void> {
   loadDevMode()
 
+  // 升级模式：不读本地草稿，直接从原卡把数据填进来，流程与排版照旧
+  if (upgradeId.value) {
+    await initUpgrade()
+    return
+  }
+
   const restored = loadDraft()
   if (restored) {
     draft.value = restored
@@ -2161,6 +2196,181 @@ async function init(): Promise<void> {
   if (currentStep.value?.kind === 'equipment') {
     void ensureEquipmentData()
   }
+}
+
+/**
+ * 升级模式：读原卡 → 把数据铺进草稿 → 照车卡流程同一套步骤走一遍，最后存回原卡。
+ * 排版、步骤、面板全部复用，不做另一套界面。
+ */
+async function initUpgrade(): Promise<void> {
+  await loadSystems()
+
+  const card = await request<CharacterDetail>({ url: `/api/characters/${upgradeId.value}` }).catch(() => null)
+  if (!card) {
+    toast('读不到这张卡')
+    uni.navigateBack()
+    return
+  }
+
+  if (card.level >= 20) {
+    toast('已经 20 级了，不能再升')
+    uni.navigateBack()
+    return
+  }
+
+  upgradeCard.value = card
+  draft.value = await buildDraftFromCard(card)
+
+  await loadFlow()
+  await loadClasses()
+
+  started.value = true
+  draft.value.step = 1
+  ready.value = true
+  void nextTick(() => measureStepper())
+
+  if (currentStep.value?.kind === 'subclass') {
+    void loadSubclasses()
+  }
+
+  if (currentStep.value?.kind === 'race') {
+    void loadRaces()
+  }
+
+  if (currentStep.value?.kind === 'background') {
+    void loadAlignments()
+    void ensureBackgroundData()
+  }
+
+  if (currentStep.value?.kind === 'attributes') {
+    void ensureAttributeContext()
+  }
+
+  if (currentStep.value?.kind === 'skills') {
+    void ensureSkillsData()
+    void ensureSpellsData()
+  }
+
+  if (currentStep.value?.kind === 'equipment') {
+    void ensureEquipmentData()
+  }
+}
+
+/** 把一张已存在的卡（卡面存的是最终属性）还原成车卡草稿：名称、职业、种族、背景、技能、法术、描述都填好。 */
+async function buildDraftFromCard(card: CharacterDetail): Promise<CreateDraft> {
+  const next = emptyDraft()
+  const systemCode = card.systemCode || 'dnd5e'
+  next.systemCode = systemCode
+  next.upgradeCardId = card.id
+  next.upgradeFromLevel = card.level
+
+  next.characterName = card.name ?? ''
+  next.gender = card.sheet.gender ?? ''
+  next.age = card.age ?? null
+  next.height = card.sheet.height ?? ''
+  next.weight = card.sheet.weight ?? ''
+  next.appearance = card.sheet.appearance ?? ''
+  next.trait = card.sheet.personality?.trait ?? ''
+  next.ideal = card.sheet.personality?.ideal ?? ''
+  next.bond = card.sheet.personality?.bond ?? ''
+  next.flaw = card.sheet.personality?.flaw ?? ''
+
+  const [classes, races, alignments, backgrounds] = await Promise.all([
+    request<ClassOption[]>({ url: `/api/generator/classes?systemCode=${systemCode}`, auth: false }).catch(() => []),
+    request<RaceOption[]>({ url: `/api/generator/races?systemCode=${systemCode}`, auth: false }).catch(() => []),
+    request<AlignmentOption[]>({ url: `/api/generator/alignments?systemCode=${systemCode}`, auth: false }).catch(() => []),
+    request<BackgroundDetail[]>({ url: `/api/generator/backgrounds?systemCode=${systemCode}`, auth: false }).catch(() => []),
+  ])
+
+  const klass = classes.find((item) => item.name === card.className) ?? null
+  next.classCode = klass?.code ?? null
+  next.className = card.className ?? ''
+
+  const subclassList = klass
+    ? await request<SubclassOption[]>({
+        url: `/api/generator/subclasses?systemCode=${systemCode}&classId=${klass.code}`,
+        auth: false,
+      }).catch(() => [])
+    : []
+  const subclass = subclassList.find((item) => item.name === card.subclassName) ?? null
+  next.subclassCode = subclass?.code ?? null
+  next.subclassName = card.subclassName ?? ''
+  if (klass && subclass) {
+    next.classStates[klass.code] = { subclassCode: subclass.code, subclassName: subclass.name }
+  }
+
+  const race = races.find((item) => item.name === card.raceName) ?? null
+  next.raceCode = race?.code ?? null
+  next.raceName = card.raceName ?? ''
+
+  const subraceList = race
+    ? await request<SubraceOption[]>({
+        url: `/api/generator/subraces?systemCode=${systemCode}&raceId=${race.code}`,
+        auth: false,
+      }).catch(() => [])
+    : []
+  const subrace = subraceList.find((item) => item.name === card.subraceName) ?? null
+  next.subraceCode = subrace?.code ?? null
+  next.subraceName = card.subraceName ?? ''
+
+  const background = backgrounds.find((item) => item.name === card.sheet.backgroundName) ?? null
+  if (background) {
+    next.backgroundCode = background.id
+    next.backgroundName = background.name
+  } else if (card.sheet.backgroundName) {
+    next.backgroundCode = CUSTOM_BACKGROUND_CODE
+    next.backgroundName = card.sheet.backgroundName
+    next.customBackground = {
+      name: card.sheet.backgroundName,
+      description: '',
+      skills: [],
+      tools: '',
+      languageCount: 0,
+      equipment: '',
+      featureName: card.sheet.backgroundFeatureName ?? '',
+      featureText: card.sheet.backgroundFeatureText ?? '',
+    }
+  }
+
+  const alignment = alignments.find((item) => item.name === card.alignmentName) ?? null
+  next.alignmentCode = alignment?.code ?? null
+  next.alignmentName = card.alignmentName ?? ''
+
+  // 卡面属性是「初始 + 种族 + 亚种 + 自选」的最终值，这里反推初始值
+  const bonusOf = new Map<string, number>()
+  for (const bonus of race?.abilityBonuses ?? []) {
+    bonusOf.set(bonus.key, (bonusOf.get(bonus.key) ?? 0) + bonus.value)
+  }
+  for (const bonus of subrace?.abilityBonuses ?? []) {
+    bonusOf.set(bonus.key, (bonusOf.get(bonus.key) ?? 0) + bonus.value)
+  }
+
+  const choice = race?.abilityChoices?.[0] ?? null
+  if (choice) {
+    // 自选加值落在哪几项上没有记录，随便挑几项扣掉即可：加回来时数值不变
+    const templates = attributeTemplates.value.length ? attributeTemplates.value : DEFAULT_ATTRIBUTE_TEMPLATES
+    const keys = templates
+      .map((template) => template.key)
+      .filter((key) => !bonusOf.has(key))
+      .slice(0, Math.max(0, choice.count))
+    next.attributeChoices['race'] = [...keys]
+    for (const key of keys) {
+      bonusOf.set(key, (bonusOf.get(key) ?? 0) + choice.value)
+    }
+  }
+
+  const values: Record<string, number> = {}
+  for (const attribute of card.sheet.attributes ?? []) {
+    values[attribute.key] = Math.max(3, attribute.value - (bonusOf.get(attribute.key) ?? 0))
+  }
+  next.attributeValues = values
+
+  next.selectedSkills = (card.sheet.skills ?? []).map((skill) => skill.name)
+  const spells = card.sheet.spells ?? []
+  next.selectedCantrips = spells.filter((spell) => spell.level === 0).map((spell) => spell.name)
+  next.selectedSpells = spells.filter((spell) => spell.level === 1).map((spell) => spell.name)
+
+  return next
 }
 
 async function loadSystems(): Promise<void> {
@@ -2430,7 +2640,7 @@ function pickAlignment(option: AlignmentOption): void {
   draft.value.alignmentCode = option.code
   draft.value.alignmentName = option.name
   alignmentSheetVisible.value = false
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function hasAlignmentKeyword(name: string): boolean {
@@ -2496,7 +2706,7 @@ async function rollAttributeValues(): Promise<void> {
     }
 
     draft.value.attributeValues = values
-    saveDraft(draft.value)
+    persistDraft()
   } catch {
     attributeError.value = true
     toast('投掷失败，检查后端是否在跑')
@@ -2565,7 +2775,7 @@ function toggleRaceChoice(key: string): void {
   }
 
   draft.value.attributeChoices = { ...draft.value.attributeChoices, race: chosen }
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 /** 可选规则：+2 / +1 各挑一项，不能是同一项 */
@@ -2579,7 +2789,7 @@ function pickHouseBonus(slot: 'housePlus2' | 'housePlus1', key: string): void {
 
   choices[slot] = choices[slot]?.[0] === key ? [] : [key]
   draft.value.attributeChoices = choices
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 /** 可选规则：所有种族改用「任意两项 +2 / +1」，替换各族的固定属性加值。 */
@@ -3067,7 +3277,7 @@ function pickBackground(item: BackgroundDetail): void {
     : item.name
   draft.value.selectedSkills = []
   draft.value.selectedLanguages = []
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function openBackgroundDetail(item: BackgroundDetail): void {
@@ -3088,7 +3298,7 @@ function setCustomBackgroundText(
     draft.value.backgroundName = value || '自定义背景'
   }
 
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function setCustomLanguageCount(value: string): void {
@@ -3097,7 +3307,7 @@ function setCustomLanguageCount(value: string): void {
     ...draft.value.customBackground,
     languageCount: Number.isFinite(count) ? Math.min(5, Math.max(0, Math.floor(count))) : 0,
   }
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function toggleCustomSkill(name: string): void {
@@ -3110,7 +3320,7 @@ function toggleCustomSkill(name: string): void {
   }
 
   draft.value.customBackground = { ...draft.value.customBackground, skills }
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function pickSkill(name: string): void {
@@ -3247,7 +3457,7 @@ function visibleTraits(option: RaceOption): string[] {
 
 function toggleHouseRule(): void {
   draft.value.houseRuleAbilityScores = !draft.value.houseRuleAbilityScores
-  saveDraft(draft.value)
+  persistDraft()
 }
 
 function markIconFailed(code: string): void {
@@ -3323,7 +3533,7 @@ async function startFlow(): Promise<void> {
 
   started.value = true
   draft.value.step = 1
-  saveDraft(draft.value)
+  persistDraft()
   scrollTop()
   void nextTick(() => measureStepper())
 }
@@ -3380,7 +3590,7 @@ function realignStepToKind(kind?: string): void {
   } else {
     draft.value.step = Math.min(draft.value.step, max)
   }
-  saveDraft(draft.value)
+  persistDraft()
   scrollTop()
 }
 
@@ -3439,7 +3649,7 @@ function jumpToStep(index: number): void {
   }
 
   draft.value.step = target
-  saveDraft(draft.value)
+  persistDraft()
   scrollTop()
 }
 
@@ -3476,28 +3686,39 @@ function next(): void {
   }
 
   draft.value.step = Math.min(step.value + 1, visibleSteps.value.length)
-  saveDraft(draft.value)
+  persistDraft()
   scrollTop()
 }
 
 function prev(): void {
   if (step.value > 1) {
     draft.value.step = step.value - 1
-    saveDraft(draft.value)
+    persistDraft()
     scrollTop()
+    return
+  }
+
+  // 升级模式没有「选规则书」这一步，第一步再往前就是退出
+  if (isUpgrade.value) {
+    uni.navigateBack()
     return
   }
 
   // 第一步再往前 = 回到选规则书（不算步骤），职业选择先留着
   started.value = false
   draft.value.step = 1
-  saveDraft(draft.value)
+  persistDraft()
   scrollTop()
 }
 
 async function finish(): Promise<void> {
   if (!draft.value.classCode) {
     toast('先选一个职业')
+    return
+  }
+
+  if (isUpgrade.value && upgradeCard.value) {
+    await finishUpgrade()
     return
   }
 
@@ -3621,11 +3842,132 @@ async function finish(): Promise<void> {
   }
 }
 
-function toast(title: string): void {
-  uni.showToast({ title, icon: 'none' })
+/** 升级模式不写本地草稿，免得把「车新卡」的草稿冲掉。 */
+function persistDraft(): void {
+  if (isUpgrade.value) {
+    return
+  }
+
+  saveDraft(draft.value)
 }
 
-function scrollTop(): void {
+/** 升级模式的提交：保留原卡数据，只把等级 +1 和这次改动的数值写回去。 */
+async function finishUpgrade(): Promise<void> {
+  const card = upgradeCard.value
+  if (!card) {
+    return
+  }
+
+  finishing.value = true
+  try {
+    const level = Math.min(20, card.level + 1)
+    const proficiency = 2 + Math.floor((level - 1) / 4)
+    const rows = attributeRows.value.filter((row) => row.base > 0)
+
+    const byKey: Record<string, number> = {}
+    for (const row of rows) {
+      byKey[row.key] = row.final
+    }
+    const mod = (key: string): number => Math.floor(((byKey[key] ?? 10) - 10) / 2)
+
+    const oldByKey: Record<string, number> = {}
+    for (const attribute of card.sheet.attributes ?? []) {
+      oldByKey[attribute.key] = attribute.value
+    }
+    const oldMod = (key: string): number => Math.floor(((oldByKey[key] ?? 10) - 10) / 2)
+
+    const sides = Number((classOption.value?.hitDie ?? 'd8').replace(/\D/g, '')) || 8
+    const hpGain = Math.floor(sides / 2) + 1 + mod('CON') + (mod('CON') - oldMod('CON')) * card.level
+    const baseCombat = card.sheet.combat ?? {
+      hitPoints: 0,
+      armorClass: 10,
+      initiative: 0,
+      speed: 30,
+      proficiencyBonus: 2,
+      passivePerception: 10,
+      savingThrows: {},
+    }
+
+    const skills = (card.sheet.skills ?? []).map((skill) => {
+      const key = ABILITY_LABELS[(skill.note ?? '').replace('熟练', '').trim()]
+      return key ? { ...skill, value: mod(key) + proficiency } : skill
+    })
+
+    const savingThrows: Record<string, number> = {}
+    for (const name of Object.keys(baseCombat.savingThrows ?? {})) {
+      const key = ABILITY_LABELS[name]
+      savingThrows[name] = key ? mod(key) + proficiency : baseCombat.savingThrows[name]
+    }
+
+    const HEAVY_ARMOR = ['链甲', '板甲', '环甲', '半身板甲', '全身板甲']
+    const heavy = (card.sheet.equipment ?? []).some((item) => HEAVY_ARMOR.some((armor) => item.name.includes(armor)))
+    const armorClass = heavy ? baseCombat.armorClass : baseCombat.armorClass + (mod('DEX') - oldMod('DEX'))
+
+    // 法术保留卡上全部（含 2 环以上），把这次在「选择法术」里新选的补进来
+    const spells = [...(card.sheet.spells ?? [])]
+    const known = new Set(spells.map((spell) => spell.name))
+    const additions: [number, string[]][] = [
+      [0, draft.value.selectedCantrips],
+      [1, draft.value.selectedSpells],
+    ]
+    for (const [spellLevel, names] of additions) {
+      for (const name of names) {
+        if (!known.has(name)) {
+          spells.push({ name, level: spellLevel, note: null })
+          known.add(name)
+        }
+      }
+    }
+
+    const sheet = {
+      ...card.sheet,
+      attributes: rows.map((row) => ({ key: row.key, label: row.label, value: row.final, formula: row.formula })),
+      skills,
+      spells,
+      gender: draft.value.gender || null,
+      height: draft.value.height || null,
+      weight: draft.value.weight || null,
+      appearance: draft.value.appearance || null,
+      personality: {
+        trait: draft.value.trait || null,
+        ideal: draft.value.ideal || null,
+        bond: draft.value.bond || null,
+        flaw: draft.value.flaw || null,
+      },
+      combat: {
+        ...baseCombat,
+        hitPoints: baseCombat.hitPoints + hpGain,
+        armorClass,
+        initiative: mod('DEX'),
+        proficiencyBonus: proficiency,
+        passivePerception: 10 + mod('WIS') + (skills.some((skill) => skill.name === '察觉') ? proficiency : 0),
+        savingThrows,
+      },
+    }
+
+    await request<CharacterDetail>({
+      url: `/api/characters/${card.id}`,
+      method: 'PUT',
+      data: {
+        level,
+        name: draft.value.characterName.trim() || card.name,
+        age: draft.value.age,
+        sheet,
+      },
+    })
+
+    uni.showToast({ title: `升到 Lv.${level}`, icon: 'none' })
+    setTimeout(() => uni.redirectTo({ url: `/pages/detail/detail?id=${card.id}` }), 600)
+  } catch {
+    // 失败就留在流程里，用户可以再点「保存升级」
+  } finally {
+    finishing.value = false
+  }
+}
+
+function toast(title: string): void {
+  uni.showToast({ title, icon: 'none' })
+}function scrollTop(): void {
   muteRailWake(500)
   uni.pageScrollTo({ scrollTop: 0, duration: 200 })
 }
@@ -3635,6 +3977,45 @@ function scrollTop(): void {
 .hero {
   padding: 8rpx 0 32rpx;
   text-align: center;
+}
+
+.upgrade-banner {
+  margin-bottom: 24rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid #d8c9b2;
+  background: #fbf5e8;
+}
+
+.upgrade-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.upgrade-badge {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: $trpg-accent;
+  color: #fffaf0;
+  font-size: 22rpx;
+}
+
+.upgrade-level {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.upgrade-banner-text {
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.upgrade-hint {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
 }
 
 .hero-en {
