@@ -121,8 +121,35 @@ public static class ContentExporter
                     string.Join(',', ReadStringList(extra, "skillOptions")),
                     string.Join(',', ReadStringList(extra, "armorProficiencies")),
                     string.Join(',', ReadStringList(extra, "weaponProficiencies")),
+                    ReadInt(extra, "cantripsKnown") ?? 0,
+                    ReadInt(extra, "spellsKnown") ?? 0,
+                    ReadString(extra, "preparedStat") ?? string.Empty,
                 };
             })
+            .ToList();
+
+        var spellRows = entries
+            .Where(entry => entry.Kind == GeneratorKind.Spell)
+            .Select(entry =>
+            {
+                var extra = ParseExtra(entry.ExtraJson);
+                return new object?[]
+                {
+                    entry.SystemCode ?? "dnd5e",
+                    entry.Category,
+                    entry.Value,
+                    ReadInt(extra, "level") ?? 0,
+                    ReadString(extra, "school") ?? string.Empty,
+                    ReadString(extra, "castingTime") ?? string.Empty,
+                    ReadString(extra, "range") ?? string.Empty,
+                    ReadString(extra, "components") ?? string.Empty,
+                    ReadString(extra, "duration") ?? string.Empty,
+                    ReadString(extra, "description") ?? string.Empty,
+                    ReadBool(extra, "ritual"),
+                    ReadBool(extra, "concentration"),
+                };
+            })
+            .OrderBy(row => Convert.ToInt32(row[3]))
             .ToList();
 
         var subclassRows = entries
@@ -350,7 +377,7 @@ public static class ContentExporter
         using (var workbook = new XLWorkbook())
         {
             XlsxHelpers.WriteSheet(workbook, "classes",
-                ["id", "systemId", "name", "description", "hitDie", "primaryAbility", "imageUrl", "features", "accent", "savingThrows", "spellcastingAbility", "skillChoiceCount", "skillOptions", "armorProficiencies", "weaponProficiencies"],
+                ["id", "systemId", "name", "description", "hitDie", "primaryAbility", "imageUrl", "features", "accent", "savingThrows", "spellcastingAbility", "skillChoiceCount", "skillOptions", "armorProficiencies", "weaponProficiencies", "cantripsKnown", "spellsKnown", "preparedStat"],
                 classRows,
                 new Dictionary<string, double>
                 {
@@ -369,6 +396,9 @@ public static class ContentExporter
                     ["skillOptions"] = 40,
                     ["armorProficiencies"] = 20,
                     ["weaponProficiencies"] = 22,
+                    ["cantripsKnown"] = 12,
+                    ["spellsKnown"] = 12,
+                    ["preparedStat"] = 12,
                 },
                 new HashSet<string> { "description", "features" });
             written.Add(Save(workbook, Path.Combine(dataPath, ContentPaths.ClassesFile)));
@@ -392,6 +422,30 @@ public static class ContentExporter
                 },
                 new HashSet<string> { "description", "features" });
             written.Add(Save(workbook, Path.Combine(dataPath, ContentPaths.SubclassesFile)));
+        }
+
+        using (var workbook = new XLWorkbook())
+        {
+            XlsxHelpers.WriteSheet(workbook, "spells",
+                ["systemId", "classId", "name", "level", "school", "castingTime", "range", "components", "duration", "description", "ritual", "concentration"],
+                spellRows,
+                new Dictionary<string, double>
+                {
+                    ["systemId"] = 12,
+                    ["classId"] = 12,
+                    ["name"] = 18,
+                    ["level"] = 8,
+                    ["school"] = 10,
+                    ["castingTime"] = 16,
+                    ["range"] = 14,
+                    ["components"] = 20,
+                    ["duration"] = 14,
+                    ["description"] = 64,
+                    ["ritual"] = 8,
+                    ["concentration"] = 12,
+                },
+                new HashSet<string> { "description" });
+            written.Add(Save(workbook, Path.Combine(dataPath, ContentPaths.SpellsFile)));
         }
 
         using (var workbook = new XLWorkbook())

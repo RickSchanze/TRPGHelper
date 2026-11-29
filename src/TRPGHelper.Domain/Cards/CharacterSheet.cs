@@ -43,6 +43,21 @@ public sealed class CharacterSheet
 
     /// <summary>1 级职业特性选择，例如 fightingStyle = 防御。</summary>
     public Dictionary<string, string> FeatureChoices { get; set; } = new();
+
+    /// <summary>1 级已知 / 准备好的法术（戏法 level = 0）。</summary>
+    public List<SheetSpell> Spells { get; set; } = new();
+}
+
+/// <summary>卡面上的一条法术：只留展示要用的字段，规则细节点关键词看。</summary>
+public sealed class SheetSpell
+{
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>环阶，0 是戏法。</summary>
+    public int Level { get; set; }
+
+    /// <summary>备注，例如「法师法术书」「领域法术」。</summary>
+    public string? Note { get; set; }
 }
 
 public sealed class SheetAttribute

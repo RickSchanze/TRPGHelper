@@ -61,7 +61,8 @@ internal static class Mappings
             sheet.Personality.Ideal,
             sheet.Personality.Bond,
             sheet.Personality.Flaw),
-        new Dictionary<string, string>(sheet.FeatureChoices));
+        new Dictionary<string, string>(sheet.FeatureChoices),
+        sheet.Spells.Select(spell => new SheetSpellDto(spell.Name, spell.Level, spell.Note)).ToList());
 
     public static CharacterSheet FromDto(CharacterSheetDto dto) => new()
     {
@@ -134,6 +135,15 @@ internal static class Mappings
         FeatureChoices = dto.FeatureChoices is null
             ? new Dictionary<string, string>()
             : new Dictionary<string, string>(dto.FeatureChoices),
+        Spells = dto.Spells?
+            .Where(spell => !string.IsNullOrWhiteSpace(spell.Name))
+            .Select(spell => new SheetSpell
+            {
+                Name = spell.Name.Trim(),
+                Level = spell.Level < 0 ? 0 : spell.Level,
+                Note = spell.Note,
+            })
+            .ToList() ?? [],
     };
 
     public static CharacterSummaryDto ToSummary(CharacterCard card) => new(

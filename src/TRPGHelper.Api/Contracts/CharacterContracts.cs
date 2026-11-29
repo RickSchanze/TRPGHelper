@@ -22,6 +22,9 @@ public sealed record SheetCombatDto(
 
 public sealed record SheetPersonalityDto(string? Trait, string? Ideal, string? Bond, string? Flaw);
 
+/// <summary>卡面上的一条法术：名称 + 环阶（0 是戏法）+ 备注。</summary>
+public sealed record SheetSpellDto(string Name, int Level, string? Note);
+
 public sealed record CharacterSheetDto(
     List<SheetAttributeDto>? Attributes,
     List<SheetSkillDto>? Skills,
@@ -40,7 +43,8 @@ public sealed record CharacterSheetDto(
     List<SheetEquipmentItemDto>? Equipment,
     SheetCombatDto? Combat,
     SheetPersonalityDto? Personality,
-    Dictionary<string, string>? FeatureChoices);
+    Dictionary<string, string>? FeatureChoices,
+    List<SheetSpellDto>? Spells);
 
 public sealed record CharacterSummaryDto(
     Guid Id,

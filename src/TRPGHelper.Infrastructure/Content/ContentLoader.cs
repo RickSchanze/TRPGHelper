@@ -32,6 +32,7 @@ public static class ContentLoader
         LoadLanguages(dataPath, systems, entries);
         LoadBackgroundDetails(dataPath, systems, entries);
         LoadClassOptions(dataPath, systems, entries);
+        LoadSpells(dataPath, systems, entries);
         LoadEquipment(dataPath, systems, entries);
         LoadInspirations(dataPath, systems, entries);
 
@@ -201,7 +202,7 @@ public static class ContentLoader
         foreach (var row in XlsxHelpers.ReadRows(
                      XlsxHelpers.RequireSheet(workbook, path, "classes"),
                      path,
-                     ["id", "systemId", "name", "description", "hitDie", "primaryAbility", "imageUrl", "features", "accent", "savingThrows", "spellcastingAbility", "skillChoiceCount", "skillOptions", "armorProficiencies", "weaponProficiencies"]))
+                     ["id", "systemId", "name", "description", "hitDie", "primaryAbility", "imageUrl", "features", "accent", "savingThrows", "spellcastingAbility", "skillChoiceCount", "skillOptions", "armorProficiencies", "weaponProficiencies", "cantripsKnown", "spellsKnown", "preparedStat"]))
         {
             var id = row.Required("id", path).ToLowerInvariant();
             if (!ids.Add(id))
@@ -235,6 +236,9 @@ public static class ContentLoader
                     skillOptions = SplitList(row["skillOptions"]),
                     armorProficiencies = SplitList(row["armorProficiencies"]),
                     weaponProficiencies = SplitList(row["weaponProficiencies"]),
+                    cantripsKnown = row.Int("cantripsKnown", 0),
+                    spellsKnown = row.Int("spellsKnown", 0),
+                    preparedStat = row["preparedStat"].Trim(),
                 }, JsonOptions),
                 (index + 1) * 10));
             index += 1;
@@ -590,6 +594,72 @@ public static class ContentLoader
                 {
                     optionType,
                     description = row["description"].Trim(),
+                }, JsonOptions),
+                (index + 1) * 10));
+            index += 1;
+        }
+    }
+
+    private static void LoadSpells(
+        string dataPath,
+        IReadOnlyList<ContentSystem> systems,
+        List<GeneratorEntryContent> entries)
+    {
+        var path = Path.Combine(dataPath, ContentPaths.SpellsFile);
+        if (!File.Exists(path))
+        {
+            return;
+        }
+
+        using var workbook = OpenWorkbook(path);
+        var classCodes = entries
+            .Where(entry => entry.Kind == JsonKey(GeneratorKind.Class))
+            .Select(entry => entry.Category)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var index = 0;
+
+        foreach (var row in XlsxHelpers.ReadRows(
+                     XlsxHelpers.RequireSheet(workbook, path, "spells"),
+                     path,
+                     ["systemId", "classId", "name", "level", "school", "castingTime", "range", "components", "duration",
+                         "description", "ritual", "concentration"]))
+        {
+            var systemId = RequireSystem(row, systems, path);
+            var classId = row.Required("classId", path).ToLowerInvariant();
+            if (!classCodes.Contains(classId))
+            {
+                row.Fail(path, $"法术「{row["name"]}」的 classId「{classId}」在 {ContentPaths.ClassesFile} 里不存在。");
+            }
+
+            var name = row.Required("name", path);
+            if (!seen.Add($"{classId}/{name}"))
+            {
+                row.Fail(path, $"职业「{classId}」的法术「{name}」重复。");
+            }
+
+            var level = row.Int("level", 0);
+            if (level < 0 || level > 9)
+            {
+                row.Fail(path, $"法术「{name}」的 level 应该是 0（戏法）到 9。");
+            }
+
+            entries.Add(new GeneratorEntryContent(
+                systemId,
+                JsonKey(GeneratorKind.Spell),
+                classId,
+                name,
+                JsonSerializer.Serialize(new
+                {
+                    level,
+                    school = row["school"].Trim(),
+                    castingTime = row["castingTime"].Trim(),
+                    range = row["range"].Trim(),
+                    components = row["components"].Trim(),
+                    duration = row["duration"].Trim(),
+                    description = row["description"].Trim(),
+                    ritual = row.Bool("ritual", false),
+                    concentration = row.Bool("concentration", false),
                 }, JsonOptions),
                 (index + 1) * 10));
             index += 1;

@@ -128,9 +128,6 @@
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '选择职业'" />
           </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
 
           <view v-if="classesLoading" class="muted">正在加载职业…</view>
           <view v-else-if="classesError" class="load-error" @tap="loadClasses">
@@ -196,9 +193,6 @@
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '选择子职'" />
           </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
           <view v-if="devMode && !subclassRequired && draft.classCode" class="muted step-hint">
             开发者模式：「{{ draft.className }}」要到 {{ subclassLevel }} 级才获得子职，正式车卡时不会出现这一步，这里只是预览。
           </view>
@@ -261,9 +255,6 @@
         <view v-else-if="isRaceStep" class="panel">
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '选择种族'" />
-          </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
           </view>
 
           <view
@@ -328,9 +319,6 @@
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '选择亚种'" />
           </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
 
           <view v-if="subracesLoading" class="muted">正在加载亚种…</view>
           <view v-else-if="subracesError" class="load-error" @tap="loadSubraces">
@@ -372,9 +360,6 @@
         <view v-else-if="isBackgroundStep" class="panel">
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '决定背景'" />
-          </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
           </view>
 
           <!-- 阵营 -->
@@ -683,9 +668,6 @@
               {{ attributeRolling ? '投掷中…' : '投掷' }}
             </button>
           </view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
 
           <view v-if="!attributeRows.length" class="muted">这个规则书还没配置属性模板。</view>
 
@@ -812,9 +794,6 @@
         <!-- 技能与特性 -->
         <view v-else-if="isSkillsStep" class="panel">
           <view class="panel-title"><KeywordText :text="currentStep?.title || '技能与特性'" /></view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
           <view class="muted option-hint">
             <KeywordText :text="skillHintText" />
           </view>
@@ -859,14 +838,64 @@
             </view>
             <view class="muted option-count">每个类别选 1 项</view>
           </view>
+
+          <!-- 法术：1 级会施法的职业才出现 -->
+          <view v-if="cantripLimit" class="spell-block">
+            <view class="bg-block-title">法术</view>
+            <view class="muted option-hint">
+              <KeywordText :text="spellHintText" />
+            </view>
+            <view v-if="spellsLoading" class="muted">正在加载法术…</view>
+            <view v-else-if="spellsError" class="load-error" @tap="loadSpells">
+              <text class="muted">法术加载失败，点这里重试</text>
+            </view>
+            <template v-else>
+              <view class="bg-block-title">戏法</view>
+              <view class="skill-grid">
+                <view
+                  v-for="row in cantripRows"
+                  :key="row.name"
+                  class="skill-chip"
+                  :class="{ 'skill-chosen': row.chosen }"
+                  @tap="pickSpell(row.name, 0)"
+                >
+                  <KeywordText stop :text="'[' + row.name + ']'" />
+                </view>
+              </view>
+              <view class="muted option-count">
+                已选 {{ draft.selectedCantrips.length }} / {{ cantripLimit }}
+              </view>
+
+              <view class="bg-block-title">1 环法术</view>
+              <view class="spell-list">
+                <view
+                  v-for="row in spellRows1"
+                  :key="row.name"
+                  class="spell-card"
+                  :class="{ 'spell-card-on': row.chosen }"
+                  @tap="pickSpell(row.name, 1)"
+                >
+                  <view class="spell-head">
+                    <KeywordText stop class="spell-name" :text="'[' + row.name + ']'" />
+                    <text class="spell-meta muted">
+                        {{ row.school }} · {{ row.castingTime }} · {{ row.range }}
+                        <template v-if="row.ritual"> · 仪式</template>
+                        <template v-if="row.concentration"> · 专注</template>
+                    </text>
+                  </view>
+                  <KeywordText class="spell-desc muted" :text="row.description" />
+                </view>
+              </view>
+              <view class="muted option-count">
+                已选 {{ draft.selectedSpells.length }} / {{ spellLimit }}
+              </view>
+            </template>
+          </view>
         </view>
 
         <!-- 起始装备 -->
         <view v-else-if="isEquipmentStep" class="panel">
           <view class="panel-title"><KeywordText :text="currentStep?.title || '起始装备'" /></view>
-          <view v-if="currentStep?.description" class="muted step-hint">
-            <KeywordText :text="currentStep.description" />
-          </view>
           <view v-if="!equipmentCatalog" class="muted">正在加载装备…</view>
           <view v-else-if="!equipmentKits.length" class="muted">这个职业还没配置起始装备，直接下一步。</view>
           <template v-else>
@@ -931,7 +960,7 @@
           <view class="panel-title">
             <KeywordText :text="currentStep?.title" />
           </view>
-          <KeywordText class="muted" :text="currentStep?.description || '这一步的面板还在开发中，先跟着流程往下走。'" />
+          <text class="muted">这一步的面板还在开发中，先往下走。</text>
           <text class="placeholder-kind muted">步骤类型：{{ currentStep?.kind }}</text>
         </view>
       </template>
@@ -1167,6 +1196,7 @@ import type {
   LanguageOption,
   RaceOption,
   SkillOption,
+  SpellOption,
   SubclassOption,
   SubraceOption,
   WeaponOption,
@@ -1662,7 +1692,7 @@ const canNext = computed(() => {
   }
 
   if (isSkillsStep.value) {
-    return skillsReady.value && featuresReady.value
+    return skillsReady.value && featuresReady.value && spellsReady.value
   }
 
   if (isEquipmentStep.value) {
@@ -1713,7 +1743,7 @@ function isStepDone(index: number): boolean {
     case 'attributes':
       return attributesReady()
     case 'skills':
-      return skillsReady.value && featuresReady.value
+      return skillsReady.value && featuresReady.value && spellsReady.value
     case 'equipment':
       return equipmentReady.value
     default:
@@ -1786,6 +1816,7 @@ watch(
 
     if (item?.kind === 'skills') {
       void ensureSkillsData()
+      void ensureSpellsData()
     }
 
     if (item?.kind === 'equipment') {
@@ -2124,6 +2155,7 @@ async function init(): Promise<void> {
 
   if (currentStep.value?.kind === 'skills') {
     void ensureSkillsData()
+    void ensureSpellsData()
   }
 
   if (currentStep.value?.kind === 'equipment') {
@@ -2562,6 +2594,12 @@ const FEATURE_LABELS: Record<string, string> = {
 }
 
 const skillCatalog = ref<SkillOption[]>([])
+/** 法术目录：整份拉下来，按 level 分组（0 是戏法） */
+const spellCatalog = ref<SpellOption[]>([])
+const spellsLoading = ref(false)
+const spellsError = ref(false)
+/** 法术目录是按哪个职业加载的，换职业要重拉 */
+const spellCatalogCode = ref<string | null>(null)
 const languageCatalog = ref<LanguageOption[]>([])
 const backgroundCatalog = ref<BackgroundDetail[]>([])
 const featureCatalog = ref<FeatureOption[]>([])
@@ -2670,9 +2708,8 @@ const skillPickCount = computed(
 const skillHintText = computed(() => {
   const count = classOption.value?.skillChoiceCount ?? 0
   const race = raceOption.value
-  const racePart =
-    race && race.skillChoiceCount > 0 ? `，[${race.name}] 再自选 ${race.skillChoiceCount} 项` : ''
-  return `[职业]可自选 ${count} 项[技能]${racePart}；[背景]与[种族]固定给的已锁定。`
+  const racePart = race && race.skillChoiceCount > 0 ? ` + ${race.skillChoiceCount}（种族自选）` : ''
+  return `自选 ${count} 项技能${racePart}`
 })
 const allowedSkillNames = computed(() => {
   const allowed = new Set(classOption.value?.skillOptions ?? [])
@@ -2693,6 +2730,68 @@ const skillRows = computed(() =>
   })),
 )
 const skillsReady = computed(() => draft.value.selectedSkills.length >= skillPickCount.value)
+
+/** 1 级可学戏法数量；0 表示这个职业 1 级还不会施法 */
+const cantripLimit = computed(() => classOption.value?.cantripsKnown ?? 0)
+/**
+ * 1 级要选几个 1 环法术：
+ * - 已知制（吟游诗人 / 术士 / 邪术师）按表里的已知数量；
+ * - 法师先把 6 个抄进法术书（spellsKnown 就是 6），准备数量另算；
+ * - 准备制（牧师 / 德鲁伊）按「属性调整值 + 1」个准备。
+ */
+const spellLimit = computed(() => {
+  const klass = classOption.value
+  if (!klass || cantripLimit.value === 0) {
+    return 0
+  }
+
+  const known = klass.spellsKnown ?? 0
+  if (known > 0) {
+    return known
+  }
+
+  const stat = (klass.preparedStat ?? '').trim()
+  return stat ? Math.max(1, modifierOf(stat) + 1) : 0
+})
+/** 法师额外提示：法术书里能带多少、每长休能准备多少 */
+const preparedNote = computed(() => {
+  const klass = classOption.value
+  const stat = (klass.preparedStat ?? '').trim()
+  if (!klass || !stat) {
+    return ''
+  }
+
+  const known = klass.spellsKnown ?? 0
+  const prepared = Math.max(1, modifierOf(stat) + 1)
+  return known > 0
+    ? `法术书按 6 条抄，每长休可以准备 ${prepared} 个（${stat}调整值 + 1）。`
+    : `按${stat}调整值 + 1 个准备，共 ${prepared} 个。`
+})
+const cantripRows = computed(() =>
+  spellCatalog.value
+    .filter((spell) => spell.level === 0)
+    .map((spell) => ({ ...spell, chosen: draft.value.selectedCantrips.includes(spell.name) })),
+)
+const spellRows1 = computed(() =>
+  spellCatalog.value
+    .filter((spell) => spell.level === 1)
+    .map((spell) => ({ ...spell, chosen: draft.value.selectedSpells.includes(spell.name) })),
+)
+const spellsReady = computed(
+  () =>
+    draft.value.selectedCantrips.length >= cantripLimit.value &&
+    draft.value.selectedSpells.length >= spellLimit.value,
+)
+const spellHintText = computed(() => {
+  const known = classOption.value?.spellsKnown ?? 0
+  if (known > 0) {
+    return classOption.value?.preparedStat
+      ? `戏法 ${cantripLimit.value} 个，1 环 ${spellLimit.value} 个（法术书）`
+      : `戏法 ${cantripLimit.value} 个，1 环 ${spellLimit.value} 个`
+  }
+
+  return `戏法 ${cantripLimit.value} 个，1 环准备 ${spellLimit.value} 个`
+})
 
 const grantedLanguages = computed(() => raceOption.value?.languages ?? [])
 const languagePickCount = computed(
@@ -2833,6 +2932,38 @@ async function loadSkillCatalog(): Promise<void> {
   } catch {
     toast('技能加载失败')
   }
+}
+
+async function loadSpells(): Promise<void> {
+  const classCode = draft.value.classCode
+  if (!classCode) {
+    return
+  }
+
+  if (spellCatalogCode.value === classCode && spellCatalog.value.length) {
+    return
+  }
+
+  spellsLoading.value = true
+  spellsError.value = false
+  try {
+    const code = draft.value.systemCode ?? 'dnd5e'
+    const loaded = await request<SpellOption[]>({
+      url: `/api/generator/spells?systemCode=${code}&classId=${encodeURIComponent(classCode)}`,
+      auth: false,
+    })
+    // 只保留 1 级能施放的：戏法与 1 环
+    spellCatalog.value = loaded.filter((spell) => spell.level === 0 || spell.level === 1)
+    spellCatalogCode.value = classCode
+  } catch {
+    spellsError.value = true
+  } finally {
+    spellsLoading.value = false
+  }
+}
+
+async function ensureSpellsData(): Promise<void> {
+  await loadSpells()
 }
 
 async function loadLanguageCatalog(): Promise<void> {
@@ -3005,6 +3136,37 @@ function pickSkill(name: string): void {
   }
 
   draft.value.selectedSkills = selected
+}
+
+function pickSpell(name: string, level: number): void {
+  if (level === 0) {
+    const selected = [...draft.value.selectedCantrips]
+    const index = selected.indexOf(name)
+    if (index >= 0) {
+      selected.splice(index, 1)
+    } else if (selected.length < cantripLimit.value) {
+      selected.push(name)
+    } else {
+      toast(`戏法最多选 ${cantripLimit.value} 个`)
+      return
+    }
+
+    draft.value.selectedCantrips = selected
+    return
+  }
+
+  const selected = [...draft.value.selectedSpells]
+  const index = selected.indexOf(name)
+  if (index >= 0) {
+    selected.splice(index, 1)
+  } else if (selected.length < spellLimit.value) {
+    selected.push(name)
+  } else {
+    toast(`1 环法术最多选 ${spellLimit.value} 个`)
+    return
+  }
+
+  draft.value.selectedSpells = selected
 }
 
 function pickLanguage(name: string): void {
@@ -3307,7 +3469,7 @@ function next(): void {
                 : isAttributesStep.value
                   ? '先把六项属性定下来'
                   : isSkillsStep.value
-                    ? '先选好技能，再把职业特性选掉'
+                    ? '先把技能、职业特性和法术选好'
                     : '这一步还不能继续',
     )
     return
@@ -3447,6 +3609,10 @@ async function finish(): Promise<void> {
             flaw: draft.value.flaw || null,
           },
           featureChoices: draft.value.featureChoices,
+          spells: [
+            ...draft.value.selectedCantrips.map((name) => ({ name, level: 0, note: null })),
+            ...draft.value.selectedSpells.map((name) => ({ name, level: 1, note: null })),
+          ],
         },
       },
     })
@@ -4781,6 +4947,45 @@ function scrollTop(): void {
   margin-bottom: 14rpx;
   font-size: 20rpx;
   line-height: 1.6;
+}
+
+.spell-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.spell-card {
+  padding: 16rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 14rpx;
+  background: #fffdf8;
+}
+
+.spell-card-on {
+  border-color: $trpg-accent;
+  background: rgba(122, 92, 62, 0.07);
+}
+
+.spell-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-bottom: 6rpx;
+}
+
+.spell-name {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.spell-meta {
+  font-size: 20rpx;
+}
+
+.spell-desc {
+  font-size: 22rpx;
+  line-height: 1.55;
 }
 
 .option-count {

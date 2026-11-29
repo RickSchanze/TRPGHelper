@@ -34,7 +34,10 @@ public sealed record ClassOptionDto(
     int SkillChoiceCount,
     IReadOnlyList<string> SkillOptions,
     IReadOnlyList<string> ArmorProficiencies,
-    IReadOnlyList<string> WeaponProficiencies);
+    IReadOnlyList<string> WeaponProficiencies,
+    int CantripsKnown,
+    int SpellsKnown,
+    string PreparedStat);
 
 public sealed record RaceOptionDto(
     string Code,
@@ -91,7 +94,22 @@ public sealed record AbilityScoresResponse(
     IReadOnlyList<AbilityScoreRollDto> Attributes);
 
 /// <summary>18 项技能之一。</summary>
+/// <summary>技能（18 项）。</summary>
 public sealed record SkillOptionDto(string Id, string Name, string Ability, string Description);
+
+/// <summary>法术（车卡时按职业与环阶筛选，level = 0 表示戏法）。</summary>
+public sealed record SpellOptionDto(
+    string Name,
+    int Level,
+    string School,
+    string CastingTime,
+    string Range,
+    string Components,
+    string Duration,
+    string Description,
+    bool Ritual,
+    bool Concentration);
+
 
 /// <summary>语言（标准语 / 异界语）。</summary>
 public sealed record LanguageOptionDto(string Id, string Name, string Kind, string Description);

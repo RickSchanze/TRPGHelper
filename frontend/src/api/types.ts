@@ -95,6 +95,15 @@ export interface CharacterSheet {
   combat: SheetCombat
   personality: SheetPersonality
   featureChoices: Record<string, string>
+  /** 1 级已知 / 准备的戏法与法术（level 0 是戏法） */
+  spells?: SheetSpell[]
+}
+
+/** 卡面上的一条法术 */
+export interface SheetSpell {
+  name: string
+  level: number
+  note?: string
 }
 
 export interface CharacterSummary {
@@ -188,6 +197,12 @@ export interface ClassOption {
   skillOptions: string[]
   armorProficiencies: string[]
   weaponProficiencies: string[]
+  /** 1 级可学戏法数量（0 表示 1 级不施法） */
+  cantripsKnown?: number
+  /** 1 级已知法术数量（准备制职业为 0） */
+  spellsKnown?: number
+  /** 准备制职业的准备属性，例如「感知」「智力」；空表示按已知法计算 */
+  preparedStat?: string
 }
 
 /** 18 项技能之一。 */
@@ -303,6 +318,20 @@ export interface CreationFlow {
   systemCode?: string
   systemName?: string
   steps: CreationStep[]
+}
+
+/** 法术（level = 0 是戏法）。 */
+export interface SpellOption {
+  name: string
+  level: number
+  school: string
+  castingTime: string
+  range: string
+  components: string
+  duration: string
+  description: string
+  ritual: boolean
+  concentration: boolean
 }
 
 export interface RaceOption {

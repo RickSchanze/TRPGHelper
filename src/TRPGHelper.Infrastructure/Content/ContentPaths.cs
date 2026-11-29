@@ -42,6 +42,9 @@ public static class ContentPaths
     /// <summary>1 级职业特性选项（战斗风格 / 宿敌 / 自然探索者）。</summary>
     public const string ClassOptionsFile = "职业选项.xlsx";
 
+    /// <summary>法术：按职业分组，含戏法与 1 环以上（车卡只用到 1 级能施放的）。</summary>
+    public const string SpellsFile = "法术.xlsx";
+
     /// <summary>护甲 / 武器 / 职业起始装备包。</summary>
     public const string EquipmentFile = "装备.xlsx";
 

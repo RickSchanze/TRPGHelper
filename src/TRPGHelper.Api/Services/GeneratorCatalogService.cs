@@ -244,7 +244,46 @@ public sealed class GeneratorCatalogService(AppDbContext db)
             ReadAbilityChoices(extra));
     }
 
+    /// <summary>法术列表：按职业过滤（车卡时只取 1 级能用的，即 level 0 / 1）。</summary>
+    public async Task<IReadOnlyList<SpellOptionDto>> SpellsAsync(
+        string? systemCode,
+        string? classId,
+        CancellationToken cancellationToken)
+    {
+        var system = await ResolveSystemAsync(systemCode, cancellationToken);
+        if (system is null)
+        {
+            return [];
+        }
+
+        var entries = await EntriesAsync(system.Code, [GeneratorKind.Spell], cancellationToken);
+        if (!string.IsNullOrWhiteSpace(classId))
+        {
+            var code = classId.Trim().ToLowerInvariant();
+            entries = entries.Where(entry => entry.Category == code).ToList();
+        }
+
+        return entries.Select(ToSpellOption).ToList();
+    }
+
+    internal static SpellOptionDto ToSpellOption(GeneratorEntry entry)
+    {
+        var extra = ParseExtra(entry.ExtraJson);
+        return new SpellOptionDto(
+            entry.Value,
+            ReadInt(extra, "level") ?? 0,
+            ReadString(extra, "school") ?? string.Empty,
+            ReadString(extra, "castingTime") ?? string.Empty,
+            ReadString(extra, "range") ?? string.Empty,
+            ReadString(extra, "components") ?? string.Empty,
+            ReadString(extra, "duration") ?? string.Empty,
+            ReadString(extra, "description") ?? string.Empty,
+            ReadBool(extra, "ritual") ?? false,
+            ReadBool(extra, "concentration") ?? false);
+    }
+
     public async Task<IReadOnlyList<AlignmentOptionDto>> AlignmentsAsync(
+
         string? systemCode,
         CancellationToken cancellationToken)
     {
@@ -285,7 +324,10 @@ public sealed class GeneratorCatalogService(AppDbContext db)
             ReadInt(extra, "skillChoiceCount") ?? 0,
             ReadStringList(extra, "skillOptions"),
             ReadStringList(extra, "armorProficiencies"),
-            ReadStringList(extra, "weaponProficiencies"));
+            ReadStringList(extra, "weaponProficiencies"),
+            ReadInt(extra, "cantripsKnown") ?? 0,
+            ReadInt(extra, "spellsKnown") ?? 0,
+            ReadString(extra, "preparedStat") ?? string.Empty);
     }
 
     public async Task<IReadOnlyList<SkillOptionDto>> SkillsAsync(string? systemCode, CancellationToken cancellationToken)

@@ -61,6 +61,12 @@ public enum GeneratorKind
 
     /// <summary>职业起始装备包，Category 存职业 code。</summary>
     EquipmentKit = 15,
+
+    /// <summary>
+    /// 法术（DND 5E），Category 存所属职业 code，Value 是法术名，
+    /// ExtraJson 存 level / school / castingTime / range / components / duration / description / ritual / concentration。
+    /// </summary>
+    Spell = 16,
 }
 
 /// <summary>

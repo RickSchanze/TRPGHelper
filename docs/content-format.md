@@ -60,6 +60,9 @@
 | `skillOptions` | 否 | 可选的技能名单，逗号分隔 |
 | `armorProficiencies` | 否 | 护甲熟练文案，例如「全部护甲,盾」 |
 | `weaponProficiencies` | 否 | 武器熟练文案，例如「简易武器,军用武器」 |
+| `cantripsKnown` | 否 | 1 级可学戏法数量；0 / 留空表示 1 级不施法（牧师 3、法师 3、术士 4…） |
+| `spellsKnown` | 否 | 1 级已知法术数量（已知制职业）；法师填 6（法术书条数），准备制填 0 |
+| `preparedStat` | 否 | 准备制职业的准备属性，例如 `感知` / `智力`；留空表示按已知制算 |
 
 ## 子职.xlsx（工作表 subclasses）
 
@@ -192,6 +195,28 @@
 | `name` | 是 | 选项名，例如「防御」「异怪」「森林」 |
 | `description` | 否 | 选项说明 |
 
+## 法术.xlsx（工作表 spells）
+
+按 `classId` 分组，`level` = 0 是戏法、1 是 1 环（车卡目前只用到 0 / 1）。
+
+| 列 | 必填 | 说明 |
+| --- | --- | --- |
+| `systemId` | 是 | 引用 `systems.id` |
+| `classId` | 是 | 职业 code，例如 `wizard`，必须在 `职业.xlsx` 里存在 |
+| `name` | 是 | 法术名，同一职业内不能重复 |
+| `level` | 是 | 0（戏法）到 9，车卡只展示 0 / 1 |
+| `school` | 否 | 学派：防护 / 咒法 / 预言 / 附魔 / 塑能 / 幻术 / 死灵 / 变化 |
+| `castingTime` | 否 | 施法时间，例如「1 个动作」「1 个附赠动作」「1 个反应」 |
+| `range` | 否 | 距离，例如「自身」「触及」「60 尺」 |
+| `components` | 否 | 成分，例如「语言, 姿势, 材料（一小块毛皮）」 |
+| `duration` | 否 | 持续时间，例如「瞬间」「专注，至多 1 分钟」 |
+| `description` | 否 | 规则讲解（支持 `[关键词]`，写清伤害骰 / 豁免 / 距离 / 升环） |
+| `ritual` | 否 | 是 / 否，能否作为仪式施展 |
+| `concentration` | 否 | 是 / 否，是否需要专注 |
+
+内容在 `tools/spell_data/<classId>.json` 里维护，改完跑 `python tools/build_spells.py` 写回
+（`--check` 只看差异）；它会顺带把 `职业.xlsx` 的戏法 / 已知列和 `车卡流程.xlsx` 的「选择法术」步骤补齐。
+
 ## 装备.xlsx
 
 三个工作表：
@@ -213,7 +238,7 @@
 | 列 | 必填 | 说明 |
 | --- | --- | --- |
 | `systemId` | 否 | 引用 `systems.id`；留空表示通用 |
-| `kind` | 是 | 步骤类型：`class` / `subclass` / `race` / `subrace` / `background` / `attributes` / `skills` / `languages` / `features` / `equipment` / `description` / `name` / `summary`；`background` = 决定背景（阵营 → 背景 → 语言 → 描述角色，四段都在这一步），`attributes` = 决定属性，`skills` = 技能与 1 级职业特性，`equipment` = 起始装备；`features` / `languages` / `description` 仍保留兼容，但新流程不再单独使用（特性和技能合并、语言和描述并进决定背景） |
+| `kind` | 是 | 步骤类型：`class` / `subclass` / `race` / `subrace` / `background` / `attributes` / `skills` / `languages` / `features` / `equipment` / `description` / `name` / `summary`；`background` = 决定背景（阵营 → 背景 → 语言 → 描述角色，四段都在这一步），`attributes` = 决定属性，`skills` = 技能与 1 级职业特性，`spells` 保留但流程不再使用（法术已并进 `skills` 面板，1 级不施法的职业不显示），`equipment` = 起始装备；`features` / `languages` / `description` 仍保留兼容，但新流程不再单独使用（特性和技能合并、语言和描述并进决定背景） |
 | `title` | 是 | 步骤标题（stepper 上显示） |
 | `description` | 否 | 步骤说明 |
 | `isEnabled` | 否 | 是否启用 |

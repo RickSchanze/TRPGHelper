@@ -94,6 +94,7 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
 
         Assert.Equal(CreationStepKind.Skills, steps[6].Kind);
         Assert.Equal("技能与特性", steps[6].Title);
+        // 法术并进「技能与特性」，不单独占一步
         Assert.Equal(CreationStepKind.Equipment, steps[7].Kind);
         Assert.Equal("起始装备", steps[7].Title);
     }
@@ -360,5 +361,49 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
         Assert.Equal("矮人", dwarf.Name);
         Assert.Equal("体质 +2", dwarf.AbilityBonus);
         Assert.Equal(25, dwarf.Speed);
+    }
+
+    /// <summary>法术目录：按职业过滤，戏法是 level 0，车卡流程里也有「选择法术」这一步。</summary>
+    [Fact]
+    public async Task Spell_catalog_is_loaded_per_class_and_flow_has_spells_step()
+    {
+        _db.GameSystems.Add(new GameSystem { Code = "dnd5e", Name = "龙与地下城 5版" });
+        _db.GeneratorEntries.AddRange(
+            new GeneratorEntry
+            {
+                SystemCode = "dnd5e",
+                Kind = GeneratorKind.Spell,
+                Category = "wizard",
+                Value = "火焰箭",
+                ExtraJson = """
+                    {"level":0,"school":"塑能","castingTime":"1 个动作","range":"120 尺","components":"姿势","duration":"瞬间","description":"远程法术攻击，命中造成 1d10 火焰伤害。","ritual":false,"concentration":false}
+                    """,
+            },
+            new GeneratorEntry
+            {
+                SystemCode = "dnd5e",
+                Kind = GeneratorKind.Spell,
+                Category = "wizard",
+                Value = "魔法飞弹",
+                ExtraJson = """
+                    {"level":1,"school":"塑能","castingTime":"1 个动作","range":"120 尺","components":"语言, 姿势","duration":"瞬间","description":"三枚力场飞弹，每枚 1d4 + 1 力场伤害。","ritual":false,"concentration":false}
+                    """,
+            });
+        await _db.SaveChangesAsync();
+
+        var catalog = new GeneratorCatalogService(_db);
+        var spells = await catalog.SpellsAsync("dnd5e", "wizard", CancellationToken.None);
+
+        Assert.Equal(2, spells.Count);
+        var cantrip = Assert.Single(spells, spell => spell.Name == "火焰箭");
+        Assert.Equal(0, cantrip.Level);
+        Assert.False(cantrip.Ritual);
+        var first = Assert.Single(spells, spell => spell.Name == "魔法飞弹");
+        Assert.Equal(1, first.Level);
+        Assert.Equal("塑能", first.School);
+        Assert.Equal("1 个动作", first.CastingTime);
+
+        // 别的职业没有法术时不串号
+        Assert.Empty(await catalog.SpellsAsync("dnd5e", "cleric", CancellationToken.None));
     }
 }

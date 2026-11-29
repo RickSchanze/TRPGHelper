@@ -122,6 +122,14 @@
       </view>
     </view>
 
+    <view v-if="spellEntries.length" class="section">
+      <view class="section-title">法术</view>
+      <view v-for="entry in spellEntries" :key="entry.label" class="detail-row spell-row">
+        <text class="muted">{{ entry.label }}</text>
+        <KeywordText class="spell-names" :text="entry.text" />
+      </view>
+    </view>
+
     <view v-if="featureEntries.length" class="section">
       <view class="section-title">特性选择</view>
       <view v-for="entry in featureEntries" :key="entry.label" class="detail-row">
@@ -192,6 +200,30 @@ const FEATURE_LABELS: Record<string, string> = {
   favoredEnemy: '宿敌',
   naturalExplorer: '自然探索者',
 }
+
+/** 法术：按环阶分组，戏法单独一行 */
+const spellEntries = computed(() => {
+  const spells = card.value?.sheet.spells ?? []
+  if (!spells.length) {
+    return []
+  }
+
+  const groups = new Map<number, string[]>()
+  for (const spell of spells) {
+    const list = groups.get(spell.level) ?? []
+    list.push(spell.name)
+    groups.set(spell.level, list)
+  }
+
+  return [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([level, names]) => ({
+      label: level === 0 ? '戏法' : `${level} 环`,
+      value: names,
+      // 法术名本身是词条，拼成 [名字]、[名字] 交给 KeywordText 渲染成可点
+      text: names.map((name) => `[${name}]`).join('、'),
+    }))
+})
 
 const featureEntries = computed(() =>
   Object.entries(card.value?.sheet.featureChoices ?? {}).map(([key, value]) => ({
@@ -419,6 +451,16 @@ onLoad((options) => {
 
 .stat-label {
   font-size: 20rpx;
+}
+
+.spell-row {
+  align-items: flex-start;
+}
+
+.spell-names {
+  flex: 1;
+  text-align: right;
+  line-height: 1.55;
 }
 
 .detail-row {

@@ -5,7 +5,7 @@
       <text
         v-else-if="keywordState.ready && hasKeyword(segment.text)"
         class="keyword"
-        @tap="onKeywordTap(segment.text)"
+        @tap="onKeywordTap(segment.text, $event)"
       >{{ segment.text }}</text>
       <text v-else-if="keywordState.ready">{{ '[' + segment.text + ']' }}</text>
       <text v-else>{{ segment.text }}</text>
@@ -20,6 +20,8 @@ import { ensureKeywords, findKeyword, keywordState, openKeyword } from '../../st
 
 const props = defineProps<{
   text?: string | null
+  /** true 时点词条不再把点击冒泡给外层（例如卡片本身也是可点的） */
+  stop?: boolean
 }>()
 
 const segments = computed(() => splitKeywords(props.text))
@@ -33,9 +35,13 @@ function hasKeyword(key: string): boolean {
   return Boolean(findKeyword(key))
 }
 
-function onKeywordTap(key: string): void {
+function onKeywordTap(key: string, event?: { stopPropagation?: () => void }): void {
   if (!findKeyword(key)) {
     return
+  }
+
+  if (props.stop) {
+    event?.stopPropagation?.()
   }
 
   openKeyword(key)

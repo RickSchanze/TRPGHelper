@@ -261,6 +261,11 @@ function handleCloseAll(): void {
   background: #2b211a;
 }
 
+.kw-content {
+  /* 词条正文允许换行：法术词条第一行是施法数据，第二行起是效果 */
+  white-space: pre-line;
+}
+
 .kw-body {
   box-sizing: border-box;
   width: 100%;

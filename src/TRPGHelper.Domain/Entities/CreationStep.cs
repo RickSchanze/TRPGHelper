@@ -44,6 +44,9 @@ public enum CreationStepKind
 
     /// <summary>姓名 / 性别 / 年龄 / 外貌 / 个性。</summary>
     Description = 12,
+
+    /// <summary>选法术（1 级会施法的职业：戏法与 1 环法术）。</summary>
+    Spells = 13,
 }
 
 /// <summary>

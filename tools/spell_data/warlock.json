@@ -1,0 +1,232 @@
+{
+ "classId": "warlock",
+ "className": "邪术师",
+ "cantripKnown": 2,
+ "spellsKnown": 2,
+ "usesPrepared": false,
+ "preparedStat": "",
+ "cantrips": [
+  {
+   "name": "剑刃防护",
+   "school": "防护",
+   "castingTime": "1 个动作",
+   "range": "自身",
+   "components": "语言、姿势",
+   "duration": "1 轮",
+   "ritual": false,
+   "concentration": false,
+   "description": "直到你的下一回合结束前，你获得对武器攻击造成的钝击、穿刺与挥砍伤害的[抗性]，伤害减半。它只挡武器攻击，对法术、范围效应与其它伤害类型无效，也不需要[专注]。"
+  },
+  {
+   "name": "颤栗之触",
+   "school": "死灵",
+   "castingTime": "1 个动作",
+   "range": "120 尺",
+   "components": "语言、姿势",
+   "duration": "1 轮",
+   "ritual": false,
+   "concentration": false,
+   "description": "对 120 尺内一个生物发动远程[法术攻击]，命中受 1d8 暗蚀伤害，且直到你下一回合开始前不能恢复[生命值]。若目标是[亡灵]，它在你下回合结束前对你的攻击检定有劣势。5 级 2d8、11 级 3d8、17 级 4d8。"
+  },
+  {
+   "name": "魔能爆",
+   "school": "塑能",
+   "castingTime": "1 个动作",
+   "range": "120 尺",
+   "components": "语言、姿势",
+   "duration": "瞬间",
+   "ritual": false,
+   "concentration": false,
+   "description": "对 120 尺内一个生物发动远程[法术攻击]，命中受 1d10 [力场伤害]。5 级时射出两条射线、11 级三条、17 级四条，每条分别作攻击检定，可打同一或不同目标。"
+  },
+  {
+   "name": "交友术",
+   "school": "附魔",
+   "castingTime": "1 个动作",
+   "range": "自身",
+   "components": "姿势、材料（化妆用品）",
+   "duration": "专注，至多 1 分钟",
+   "ritual": false,
+   "concentration": true,
+   "description": "指定一个对你非敌对的生物，[专注]至多 1 分钟。期间你对其进行的[魅力]检定有优势；法术结束时它会[察觉]曾被魔法操弄，态度转为敌对，可能直接攻击你或另寻报复。"
+  },
+  {
+   "name": "法师之手",
+   "school": "咒法",
+   "castingTime": "1 个动作",
+   "range": "30 尺",
+   "components": "语言、姿势",
+   "duration": "1 分钟",
+   "ritual": false,
+   "concentration": false,
+   "description": "在 30 尺内召唤一只幽灵手，持续 1 分钟。用[动作]控制它移动至多 30 尺，可操作物件、开未上锁的门或容器、取出或倒空小瓶；它不能攻击、不能激活魔法物品，最多承载 10 磅。"
+  },
+  {
+   "name": "次级幻象",
+   "school": "幻术",
+   "castingTime": "1 个动作",
+   "range": "30 尺",
+   "components": "姿势、材料（一小块羊毛）",
+   "duration": "1 分钟",
+   "ritual": false,
+   "concentration": false,
+   "description": "在 30 尺内制造一段声响或一个不超过 5 尺立方的物件影像，持续 1 分钟。影像无声、无光、无气味，可被物理穿透；生物用[动作]作[智力]（[调查]）检定对抗你的法术[豁免] DC，成功则看穿。"
+  },
+  {
+   "name": "毒气喷涌",
+   "school": "咒法",
+   "castingTime": "1 个动作",
+   "range": "10 尺",
+   "components": "语言、姿势",
+   "duration": "瞬间",
+   "ritual": false,
+   "concentration": false,
+   "description": "对 10 尺内一个你能看见的生物喷出毒[气]，目标作[体质][豁免]，失败受 1d12 [毒素伤害]。5 级 2d12、11 级 3d12、17 级 4d12；射程只有 10 尺，需贴近敌人。"
+  },
+  {
+   "name": "魔法伎俩",
+   "school": "变化",
+   "castingTime": "1 个动作",
+   "range": "10 尺",
+   "components": "语言、姿势",
+   "duration": "至多 1 小时",
+   "ritual": false,
+   "concentration": false,
+   "description": "在 10 尺内制造无害的感官小效果，如火花、微风、微弱音乐或臭味；也能点燃或熄灭蜡烛火把、清洁或弄脏 1 立方尺物件、给非活体物质调温调味、留下记号或造出掌心大的小饰品。至多同时维持三个非即时效应。"
+  },
+  {
+   "name": "克敌先击",
+   "school": "预言",
+   "castingTime": "1 个动作",
+   "range": "30 尺",
+   "components": "姿势",
+   "duration": "专注，至多 1 轮",
+   "ritual": false,
+   "concentration": true,
+   "description": "指定 30 尺内一个生物，[专注]至多 1 轮。若法术未中断，你在自己下一回合对目标发动的第一次攻击检定有优势。它只给一次攻击优势，不增加伤害，也不能让队友受益。"
+  }
+ ],
+ "spells1": [
+  {
+   "name": "黯冰狱铠",
+   "school": "防护",
+   "castingTime": "1 个动作",
+   "range": "自身",
+   "components": "语言、姿势、材料（一杯水）",
+   "duration": "1 小时",
+   "ritual": false,
+   "concentration": false,
+   "description": "获得 5 点临时[生命值]，持续 1 小时。只要这些临时生命值还在，任何以近战攻击命中你的生物受 5 点[寒冷伤害]。[升环]时每高一环，临时生命值与反伤各增加 5 点。"
+  },
+  {
+   "name": "哈达之臂",
+   "school": "咒法",
+   "castingTime": "1 个动作",
+   "range": "自身（10 尺半径）",
+   "components": "语言、姿势",
+   "duration": "瞬间",
+   "ritual": false,
+   "concentration": false,
+   "description": "黑暗触须从你身上蔓延，10 尺内每个生物作[力量][豁免]，失败受 2d6 暗蚀伤害且直到其下一回合前不能执行[反应]；成功伤害减半且不受其它效应。[升环]每高一环多 1d6。"
+  },
+  {
+   "name": "魅惑类人",
+   "school": "附魔",
+   "castingTime": "1 个动作",
+   "range": "30 尺",
+   "components": "语言、姿势",
+   "duration": "1 小时",
+   "ritual": false,
+   "concentration": false,
+   "description": "指定 30 尺内一个[类人]生物，它作[感知][豁免]；若你或同伴正与它战斗，它豁免有优势。失败则被[魅惑] 1 小时，视你为友善熟人；你或同伴伤害它则提前结束，事后它会知道被魅惑。[升环]每高一环多一个目标。"
+  },
+  {
+   "name": "通晓语言",
+   "school": "预言",
+   "castingTime": "1 个动作",
+   "range": "自身",
+   "components": "语言、姿势、材料（一撮煤灰和一撮盐）",
+   "duration": "1 小时",
+   "ritual": true,
+   "concentration": false,
+   "description": "[仪式]可施，持续 1 小时。能理解所听到的任何[语言]的字面含义，也可触碰书面文字读懂，每页需 1 分钟。它不能破译密码、符文等非语言符号，也不让你会说或写这些语言。"
+  },
+  {
+   "name": "脚底抹油",
+   "school": "变化",
+   "castingTime": "1 个附赠动作",
+   "range": "自身",
+   "components": "语言、姿势",
+   "duration": "专注，至多 10 分钟",
+   "ritual": false,
+   "concentration": true,
+   "description": "以[附赠动作]施展，立刻执行一次疾走，之后[专注]至多 10 分钟内，你每回合都能用附赠动作再疾走。它只提高移动频率，不增加[速度]，也不提供[借机攻击][免疫]，适合追击或脱身。"
+  },
+  {
+   "name": "炼狱叱喝",
+   "school": "塑能",
+   "castingTime": "1 个反应",
+   "range": "60 尺",
+   "components": "语言、姿势",
+   "duration": "瞬间",
+   "ritual": false,
+   "concentration": false,
+   "description": "当 60 尺内一个你能看见的生物对你造成伤害时，用[反应]指定它。目标作[敏捷][豁免]，失败受 2d10 [火焰伤害]，成功减半。[升环]时每高一环多 1d10；它只能打伤害你的那个生物，不能提前布置。"
+  },
+  {
+   "name": "脆弱诅咒",
+   "school": "附魔",
+   "castingTime": "1 个附赠动作",
+   "range": "90 尺",
+   "components": "语言、姿势、材料（一只风干的蝾螈眼）",
+   "duration": "专注，至多 1 小时",
+   "ritual": false,
+   "concentration": true,
+   "description": "以[附赠动作]诅咒 90 尺内一个生物，[专注]至多 1 小时。你命中它的攻击额外造成 1d6 暗蚀伤害，并选一项属性使其[属性检定]有劣势；目标降至 0 [生命值]后可用附赠动作转移诅咒。用三、四环施展可持续 8 小时，五环以上 24 小时。"
+  },
+  {
+   "name": "迷幻手稿",
+   "school": "幻术",
+   "castingTime": "1 分钟",
+   "range": "触及",
+   "components": "姿势、材料（价值 10 gp 的铅墨，消耗）",
+   "duration": "10 日",
+   "ritual": true,
+   "concentration": false,
+   "description": "[仪式]可施，用价值 10 gp 的铅墨在纸或羊皮纸上书写，持续 10 日。你与指定生物读到原文，其他读者只看到无法辨认的文字，或你设定的另一段信息。被[解除魔法]时幻象与原文一同消失，真实视觉可读出隐藏内容。"
+  },
+  {
+   "name": "防护善恶",
+   "school": "防护",
+   "castingTime": "1 个动作",
+   "range": "触及",
+   "components": "语言、姿势、材料（圣水或银铁粉末，消耗）",
+   "duration": "专注，至多 10 分钟",
+   "ritual": false,
+   "concentration": true,
+   "description": "触碰一个自愿生物，[专注]至多 10 分钟。异怪、[天界]、[元素]、妖精、邪魔与[亡灵]对目标的攻击检定有劣势；目标不能被它们[魅惑]、[恐慌]或附身，已中者再作相关[豁免]时有优势。材料为圣水或银铁粉末，会被消耗。"
+  },
+  {
+   "name": "隐形仆役",
+   "school": "咒法",
+   "castingTime": "1 个动作",
+   "range": "60 尺",
+   "components": "语言、姿势、材料（一根线和一块木头）",
+   "duration": "1 小时",
+   "ritual": true,
+   "concentration": false,
+   "description": "[仪式]可施，在 60 尺内创造一个[隐形]、无心智的中型力场仆役，持续 1 小时。它 AC 10、[生命值] 1、[力量] 2，不能攻击；你每回合可用[附赠动作]命令它移动至多 15 尺并做一件简单工作，离开你 60 尺外则法术终止。"
+  },
+  {
+   "name": "巫术箭",
+   "school": "塑能",
+   "castingTime": "1 个动作",
+   "range": "30 尺",
+   "components": "语言、姿势、材料（被闪电击中的树枝）",
+   "duration": "专注，至多 1 分钟",
+   "ritual": false,
+   "concentration": true,
+   "description": "对 30 尺内一个生物发动远程[法术攻击]，命中受 1d12 [闪电伤害]，并在你与目标间形成闪电弧，[专注]至多 1 分钟。之后每回合可用[动作]自动造成 1d12 闪电伤害；若你用动作做别的事、目标离开 30 尺或获得全身[掩护]，法术终止。[升环]每高一环初始伤害多 1d12。"
+  }
+ ]
+}
