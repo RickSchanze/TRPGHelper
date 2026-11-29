@@ -11,7 +11,7 @@
           <KeywordText :text="metaText(card)" />
         </view>
       </view>
-      <text class="badge" :class="'badge-' + card.status">{{ card.statusLabel }}</text>
+      <text class="badge">Lv.{{ card.level }}</text>
     </view>
 
     <view v-if="card.summary" class="summary">
@@ -19,9 +19,7 @@
     </view>
 
     <view class="actions">
-      <view v-for="status in card.nextStatuses" :key="status" class="action" @tap="changeStatus(status)">
-        {{ actionLabel(status) }}
-      </view>
+      <view class="action action-primary" @tap="goUpgrade">升级</view>
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
@@ -161,9 +159,9 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import { request } from '../../api/http'
-import type { CardStatusKey, CharacterDetail } from '../../api/types'
+import type { CharacterDetail } from '../../api/types'
 import { formatDateTime } from '../../utils/format'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
@@ -171,18 +169,6 @@ import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 
 const card = ref<CharacterDetail | null>(null)
 const cardId = ref('')
-
-const labels: Record<CardStatusKey, string> = {
-  draft: '退回草稿',
-  ready: '转为待用',
-  inUse: '开始使用',
-  retained: '留卡',
-  archived: '归档',
-}
-
-function actionLabel(status: CardStatusKey): string {
-  return labels[status] ?? status
-}
 
 function signed(value: number): string {
   return value >= 0 ? `+${value}` : String(value)
@@ -284,31 +270,12 @@ async function load(): Promise<void> {
   }
 }
 
-function changeStatus(status: CardStatusKey): void {
+function goUpgrade(): void {
   if (!card.value) {
     return
   }
 
-  uni.showModal({
-    title: '改变状态',
-    content: `确定把「${card.value.name}」改为「${actionLabel(status)}」吗？`,
-    success: async (result) => {
-      if (!result.confirm || !card.value) {
-        return
-      }
-
-      try {
-        card.value = await request<CharacterDetail>({
-          url: `/api/characters/${card.value.id}/status`,
-          method: 'POST',
-          data: { status },
-        })
-        uni.showToast({ title: '已更新', icon: 'none' })
-      } catch {
-        // ignore
-      }
-    },
-  })
+  uni.navigateTo({ url: `/pages/upgrade/upgrade?id=${card.value.id}` })
 }
 
 function remove(): void {
@@ -339,6 +306,13 @@ function remove(): void {
 onLoad((options) => {
   cardId.value = options?.id ?? ''
   void load()
+})
+
+// 从升级页返回时重新拉一次，保证等级 / 卡面是新的
+onShow(() => {
+  if (card.value) {
+    void load()
+  }
 })
 </script>
 
@@ -385,6 +359,15 @@ onLoad((options) => {
 .action:active {
   background: $trpg-accent;
   color: #fffaf0;
+}
+
+.action-primary {
+  background: $trpg-accent;
+  color: #fffaf0;
+}
+
+.action-primary:active {
+  opacity: 0.85;
 }
 
 .action-danger {

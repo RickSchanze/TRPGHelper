@@ -12,6 +12,8 @@
 已知制 / 准备制 / 法师法术书三种选法都按 5E 算好名额；**158 条法术名各有词条**（1 环内 84 + 新增 2-5 环 74），点名字弹窗看完整效果。
 **14 个子职的附赠法术表**（圣武士 3 誓约 / 牧师 7 领域 / 邪术师 3 宗主 / 德鲁伊大地结社 8 地形）已经写进 features 并全部括号化。
 **12 个职业的起始装备各 2 套（24 套）齐全**，`weapons` 表补到 17 种。
+**角色卡不再有状态**（草稿 / 待用 / 使用中 / 留存 / 归档全部删掉，含接口与数据库列），卡上只有「删除」和「升级」；
+**升级流程**复用升级页：显示新等级特性、到级选子职、4/8/12/16/19 属性提升，HP 按平均 + 体质、熟练加值按等级表重算。
 **12 个职业和 40 个子职的配图全部出齐**（本地 Z-Image Turbo，电影剧照写实风，1200×674），
 `data/*.xlsx` 里的 `imageUrl` 与文件名一一对应，52 张图都已就位。
 本轮工作**已全部提交并推送**到 `origin/main`：`6771370`（关键词重审 + 配图 + 子职收口）→
@@ -137,10 +139,25 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
      `子职.xlsx` 的 features，法术名全部括号化（点开就是词条弹窗）；脚本幂等，重跑会替换旧段落
    - 14 个子职卡片现在能直接看到「这一级白拿哪两个法术」，共 194 处法术引用，引用完整性校验 0 缺失
 
+14. **角色卡去掉状态 + 升级流程**（2026-11-29 第三轮）：
+   - 删掉 `CardStatus` / `CardRules` / 状态流转接口 / 卡库状态筛选 / 「留存」统计，`CharacterCard` 只留 `Level`（1-20）；
+     迁移 `20261129150648_RemoveCardStatusAddLevel` 丢掉 Status / RetainedAt，老卡统一按 1 级处理
+   - 卡库与详情页只显示 `Lv.N`，详情页动作只剩「升级」「删除」；`CharacterStats` 改成 total / highestLevel / createdLast30Days
+   - 新页面 `frontend/src/pages/upgrade/upgrade.vue`（路由 `pages/upgrade/upgrade?id=<卡 id>`），照车卡做成**带步骤条的向导**：
+     概览 →（选择子职）→（属性提升）→ 新特性 →（法术）→ 确认，括号里的步骤按等级 / 职业条件出现，上一步 / 下一步逐步收集
+     * 概览：当前 → 目标等级，生命上限 / 熟练加值 / 生命骰 / 体质回溯的完整预览
+     * 子职：只在到级且还没选时出现，卡片带配图、描述与全部特性文本
+     * 属性提升：4/8/12/16/19 级，一项 +2 或两项 +1，实时显示调整值，未分配完不能下一步；体质提升回溯补 HP
+     * 新特性：列出该等级的职业特性与子职特性（按 features 里「N 级：」匹配）
+     * 法术：法系职业出现，展示卡上已有法术 + 该职业 1 环池补选（2 环以上池子还没进库）
+     * 确认：汇总等级 / HP / 熟练 / 属性 / 子职 / 新学法 / 新特性，保存走 `PUT /api/characters/{id}`（带 `level`），日志记「升级」
+     * HP = 骰面平均（`hitDie/2+1`）+ 体质；熟练加值 = `2 + floor((等级-1)/4)`；技能 / 豁免 / 先攻 / 被动察觉同步重算
+
 ## 待办
 
 本轮改动已全部提交并推送（`6771370` / `caed356` / `5b8b481` / `fc696bb` 以及补词条这一次），`git status` 干净。
-`dotnet test tests/TRPGHelper.Tests` 已跑过：46/46 通过；`npm run build:h5` 与 `npm run build:mp-weixin` 都能过。
+`dotnet test tests/TRPGHelper.Tests` 已跑过：31/31 通过（删掉卡状态测试后从 46 降到 31）；
+`npm run build:h5` 与 `npm run build:mp-weixin` 都能过。
 下面按优先级列还没做的：
 
 ### 优先级 1：6-9 环法术词条
@@ -149,17 +166,24 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
 `tools/spell_data/expanded.json` 的格式加（自带 `level`，`build_spell_keywords.py` 会一起收），
 再跑 `python tools/build_spell_keywords.py`。另外「状态词」（中毒、力竭、隐形之外还缺）与常见怪物词条也还能补。
 
-### 优先级 2：车卡只到 1 级，法术表用不上
+### 优先级 2：升级时的法术池只有 1 环
 
-`子职.xlsx` 里已经把 3-9 级的常备法术写进去了，但现在的车卡流程只造 1 级角色，
-所以子职卡上的法术表更像「预览」。要做升级流程（或者至少允许建高等级角色）时，这张表可以直接当数据源。
+升级向导的「法术」步骤现在只能从该职业的 1 环池里补选（`法术.xlsx` 只有 183 条 1 环内法术），
+2 环以上既没有可选数据也没有按职业分的法术表，所以界面上只能给提示。
+补法：给 `法术.xlsx` 加 2-9 环行（`tools/spell_data/expanded.json` 里已有 74 条 2-5 环文案可用），
+把「哪些法术属于哪个职业」补进数据，再按职业等级表算名额，升级步骤就能真正选高环法术。
 
-### 优先级 3：润色 `content` 的「教学感」
+### 优先级 3：升级页的两个已知简化
+
+- HP 用「骰面平均 + 体质」固定算，没有「掷骰」选项（想加就让玩家选平均或掷骰）
+- AC 只按敏捷变化调整，重甲（链甲 / 板甲）不调整；没有处理专长、职业特性带来的额外加值
+
+### 优先级 4：润色 `content` 的「教学感」
 
 这轮 `content` 已经补齐数值与限制，但风格偏「规则摘要」。如果想让第一次玩 DND 的人更容易懂，
 可以给高频词（优势、豁免、偷袭、法术位）加一句具体情景例子，仍写在 `keyword_copy.json` 里。
 
-### 优先级 4（可选）
+### 优先级 5（可选）
 
 - `ClassDetailModal.vue` 底部还写着「子职（武术范型…）暂未接入」；等级表里已经写了子职节点，可以考虑改成真正的子职入口
 - 法系职业（牧师 7 领域、法师 8 学派）目前只有文字和色块，出图时建议统一风格
@@ -167,6 +191,12 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
 ## 约定与坑
 
 - **关键词全局唯一**：key 和 id 都不能重复（跨分类文件也算）。重复会让后端启动直接抛 `ContentException`，启动失败。自动生成词条前先读所有 `data/关键词*.xlsx` 的 key。
+- **角色卡没有状态**：进度只有 `CharacterCard.Level`（1-20）。升级走 `PUT /api/characters/{id}` 带 `level`，
+  服务端在日志里记 `CardAction.LeveledUp`；`CardStatus` / `CardRules` 已经删掉，别再把状态加回来。
+- **SUBCLASS_LEVEL 有两份**：`create.vue` 与 `upgrade.vue` 顶部各一份（牧师/术士/邪术师 1 级、德鲁伊/法师 2 级、其余 3 级），
+  改职业规则时两处一起改。
+- **升级页的 HP / 熟练**：HP 按骰面平均 + 体质（体质提升会回溯补），熟练 = `2 + floor((等级-1)/4)`；
+  技能值靠 `skills[].note`（形如「力量熟练」）反推属性，注意别把 note 格式改掉。
 - **子职等级**：写在前端 `create.vue` 的 `SUBCLASS_LEVEL`（牧师/术士/邪术师 1 级、德鲁伊/法师 2 级、其余 3 级）。
   加新职业时要在这里补一行，否则默认按 3 级处理。开发者模式开关用 `#ifndef MP-WEIXIN` 包住，别让小程序带上。
 - **关键词 summary 不能有方括号**（加载器校验），content 可以有。
@@ -202,6 +232,11 @@ Invoke-RestMethod http://localhost:5080/api/generator/classes?systemCode=dnd5e |
 foreach ($c in 'barbarian','bard','cleric','rogue','sorcerer','warlock','wizard') {
   "$c " + (Invoke-RestMethod "http://localhost:5080/api/generator/equipment?systemCode=dnd5e&classId=$c").kits.Count      # 各 2
 }
+
+# 卡库（要登录态）
+$h = @{ Authorization = "Bearer $((Invoke-RestMethod -Method Post -Uri http://localhost:5080/api/auth/dev-login -ContentType 'application/json' -Body '{}').token)" }
+Invoke-RestMethod http://localhost:5080/api/characters/stats -Headers $h                                                # total / highestLevel / createdLast30Days
+(Invoke-RestMethod http://localhost:5080/api/characters -Headers $h).items | Select-Object name, level                   # 每张卡的等级
 
 # 子职卡上的法术表（features 里应有「圣誓法术：」这类段落）
 (Invoke-RestMethod 'http://localhost:5080/api/generator/subclasses?systemCode=dnd5e&classId=paladin' |

@@ -65,6 +65,9 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                     b.Property<bool>("IsFavorite")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -85,15 +88,9 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("RetainedAt")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Sheet")
                         .IsRequired()
                         .HasColumnType("TEXT");
-
-                    b.Property<int>("Status")
-                        .HasColumnType("INTEGER");
 
                     b.Property<string>("SubclassName")
                         .HasMaxLength(40)
@@ -114,11 +111,7 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RetainedAt");
-
                     b.HasIndex("SystemId");
-
-                    b.HasIndex("OwnerId", "Status");
 
                     b.HasIndex("OwnerId", "UpdatedAt");
 

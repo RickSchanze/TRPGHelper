@@ -7,7 +7,7 @@ namespace TRPGHelper.Api;
 
 internal static class Mappings
 {
-    public static UserDto ToUserDto(User user, int totalCards, int retainedCards) => new(
+    public static UserDto ToUserDto(User user, int totalCards, int highestLevel) => new(
         user.Id,
         user.NickName,
         user.AvatarUrl,
@@ -15,7 +15,7 @@ internal static class Mappings
         AsOffset(user.CreatedAt),
         AsOffset(user.LastLoginAt),
         totalCards,
-        retainedCards);
+        highestLevel);
 
     public static GameSystemDto ToDto(GameSystem system) => new(
         system.Id,
@@ -161,17 +161,13 @@ internal static class Mappings
         card.SystemId,
         card.System?.Code ?? string.Empty,
         card.System?.Name ?? string.Empty,
-        card.Status.ToKey(),
-        card.Status.ToLabel(),
+        card.Level,
         card.IsFavorite,
         AsOffset(card.CreatedAt),
-        AsOffset(card.UpdatedAt),
-        AsOffset(card.RetainedAt));
+        AsOffset(card.UpdatedAt));
 
     public static CharacterDetailDto ToDetail(CharacterCard card, IEnumerable<CardLog> logs)
     {
-        var next = CardRules.NextStatuses(card.Status);
-
         return new CharacterDetailDto(
             card.Id,
             card.Name,
@@ -187,16 +183,12 @@ internal static class Mappings
             card.SystemId,
             card.System?.Code ?? string.Empty,
             card.System?.Name ?? string.Empty,
-            card.Status.ToKey(),
-            card.Status.ToLabel(),
+            card.Level,
             card.IsFavorite,
             AsOffset(card.CreatedAt),
             AsOffset(card.UpdatedAt),
-            AsOffset(card.RetainedAt),
             ToDto(card.Sheet),
-            logs.Select(ToLogDto).ToList(),
-            next.Select(s => s.ToKey()).ToList(),
-            next.Select(s => s.ToLabel()).ToList());
+            logs.Select(ToLogDto).ToList());
     }
 
     public static CardLogDto ToLogDto(CardLog log) => new(

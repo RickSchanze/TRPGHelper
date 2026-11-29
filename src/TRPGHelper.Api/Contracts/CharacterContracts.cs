@@ -61,12 +61,10 @@ public sealed record CharacterSummaryDto(
     Guid SystemId,
     string SystemCode,
     string SystemName,
-    string Status,
-    string StatusLabel,
+    int Level,
     bool IsFavorite,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt,
-    DateTimeOffset? RetainedAt);
+    DateTimeOffset UpdatedAt);
 
 public sealed record CardLogDto(Guid Id, string Action, string ActionLabel, string? Note, DateTimeOffset CreatedAt);
 
@@ -85,16 +83,12 @@ public sealed record CharacterDetailDto(
     Guid SystemId,
     string SystemCode,
     string SystemName,
-    string Status,
-    string StatusLabel,
+    int Level,
     bool IsFavorite,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    DateTimeOffset? RetainedAt,
     CharacterSheetDto Sheet,
-    IReadOnlyList<CardLogDto> Logs,
-    IReadOnlyList<string> NextStatuses,
-    IReadOnlyList<string> NextStatusLabels);
+    IReadOnlyList<CardLogDto> Logs);
 
 public sealed record CreateCharacterRequest(
     Guid? SystemId,
@@ -111,7 +105,7 @@ public sealed record CreateCharacterRequest(
     string? PortraitUrl,
     CharacterSheetDto? Sheet,
     bool? IsFavorite,
-    string? Status);
+    int? Level);
 
 public sealed record UpdateCharacterRequest(
     string? Name,
@@ -125,17 +119,12 @@ public sealed record UpdateCharacterRequest(
     string? Summary,
     string? PortraitUrl,
     CharacterSheetDto? Sheet,
-    bool? IsFavorite);
-
-public sealed record ChangeStatusRequest(string Status, string? Note);
+    bool? IsFavorite,
+    int? Level);
 
 public sealed record AddNoteRequest(string Note);
 
 public sealed record CharacterStatsDto(
     int Total,
-    int Draft,
-    int Ready,
-    int InUse,
-    int Retained,
-    int Archived,
+    int HighestLevel,
     int CreatedLast30Days);

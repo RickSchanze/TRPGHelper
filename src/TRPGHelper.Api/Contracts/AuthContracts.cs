@@ -8,7 +8,7 @@ public sealed record UserDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset LastLoginAt,
     int TotalCards,
-    int RetainedCards);
+    int HighestLevel);
 
 public sealed record WeChatLoginRequest(string Code, string? NickName, string? AvatarUrl);
 

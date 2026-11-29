@@ -18,12 +18,12 @@
         <view class="stat-label muted">已车</view>
       </view>
       <view class="stat">
-        <view class="stat-value">{{ session.user.retainedCards }}</view>
-        <view class="stat-label muted">留存</view>
+        <view class="stat-value">{{ session.user.highestLevel }}</view>
+        <view class="stat-label muted">最高等级</view>
       </view>
       <view class="stat">
-        <view class="stat-value">{{ stats?.inUse ?? 0 }}</view>
-        <view class="stat-label muted">使用中</view>
+        <view class="stat-value">{{ stats?.createdLast30Days ?? 0 }}</view>
+        <view class="stat-label muted">近 30 天</view>
       </view>
     </view>
 

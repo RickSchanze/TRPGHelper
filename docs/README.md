@@ -4,7 +4,7 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [handoff.md](handoff.md) | **交接文档**：当前进度、启动方式、待办（新职业配图 / 起始装备）、约定与坑 |
+| [handoff.md](handoff.md) | **交接文档**：当前进度、启动方式、待办、约定与坑 |
 | [architecture.md](architecture.md) | 技术栈、目录结构、内容 / 玩家数据分层、启动流程、接口分组、关键词与车卡流程、本地开发注意 |
 | [content-format.md](content-format.md) | `data/*.xlsx` 每个文件 / 工作表的列定义、id 引用规则、取值约定 |
 | [translation.md](translation.md) | DND 5E 译名与取材约定（以 5E 不全书为准，含易错词表） |
@@ -19,7 +19,7 @@
 | 内容加载 / 同步 / 导出 | `src/TRPGHelper.Infrastructure/Content/` |
 | 内容导出接口 | `src/TRPGHelper.Api/Endpoints/AdminEndpoints.cs`（`POST /api/admin/content/export`） |
 | 骰子表达式 | `src/TRPGHelper.Domain/Dice/DiceRoller.cs` |
-| 卡状态流转 | `src/TRPGHelper.Domain/Cards/CardRules.cs` |
+| 卡状态流转 | 已取消：角色卡没有状态，只有「删除 / 升级」 |
 | 属性生成 | `src/TRPGHelper.Domain/Cards/AttributeGenerator.cs` |
 | 管理台页面 | `admin/src/views/` |
 | 关键词组件 | `frontend/src/components/KeywordText`、`KeywordModal` |

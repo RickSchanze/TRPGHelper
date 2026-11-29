@@ -4,7 +4,7 @@
 
     <view class="hero">
       <view class="hero-title">卡库</view>
-      <view class="hero-sub">已车 {{ stats?.total ?? 0 }} 张 · 留存 {{ stats?.retained ?? 0 }} 张</view>
+      <view class="hero-sub">已车 {{ stats?.total ?? 0 }} 张 · 最高 Lv.{{ stats?.highestLevel ?? 0 }}</view>
     </view>
 
     <view class="search">
@@ -17,18 +17,6 @@
       />
     </view>
 
-    <scroll-view scroll-x class="filters" :show-scrollbar="false">
-      <view
-        v-for="item in filters"
-        :key="item.key"
-        class="chip"
-        :class="{ 'chip-active': active === item.key }"
-        @tap="setFilter(item.key)"
-      >
-        {{ item.label }}
-      </view>
-    </scroll-view>
-
     <view v-if="!loading && items.length === 0" class="empty">
       <view class="empty-title">这里还空着</view>
       <view class="empty-text">点右下角「车新卡」，先掷一组属性。</view>
@@ -38,7 +26,7 @@
       <view v-for="card in items" :key="card.id" class="card" @tap="openDetail(card.id)">
         <view class="card-head">
           <KeywordText class="card-name" :text="card.name" />
-          <text class="badge" :class="'badge-' + card.status">{{ card.statusLabel }}</text>
+          <text class="badge">Lv.{{ card.level }}</text>
         </view>
         <view class="card-meta muted">
           <KeywordText :text="metaText(card)" />
@@ -46,7 +34,6 @@
         <view v-if="card.summary" class="card-summary">
           <KeywordText :text="card.summary" />
         </view>
-        <view v-if="card.retainedAt" class="card-foot muted">留存于 {{ formatDate(card.retainedAt) }}</view>
       </view>
     </view>
 
@@ -60,23 +47,12 @@
 import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
-import type { CardStatusKey, CharacterStats, CharacterSummary, PagedResult } from '../../api/types'
-import { formatDate } from '../../utils/format'
+import type { CharacterStats, CharacterSummary, PagedResult } from '../../api/types'
 import { clearDraft } from '../../stores/createDraft'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 
-const filters: { key: string; label: string }[] = [
-  { key: 'all', label: '全部' },
-  { key: 'draft', label: '草稿' },
-  { key: 'ready', label: '待用' },
-  { key: 'inUse', label: '使用中' },
-  { key: 'retained', label: '留存' },
-  { key: 'archived', label: '归档' },
-]
-
-const active = ref<string>('all')
 const keyword = ref('')
 const items = ref<CharacterSummary[]>([])
 const stats = ref<CharacterStats | null>(null)
@@ -90,7 +66,7 @@ async function load(): Promise<void> {
 
   loading.value = true
   try {
-    const query = `status=${active.value}&keyword=${encodeURIComponent(keyword.value.trim())}&pageSize=100`
+    const query = `keyword=${encodeURIComponent(keyword.value.trim())}&pageSize=100`
     const [page, summary] = await Promise.all([
       request<PagedResult<CharacterSummary>>({ url: `/api/characters?${query}` }),
       request<CharacterStats>({ url: '/api/characters/stats', silent: true }),
@@ -102,11 +78,6 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false
   }
-}
-
-function setFilter(key: string): void {
-  active.value = key as CardStatusKey | 'all'
-  void load()
 }
 
 /** 卡片的「系统 · 职业 · 种族 · 职业 · 年龄」一行，交给关键词组件统一渲染。 */
@@ -159,28 +130,6 @@ onShow(() => {
   border-radius: 16rpx;
   border: 2rpx solid $trpg-line;
   background: #fffdf8;
-}
-
-.filters {
-  white-space: nowrap;
-  margin-bottom: 24rpx;
-}
-
-.chip {
-  display: inline-block;
-  padding: 10rpx 24rpx;
-  margin-right: 12rpx;
-  border-radius: 999rpx;
-  border: 2rpx solid $trpg-line;
-  color: $trpg-muted;
-  font-size: 24rpx;
-  background: #fffdf8;
-}
-
-.chip-active {
-  background: $trpg-accent;
-  border-color: $trpg-accent;
-  color: #fffaf0;
 }
 
 .card-head {
@@ -269,22 +218,6 @@ onShow(() => {
     padding: 0 16px;
   }
 
-  .filters {
-    margin-bottom: 24px;
-  }
-
-  .chip {
-    font-size: 13px;
-    padding: 6px 16px;
-    margin-right: 8px;
-    border-width: 1px;
-    cursor: pointer;
-  }
-
-  .chip:hover {
-    border-color: $trpg-accent;
-    color: $trpg-accent;
-  }
 
   .card-list {
     display: grid;

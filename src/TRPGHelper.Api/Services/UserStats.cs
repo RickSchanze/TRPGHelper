@@ -5,22 +5,19 @@ namespace TRPGHelper.Api.Services;
 
 internal static class UserStats
 {
-    public static async Task<(int Total, int Retained)> GetAsync(
+    /// <summary>用户的卡总数与最高的角色等级（没有卡时等级为 0）。</summary>
+    public static async Task<(int Total, int HighestLevel)> GetAsync(
         AppDbContext db,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        var counts = await db.CharacterCards
-            .Where(card => card.OwnerId == userId)
-            .GroupBy(card => card.Status)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToListAsync(cancellationToken);
+        var cards = db.CharacterCards.Where(card => card.OwnerId == userId);
 
-        var total = counts.Sum(item => item.Count);
-        var retained = counts
-            .Where(item => item.Key == Domain.Enums.CardStatus.Retained)
-            .Sum(item => item.Count);
+        var total = await cards.CountAsync(cancellationToken);
+        var highestLevel = total == 0
+            ? 0
+            : await cards.MaxAsync(card => card.Level, cancellationToken);
 
-        return (total, retained);
+        return (total, highestLevel);
     }
 }

@@ -1,5 +1,3 @@
-export type CardStatusKey = 'draft' | 'ready' | 'inUse' | 'retained' | 'archived'
-
 export interface UserDto {
   id: string
   nickName: string
@@ -8,7 +6,7 @@ export interface UserDto {
   createdAt: string
   lastLoginAt: string
   totalCards: number
-  retainedCards: number
+  highestLevel: number
 }
 
 export interface LoginResponse {
@@ -122,12 +120,11 @@ export interface CharacterSummary {
   systemId: string
   systemCode: string
   systemName: string
-  status: CardStatusKey
-  statusLabel: string
+  /** 角色等级 1-20 */
+  level: number
   isFavorite: boolean
   createdAt: string
   updatedAt: string
-  retainedAt?: string
 }
 
 export interface CardLog {
@@ -141,17 +138,11 @@ export interface CardLog {
 export interface CharacterDetail extends CharacterSummary {
   sheet: CharacterSheet
   logs: CardLog[]
-  nextStatuses: CardStatusKey[]
-  nextStatusLabels: string[]
 }
 
 export interface CharacterStats {
   total: number
-  draft: number
-  ready: number
-  inUse: number
-  retained: number
-  archived: number
+  highestLevel: number
   createdLast30Days: number
 }
 

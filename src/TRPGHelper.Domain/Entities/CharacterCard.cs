@@ -1,5 +1,4 @@
 using TRPGHelper.Domain.Cards;
-using TRPGHelper.Domain.Enums;
 
 namespace TRPGHelper.Domain.Entities;
 
@@ -43,7 +42,8 @@ public class CharacterCard
 
     public string? PortraitUrl { get; set; }
 
-    public CardStatus Status { get; set; } = CardStatus.Draft;
+    /// <summary>角色等级（1-20）。升级流程每次 +1。</summary>
+    public int Level { get; set; } = 1;
 
     public bool IsFavorite { get; set; }
 
@@ -53,8 +53,6 @@ public class CharacterCard
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
-
-    public DateTime? RetainedAt { get; set; }
 
     public ICollection<CardLog> Logs { get; set; } = new List<CardLog>();
 }

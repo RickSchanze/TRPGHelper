@@ -126,7 +126,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             builder.Property(x => x.RaceName).HasMaxLength(40);
             builder.Property(x => x.Summary).HasMaxLength(512);
             builder.Property(x => x.PortraitUrl).HasMaxLength(512);
-            builder.Property(x => x.Status).HasConversion<int>();
 
             var sheetComparer = new ValueComparer<CharacterSheet>(
                 (left, right) => JsonSerializer.Serialize(left, JsonOptions) == JsonSerializer.Serialize(right, JsonOptions),
@@ -150,9 +149,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .HasForeignKey(x => x.SystemId)
                 .OnDelete(DeleteBehavior.Restrict);
 
-            builder.HasIndex(x => new { x.OwnerId, x.Status });
             builder.HasIndex(x => new { x.OwnerId, x.UpdatedAt });
-            builder.HasIndex(x => x.RetainedAt);
         });
 
         modelBuilder.Entity<CardLog>(builder =>

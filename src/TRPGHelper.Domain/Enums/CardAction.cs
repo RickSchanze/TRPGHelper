@@ -7,12 +7,18 @@ public enum CardAction
 {
     Created = 0,
     Updated = 1,
+
+    // 2-5 是早期「卡状态流转」留下的历史值，只为了老流水还能显示，没有新代码会写入。
     StatusChanged = 2,
     Retained = 3,
     Released = 4,
     Archived = 5,
+
     Rolled = 6,
     Note = 7,
+
+    /// <summary>升级：等级 +1 并更新卡面。</summary>
+    LeveledUp = 8,
 }
 
 public static class CardActionExtensions
@@ -27,6 +33,7 @@ public static class CardActionExtensions
         CardAction.Archived => "归档",
         CardAction.Rolled => "掷骰 / 车卡",
         CardAction.Note => "备注",
+        CardAction.LeveledUp => "升级",
         _ => action.ToString(),
     };
 
@@ -40,6 +47,7 @@ public static class CardActionExtensions
         CardAction.Archived => "archived",
         CardAction.Rolled => "rolled",
         CardAction.Note => "note",
+        CardAction.LeveledUp => "leveledUp",
         _ => action.ToString().ToLowerInvariant(),
     };
 }

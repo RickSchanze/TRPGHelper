@@ -6,7 +6,7 @@ export interface AdminUser {
   createdAt: string
   lastLoginAt: string
   totalCards: number
-  retainedCards: number
+  highestLevel: number
 }
 
 export interface LoginResponse {

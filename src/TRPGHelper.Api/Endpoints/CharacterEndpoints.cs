@@ -19,11 +19,11 @@ public static class CharacterEndpoints
 
         group.MapGet("", ListAsync)
             .WithName("ListCharacters")
-            .WithSummary("卡库列表（状态 / 规则 / 关键词 / 收藏过滤，分页）");
+            .WithSummary("卡库列表（规则 / 关键词 / 收藏过滤，分页）");
 
         group.MapGet("/stats", GetStatsAsync)
             .WithName("CharacterStats")
-            .WithSummary("卡库统计（总数、留存数、各状态数量）");
+            .WithSummary("卡库统计（总数、最高等级、近 30 天新增）");
 
         group.MapPost("", CreateAsync)
             .WithName("CreateCharacter")
@@ -31,19 +31,15 @@ public static class CharacterEndpoints
 
         group.MapGet("/{id:guid}", GetAsync)
             .WithName("GetCharacter")
-            .WithSummary("角色卡详情（含操作记录与可切换状态）");
+            .WithSummary("角色卡详情（含操作记录）");
 
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateCharacter")
-            .WithSummary("更新角色卡资料 / 卡面");
+            .WithSummary("更新角色卡资料 / 卡面（升级也走这里）");
 
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteCharacter")
             .WithSummary("删除角色卡");
-
-        group.MapPost("/{id:guid}/status", ChangeStatusAsync)
-            .WithName("ChangeCharacterStatus")
-            .WithSummary("状态流转：留卡 / 取出 / 使用中 / 归档");
 
         group.MapPost("/{id:guid}/notes", AddNoteAsync)
             .WithName("AddCharacterNote")
@@ -55,7 +51,6 @@ public static class CharacterEndpoints
     private static async Task<IResult> ListAsync(
         AppDbContext db,
         ClaimsPrincipal principal,
-        string? status = null,
         string? systemCode = null,
         string? keyword = null,
         bool? favorite = null,
@@ -72,16 +67,6 @@ public static class CharacterEndpoints
             .AsNoTracking()
             .Include(card => card.System)
             .Where(card => card.OwnerId == userId);
-
-        if (!string.IsNullOrWhiteSpace(status) && !status.Equals("all", StringComparison.OrdinalIgnoreCase))
-        {
-            if (!CardStatusParser.TryParse(status, out var parsedStatus))
-            {
-                return Validation("status", "未知的卡状态。");
-            }
-
-            query = query.Where(card => card.Status == parsedStatus);
-        }
 
         if (!string.IsNullOrWhiteSpace(systemCode))
         {
@@ -107,7 +92,7 @@ public static class CharacterEndpoints
         {
             "created" or "createdat" => query.OrderByDescending(card => card.CreatedAt),
             "name" => query.OrderBy(card => card.Name),
-            "retained" or "retainedat" => query.OrderByDescending(card => card.RetainedAt),
+            "level" => query.OrderByDescending(card => card.Level).ThenByDescending(card => card.UpdatedAt),
             _ => query.OrderByDescending(card => card.UpdatedAt),
         };
 
@@ -130,27 +115,17 @@ public static class CharacterEndpoints
         CancellationToken cancellationToken)
     {
         var userId = principal.GetUserId();
-        var counts = await db.CharacterCards
-            .Where(card => card.OwnerId == userId)
-            .GroupBy(card => card.Status)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToListAsync(cancellationToken);
+        var cards = db.CharacterCards.Where(card => card.OwnerId == userId);
 
-        int CountOf(CardStatus status) => counts.FirstOrDefault(item => item.Key == status)?.Count ?? 0;
+        var total = await cards.CountAsync(cancellationToken);
+        var highestLevel = total == 0
+            ? 0
+            : await cards.MaxAsync(card => card.Level, cancellationToken);
 
-        var createdLast30Days = await db.CharacterCards
-            .CountAsync(
-                card => card.OwnerId == userId && card.CreatedAt >= DateTime.UtcNow.AddDays(-30),
-                cancellationToken);
+        var createdLast30Days = await cards
+            .CountAsync(card => card.CreatedAt >= DateTime.UtcNow.AddDays(-30), cancellationToken);
 
-        return Results.Ok(new CharacterStatsDto(
-            counts.Sum(item => item.Count),
-            CountOf(CardStatus.Draft),
-            CountOf(CardStatus.Ready),
-            CountOf(CardStatus.InUse),
-            CountOf(CardStatus.Retained),
-            CountOf(CardStatus.Archived),
-            createdLast30Days));
+        return Results.Ok(new CharacterStatsDto(total, highestLevel, createdLast30Days));
     }
 
     private static async Task<IResult> CreateAsync(
@@ -222,16 +197,10 @@ public static class CharacterEndpoints
             return Validation("system", "找不到对应的规则系统，请先选择规则系统。");
         }
 
-        var initialStatus = CardStatus.Draft;
-        if (!string.IsNullOrWhiteSpace(request.Status)
-            && !CardStatusParser.TryParse(request.Status, out initialStatus))
+        var level = request.Level ?? 1;
+        if (level is < 1 or > 20)
         {
-            return Validation("status", "未知的卡状态。");
-        }
-
-        if (initialStatus is not (CardStatus.Draft or CardStatus.Ready))
-        {
-            return Validation("status", "新建的卡只能是草稿或待用状态，之后再做流转。");
+            return Validation("level", "等级必须在 1 到 20 之间。");
         }
 
         var sheet = request.Sheet is null ? new CharacterSheet() : Mappings.FromDto(request.Sheet);
@@ -260,7 +229,7 @@ public static class CharacterEndpoints
             Age = request.Age,
             Summary = NormalizeOptional(request.Summary),
             PortraitUrl = NormalizeOptional(request.PortraitUrl),
-            Status = initialStatus,
+            Level = level,
             IsFavorite = request.IsFavorite ?? false,
             Sheet = sheet,
             CreatedAt = now,
@@ -322,6 +291,7 @@ public static class CharacterEndpoints
         }
 
         var changed = false;
+        var leveledUp = false;
         var now = DateTime.UtcNow;
 
         if (request.Name is not null)
@@ -466,6 +436,21 @@ public static class CharacterEndpoints
             changed = true;
         }
 
+        if (request.Level is { } level)
+        {
+            if (level is < 1 or > 20)
+            {
+                return Validation("level", "等级必须在 1 到 20 之间。");
+            }
+
+            if (level != card.Level)
+            {
+                leveledUp = level > card.Level;
+                card.Level = level;
+                changed = true;
+            }
+        }
+
         if (request.Sheet is not null)
         {
             card.Sheet = Mappings.FromDto(request.Sheet);
@@ -481,64 +466,8 @@ public static class CharacterEndpoints
         db.CardLogs.Add(new CardLog
         {
             CharacterCardId = card.Id,
-            Action = CardAction.Updated,
-            Note = "更新角色卡资料",
-            CreatedAt = now,
-        });
-
-        await db.SaveChangesAsync(cancellationToken);
-        var logs = await LoadLogsAsync(db, card.Id, cancellationToken);
-        return Results.Ok(Mappings.ToDetail(card, logs));
-    }
-
-    private static async Task<IResult> ChangeStatusAsync(
-        Guid id,
-        ChangeStatusRequest request,
-        AppDbContext db,
-        ClaimsPrincipal principal,
-        CancellationToken cancellationToken)
-    {
-        if (!CardStatusParser.TryParse(request.Status, out var target))
-        {
-            return Validation("status", "未知的卡状态。");
-        }
-
-        var card = await LoadOwnedAsync(db, id, principal.GetUserId(), cancellationToken);
-        if (card is null)
-        {
-            return Results.NotFound();
-        }
-
-        if (!CardRules.CanTransition(card.Status, target))
-        {
-            return Results.Problem(
-                $"不能从「{card.Status.ToLabel()}」切换到「{target.ToLabel()}」。",
-                statusCode: StatusCodes.Status409Conflict);
-        }
-
-        var from = card.Status;
-        var now = DateTime.UtcNow;
-
-        card.Status = target;
-        card.UpdatedAt = now;
-        if (target == CardStatus.Retained)
-        {
-            card.RetainedAt = now;
-        }
-        else if (from == CardStatus.Retained)
-        {
-            card.RetainedAt = null;
-        }
-
-        var note = string.IsNullOrWhiteSpace(request.Note)
-            ? $"{from.ToLabel()} → {target.ToLabel()}"
-            : request.Note.Trim();
-
-        db.CardLogs.Add(new CardLog
-        {
-            CharacterCardId = card.Id,
-            Action = CardRules.ActionFor(from, target),
-            Note = note.Length > 500 ? note[..500] : note,
+            Action = leveledUp ? CardAction.LeveledUp : CardAction.Updated,
+            Note = leveledUp ? $"升到 {card.Level} 级" : "更新角色卡资料",
             CreatedAt = now,
         });
 

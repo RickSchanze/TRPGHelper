@@ -173,8 +173,8 @@ public static class AuthEndpoints
             return Results.NotFound();
         }
 
-        var (total, retained) = await UserStats.GetAsync(db, user.Id, cancellationToken);
-        return Results.Ok(Mappings.ToUserDto(user, total, retained));
+        var (total, highestLevel) = await UserStats.GetAsync(db, user.Id, cancellationToken);
+        return Results.Ok(Mappings.ToUserDto(user, total, highestLevel));
     }
 
     private static async Task<IResult> UpdateMeAsync(
@@ -206,8 +206,8 @@ public static class AuthEndpoints
 
         await db.SaveChangesAsync(cancellationToken);
 
-        var (total, retained) = await UserStats.GetAsync(db, user.Id, cancellationToken);
-        return Results.Ok(Mappings.ToUserDto(user, total, retained));
+        var (total, highestLevel) = await UserStats.GetAsync(db, user.Id, cancellationToken);
+        return Results.Ok(Mappings.ToUserDto(user, total, highestLevel));
     }
 
     private static async Task<IResult> BuildLoginResponseAsync(
@@ -216,9 +216,9 @@ public static class AuthEndpoints
         JwtTokenService jwt,
         CancellationToken cancellationToken)
     {
-        var (total, retained) = await UserStats.GetAsync(db, user.Id, cancellationToken);
+        var (total, highestLevel) = await UserStats.GetAsync(db, user.Id, cancellationToken);
         var (token, expiresAt) = jwt.CreateToken(user);
-        return Results.Ok(new LoginResponse(token, expiresAt, Mappings.ToUserDto(user, total, retained)));
+        return Results.Ok(new LoginResponse(token, expiresAt, Mappings.ToUserDto(user, total, highestLevel)));
     }
 
     /// <summary>
