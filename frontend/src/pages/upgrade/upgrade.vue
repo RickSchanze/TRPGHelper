@@ -56,6 +56,14 @@
           <text class="muted">需要你决定</text>
           <text>{{ decisions.length ? decisions.join('、') : '没有，直接确认即可' }}</text>
         </view>
+
+        <view class="sub-title">升级前后对照</view>
+        <view v-if="!statDiff.length" class="hint muted">按当前选择没有数值变化。</view>
+        <view v-for="item in statDiff" :key="item.label" class="row">
+          <text class="muted">{{ item.label }}</text>
+          <text>{{ item.from }} → {{ item.to }}</text>
+        </view>
+
         <view class="hint muted">
           升级只补「这一级带来的东西」：种族、背景、起始装备、已选技能都不会变，需要改卡请重新车。
         </view>
@@ -176,13 +184,9 @@
           <text class="muted">等级</text>
           <text>{{ card.level }} → {{ targetLevel }}</text>
         </view>
-        <view class="row">
-          <text class="muted">生命上限</text>
-          <text>{{ combat.hitPoints }} → {{ combat.hitPoints + hpGain }}</text>
-        </view>
-        <view class="row">
-          <text class="muted">熟练加值</text>
-          <text>{{ signed(combat.proficiencyBonus) }} → {{ signed(proficiency) }}</text>
+        <view v-for="item in statDiff" :key="item.label" class="row">
+          <text class="muted">{{ item.label }}</text>
+          <text>{{ item.from }} → {{ item.to }}</text>
         </view>
         <view v-if="chosenAbilitiesText" class="row">
           <text class="muted">属性提升</text>
@@ -441,6 +445,52 @@ const decisions = computed(() => {
     list.push('补法术（可选）')
   }
   return list
+})
+
+/** 按当前选择算出的升级后卡面，用来做「升级前后对照」。 */
+const previewSheet = computed<CharacterSheet | null>(() => (card.value ? buildSheet() : null))
+
+const statDiff = computed(() => {
+  const base = card.value?.sheet
+  const next = previewSheet.value
+  if (!base || !next) {
+    return []
+  }
+
+  const rows: { label: string; from: string; to: string }[] = []
+  const push = (label: string, from: number | undefined, to: number | undefined): void => {
+    if (from === undefined || to === undefined || from === to) {
+      return
+    }
+
+    rows.push({ label, from: String(from), to: String(to) })
+  }
+
+  push('生命上限', base.combat?.hitPoints, next.combat.hitPoints)
+  push('护甲等级', base.combat?.armorClass, next.combat.armorClass)
+  push('先攻', base.combat?.initiative, next.combat.initiative)
+  push('熟练加值', base.combat?.proficiencyBonus, next.combat.proficiencyBonus)
+  push('被动察觉', base.combat?.passivePerception, next.combat.passivePerception)
+
+  for (const [name, value] of Object.entries(base.combat?.savingThrows ?? {})) {
+    push(`豁免·${name}`, value, next.combat.savingThrows[name])
+  }
+
+  for (const skill of base.skills ?? []) {
+    const after = next.skills.find((item) => item.name === skill.name)
+    if (after) {
+      push(`技能·${skill.name}`, skill.value, after.value)
+    }
+  }
+
+  for (const attribute of base.attributes ?? []) {
+    const after = next.attributes.find((item) => item.key === attribute.key)
+    if (after) {
+      push(`属性·${attribute.label}`, attribute.value, after.value)
+    }
+  }
+
+  return rows
 })
 
 const steps = computed(() => {
@@ -894,6 +944,12 @@ onLoad((options) => {
   font-size: 26rpx;
   font-weight: 600;
   margin-bottom: 10rpx;
+}
+
+.sub-title {
+  margin: 20rpx 0 6rpx;
+  font-size: 26rpx;
+  font-weight: 600;
 }
 
 .chips {
