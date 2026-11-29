@@ -1,0 +1,2567 @@
+// 车卡向导的样式：挂在 .create-wizard 根类下，只对本页（含拆出去的步骤组件）生效。
+.create-wizard {
+
+.hero {
+  padding: 8rpx 0 32rpx;
+  text-align: center;
+}
+
+.upgrade-banner {
+  margin-bottom: 24rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 20rpx;
+  border: 2rpx solid #d8c9b2;
+  background: #fbf5e8;
+}
+
+.upgrade-banner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10rpx;
+}
+
+.upgrade-badge {
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: $trpg-accent;
+  color: #fffaf0;
+  font-size: 22rpx;
+}
+
+.upgrade-level {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.upgrade-banner-text {
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.upgrade-hint {
+  margin-top: 16rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.hero-en {
+  font-family: 'Songti SC', 'SimSun', 'STSong', 'Noto Serif SC', serif;
+  font-size: 64rpx;
+  font-weight: 600;
+  letter-spacing: 8rpx;
+  line-height: 1.2;
+}
+
+.hero-zh {
+  margin-top: 8rpx;
+  font-family: 'Songti SC', 'SimSun', 'STSong', 'Noto Serif SC', serif;
+  font-size: 24rpx;
+  letter-spacing: 8rpx;
+  color: $trpg-muted;
+}
+
+.stepper-viewport {
+  overflow: hidden;
+  margin-bottom: 28rpx;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.stepper {
+  display: flex;
+}
+
+.step {
+  position: relative;
+  flex: 0 0 calc(100% / 3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.step::after {
+  content: '';
+  position: absolute;
+  top: 26rpx;
+  left: 50%;
+  z-index: 0;
+  width: 100%;
+  height: 2rpx;
+  background: $trpg-line;
+}
+
+.step:last-child::after {
+  display: none;
+}
+
+.step-dot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  border: 2rpx solid $trpg-line;
+  background: #fffdf8;
+  color: $trpg-muted;
+  font-size: 24rpx;
+}
+
+.step-done .step-dot {
+  border-color: #d8c6a5;
+  background: #e7dbc4;
+  color: $trpg-accent-deep;
+}
+
+.step-active .step-dot {
+  border-color: $trpg-accent;
+  background: $trpg-accent;
+  color: #fffaf0;
+}
+
+.step-label {
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: $trpg-muted;
+}
+
+.step-active .step-label {
+  color: $trpg-ink;
+  font-weight: 600;
+}
+
+/* 已完成的步骤可以点回去 */
+.step-clickable {
+  cursor: pointer;
+}
+
+.step-clickable .step-label {
+  color: $trpg-accent-deep;
+  text-decoration: underline dotted;
+  text-underline-offset: 6rpx;
+}
+
+.step-clickable:active {
+  opacity: 0.7;
+}
+
+.panel {
+  padding: 28rpx;
+  margin-bottom: 24rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 20rpx;
+  background: #fffdf8;
+}
+
+/* 开发者模式开关：只有 H5 / App 编译（微信小程序里被 #ifndef 去掉） */
+.dev-mode-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 4rpx 10rpx;
+}
+
+.dev-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 6rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: $trpg-muted;
+  background: #fffdf8;
+}
+
+.dev-mode-toggle-pressed {
+  opacity: 0.7;
+}
+
+.dev-mode-on {
+  color: $trpg-accent-deep;
+  border-color: $trpg-accent;
+  background: rgba(122, 92, 62, 0.08);
+}
+
+.dev-mode-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.panel-title {
+  margin-bottom: 20rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.rulebook-hint {
+  margin-bottom: 20rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.rulebook-actions {
+  margin-top: 24rpx;
+}
+
+.step-hint {
+  margin: -8rpx 0 20rpx;
+  font-size: 22rpx;
+}
+
+.placeholder-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.placeholder-kind {
+  font-size: 20rpx;
+}
+
+.system-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.system-card {
+  position: relative;
+  display: flex;
+  gap: 20rpx;
+  padding: 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fff;
+}
+
+.system-selected {
+  border-color: $trpg-accent;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.12);
+}
+
+.system-locked {
+  opacity: 0.55;
+}
+
+.system-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 14rpx;
+  flex-shrink: 0;
+}
+
+.system-icon {
+  width: 84rpx;
+  height: 84rpx;
+}
+
+.system-icon-fallback {
+  color: #fffaf0;
+  font-size: 48rpx;
+}
+
+.system-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.system-name {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+
+.system-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+}
+
+.system-lock {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  font-size: 20rpx;
+}
+
+.system-check {
+  position: absolute;
+  top: 16rpx;
+  right: 16rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: $trpg-accent;
+  color: #fffaf0;
+  font-size: 22rpx;
+}
+
+.load-error {
+  padding: 20rpx 0;
+}
+
+.class-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.class-rail {
+  position: fixed;
+  top: 50%;
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  padding: 10rpx;
+  border: 2rpx solid $trpg-line;
+  /* 不再是满圆角胶囊：两端弧线会把贴近边缘的文字切掉 */
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 5px 15px rgba(91, 70, 54, 0.14);
+  transform: translateY(-50%);
+  /* 展开快一点、收回去慢一点，两头都有动画 */
+  transition: transform 0.22s ease-out, background-color 0.22s ease, box-shadow 0.22s ease;
+  /* 条目多 / 窗口矮时最多长到这里，给右下角按钮留位 */
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
+}
+
+/* 玩家停下滑动：索引滑到右边只剩一条细线，不挡着读卡片 */
+.class-rail.rail-idle {
+  transform: translate(calc(100% + 6px), -50%);
+  background: rgba(122, 92, 62, 0.6);
+  box-shadow: none;
+  transition-duration: 0.5s;
+  transition-timing-function: ease-in-out;
+}
+
+/* 进度条自己就是操作区，不能再长出一条滚动条 */
+/* #ifdef H5 */
+.class-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.class-rail::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+/* #endif */
+
+.rail-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2rpx;
+  min-width: 44rpx;
+  min-height: 44rpx;
+  padding: 0 10rpx;
+  border-radius: 8rpx;
+  color: $trpg-muted;
+}
+
+.rail-item.active {
+  color: $trpg-ink;
+}
+
+.rail-name {
+  font-size: 18rpx;
+  transition: font-size 0.15s ease;
+}
+
+.rail-item.active .rail-name {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.rail-check {
+  font-size: 14rpx;
+  color: $trpg-accent;
+}
+
+.class-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 2rpx solid $trpg-line;
+  border-radius: 20rpx;
+  background: #fff;
+}
+
+.class-ribbon {
+  position: absolute;
+  right: -72rpx;
+  bottom: 34rpx;
+  z-index: 3;
+  width: 230rpx;
+  padding: 8rpx 0;
+  background: $trpg-accent;
+  color: #fffaf0;
+  font-size: 20rpx;
+  letter-spacing: 4rpx;
+  text-align: center;
+  transform: rotate(-45deg);
+}
+
+.class-cover-wrap {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 56.25%;
+  overflow: hidden;
+  background: #2b211a;
+}
+
+.class-cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.class-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffaf0;
+  font-size: 64rpx;
+}
+
+.class-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.class-detail {
+  flex-shrink: 0;
+  padding: 4rpx 16rpx;
+  border: 2rpx solid #d8c6a5;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: $trpg-accent-deep;
+}
+
+.class-detail:active {
+  opacity: 0.7;
+}
+
+.class-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.class-sub {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  color: $trpg-muted;
+}
+
+.class-body {
+  flex: 1;
+  padding: 20rpx 20rpx 56rpx;
+}
+
+.class-desc {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #4a4238;
+}
+
+.feature-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 24rpx;
+  row-gap: 8rpx;
+  margin-top: 12rpx;
+}
+
+.feature {
+  display: flex;
+  gap: 8rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+  color: $trpg-muted;
+}
+
+.feature-dot {
+  color: $trpg-accent;
+}
+
+.subclass-list {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.subclass-card {
+  position: relative;
+  overflow: hidden;
+  border: 2rpx solid $trpg-line;
+  border-radius: 20rpx;
+  background: #fff;
+}
+
+.subclass-cover-wrap {
+  position: relative;
+  width: 100%;
+  height: 0;
+  padding-top: 56.25%;
+  overflow: hidden;
+  background: #2b211a;
+}
+
+.subclass-cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.subclass-cover-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fffaf0;
+  font-size: 64rpx;
+}
+
+.subclass-body {
+  padding: 20rpx;
+}
+
+.subclass-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.subclass-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #4a4238;
+}
+
+.subclass-features {
+  grid-template-columns: 1fr;
+}
+
+.subclass-empty {
+  line-height: 1.6;
+}
+
+.race-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.race-card {
+  padding: 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fff;
+}
+
+.race-selected {
+  border-color: $trpg-accent;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.12);
+}
+
+/* 选中的卡片统一高亮边框 */
+.class-selected,
+.subclass-selected,
+.race-selected,
+.subrace-selected {
+  border-color: $trpg-accent;
+  box-shadow: 0 8rpx 26rpx rgba(91, 70, 54, 0.18);
+}
+
+.race-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.race-features {
+  grid-template-columns: 1fr;
+  margin-top: 10rpx;
+}
+
+.subrace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.subrace-card {
+  padding: 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fff;
+}
+
+.subrace-selected {
+  border-color: $trpg-accent;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.12);
+}
+
+.subrace-empty {
+  line-height: 1.6;
+}
+
+/* ---------------- 决定背景：阵营那一栏 + 九宫格 ---------------- */
+
+.background-empty {
+  line-height: 1.6;
+}
+
+.background-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.bg-field {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 24rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fff;
+}
+
+.bg-field-filled {
+  border-color: $trpg-accent;
+  background: #fffdf8;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.12);
+}
+
+.bg-field:active {
+  opacity: 0.85;
+}
+
+.bg-field-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bg-field-label {
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+  color: $trpg-muted;
+}
+
+.bg-field-value {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+
+.bg-field-icon {
+  flex-shrink: 0;
+  width: 56rpx;
+  height: 56rpx;
+}
+
+.bg-field-icon-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+  color: #fffaf0;
+  font-size: 28rpx;
+}
+
+.bg-field-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.bg-field-arrow {
+  flex-shrink: 0;
+  font-size: 34rpx;
+  line-height: 1;
+  color: $trpg-muted;
+}
+
+.bg-field-tip {
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.align-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(30, 23, 18, 0.5);
+  animation: align-fade 0.16s ease-out;
+}
+
+.align-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 86vh;
+  padding: 28rpx 24rpx;
+  padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 26rpx 26rpx 0 0;
+  background: #fffdf8;
+  animation: align-rise 0.22s ease-out;
+}
+
+.align-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.align-sheet-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.align-sheet-close {
+  padding: 0 8rpx;
+  font-size: 40rpx;
+  line-height: 1;
+  color: $trpg-muted;
+}
+
+.align-sheet-hint {
+  margin: 8rpx 0 22rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.align-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+}
+
+.align-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: 26rpx 8rpx 16rpx;
+  border: 2rpx solid $trpg-line;
+  border-top-width: 8rpx;
+  border-radius: 14rpx;
+  background: #fff;
+}
+
+.align-cell-selected {
+  border-color: $trpg-accent;
+  border-top-color: $trpg-accent !important;
+  background: #f7efe1;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.16);
+}
+
+.align-cell:active {
+  opacity: 0.85;
+}
+
+.align-icon {
+  width: 64rpx;
+  height: 64rpx;
+}
+
+.align-icon-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12rpx;
+  color: #fffaf0;
+  font-size: 30rpx;
+}
+
+.align-name {
+  font-size: 22rpx;
+  letter-spacing: 1rpx;
+  color: $trpg-ink;
+  text-align: center;
+}
+
+.align-info {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30rpx;
+  height: 30rpx;
+  border: 2rpx solid #d8c6a5;
+  border-radius: 50%;
+  background: #fffdf8;
+  font-size: 18rpx;
+  font-style: italic;
+  color: $trpg-muted;
+}
+
+.align-check {
+  position: absolute;
+  top: 8rpx;
+  left: 10rpx;
+  font-size: 20rpx;
+  color: $trpg-accent;
+}
+
+@keyframes align-fade {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes align-rise {
+  from {
+    opacity: 0.6;
+    transform: translateY(40rpx);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------------- 决定属性：六项属性卡 + 来源弹窗 ---------------- */
+
+.attr-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.attr-head-title {
+  margin-bottom: 0;
+}
+
+.attr-roll {
+  flex: none;
+  height: 64rpx;
+  padding: 0 28rpx;
+  margin-left: auto;
+  margin-right: 0;
+  font-size: 24rpx;
+  line-height: 64rpx;
+}
+
+.attr-rolling {
+  padding: 10rpx 0;
+}
+
+.attr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16rpx;
+}
+
+.attr-card {
+  position: relative;
+  padding: 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fff;
+}
+
+.attr-card-ready {
+  border-color: #d8c6a5;
+}
+
+.attr-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.attr-name {
+  font-size: 24rpx;
+  letter-spacing: 2rpx;
+}
+
+.attr-input-wrap {
+  margin-top: 8rpx;
+}
+
+.attr-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 96rpx;
+  padding: 0 16rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 12rpx;
+  background: #fffdf8;
+  font-size: 58rpx;
+  font-weight: 600;
+  color: $trpg-accent-deep;
+}
+
+.attr-choice {
+  padding: 18rpx;
+  margin-top: 20rpx;
+  border: 2rpx dashed #d8c6a5;
+  border-radius: 14rpx;
+  background: #fff;
+}
+
+.attr-choice-title {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.attr-choice-hint {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.attr-choice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.attr-chip-label {
+  flex: none;
+  width: 44rpx;
+  font-size: 22rpx;
+  color: $trpg-muted;
+}
+
+.attr-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-top: 12rpx;
+}
+
+.attr-choice-row .attr-chips {
+  margin-top: 0;
+}
+
+.attr-chip {
+  padding: 8rpx 16rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 999rpx;
+  font-size: 22rpx;
+  background: #fffdf8;
+}
+
+.attr-chip-on {
+  border-color: $trpg-accent;
+  background: $trpg-accent;
+  color: #fffaf0;
+}
+
+.attr-snapshot {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 16rpx 0 4rpx;
+  margin-top: 20rpx;
+  border-top: 2rpx dashed $trpg-line;
+}
+
+.attr-snap {
+  width: 25%;
+  text-align: center;
+}
+
+.attr-snap-value {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: $trpg-accent-deep;
+}
+
+.attr-snap-label {
+  font-size: 20rpx;
+}
+
+.attr-snap-link {
+  margin-top: 2rpx;
+  font-size: 18rpx;
+  color: $trpg-accent;
+}
+
+/* 最终属性：初始值叠加种族 / 亚种加值后的结果 */
+.attr-final {
+  padding: 18rpx;
+  margin-top: 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fffdf8;
+}
+
+.attr-final-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.attr-final-title {
+  flex: none;
+  font-size: 24rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.attr-final-hint {
+  flex: 1;
+  font-size: 20rpx;
+  text-align: right;
+}
+
+.attr-final-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10rpx;
+}
+
+.attr-final-cell {
+  padding: 10rpx 6rpx;
+  border-radius: 12rpx;
+  background: #fff;
+  text-align: center;
+}
+
+.attr-final-value {
+  font-size: 34rpx;
+  font-weight: 600;
+  line-height: 1.2;
+  color: $trpg-accent-deep;
+}
+
+.attr-final-empty .attr-final-value {
+  color: #c9bca8;
+}
+
+.attr-final-label {
+  font-size: 20rpx;
+}
+
+.attr-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 210;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(30, 23, 18, 0.5);
+  animation: align-fade 0.16s ease-out;
+}
+
+.attr-sheet {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 86vh;
+  padding: 28rpx 24rpx;
+  padding-bottom: calc(32rpx + constant(safe-area-inset-bottom));
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  border-radius: 26rpx 26rpx 0 0;
+  background: #fffdf8;
+  animation: align-rise 0.22s ease-out;
+}
+
+.attr-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.attr-sheet-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.attr-sheet-close {
+  padding: 0 8rpx;
+  font-size: 40rpx;
+  line-height: 1;
+  color: $trpg-muted;
+}
+
+.attr-sheet-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+  margin: 10rpx 0 18rpx;
+}
+
+.attr-sheet-number {
+  font-size: 76rpx;
+  font-weight: 600;
+  line-height: 1;
+  color: $trpg-accent-deep;
+}
+
+.attr-sheet-mod {
+  font-size: 22rpx;
+}
+
+.attr-sources {
+  border-top: 2rpx solid $trpg-line;
+}
+
+.attr-source {
+  padding: 14rpx 0;
+  border-bottom: 2rpx solid $trpg-line;
+}
+
+.attr-source-main {
+  display: flex;
+  justify-content: space-between;
+  gap: 16rpx;
+  font-size: 24rpx;
+}
+
+.attr-source-label {
+  color: $trpg-ink;
+}
+
+.attr-source-value {
+  font-weight: 600;
+  color: $trpg-accent-deep;
+}
+
+.attr-source-plus {
+  color: $trpg-accent;
+}
+
+.attr-source-note {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.attr-sheet-done {
+  margin-top: 24rpx;
+}
+
+/* ---------------- 背景 / 技能 / 语言 / 特性 / 装备 / 描述 ---------------- */
+
+.bg-section-title {
+  margin: 24rpx 0 12rpx;
+  font-size: 24rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.bg-block {
+  padding: 20rpx;
+  margin-top: 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 16rpx;
+  background: #fffdf8;
+}
+
+.bg-block:first-of-type {
+  margin-top: 0;
+}
+
+.bg-block-title {
+  margin-bottom: 14rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.bg-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+}
+
+.bg-card {
+  padding: 18rpx 20rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 14rpx;
+  background: #fff;
+}
+
+.bg-card-selected {
+  border-color: $trpg-accent;
+  background: #fffdf8;
+  box-shadow: 0 8rpx 24rpx rgba(91, 70, 54, 0.12);
+}
+
+.bg-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bg-card-name {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.bg-card-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+}
+
+.bg-card-meta {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+}
+
+.bg-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.bg-card-detail {
+  padding: 2rpx 12rpx;
+  border: 2rpx solid #d8c6a5;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: $trpg-accent-deep;
+}
+
+.bg-card-custom {
+  border-style: dashed;
+}
+
+.custom-bg {
+  padding: 4rpx 16rpx;
+  margin-top: 16rpx;
+  border: 2rpx dashed #d8c6a5;
+  border-radius: 12rpx;
+  background: #fff;
+}
+
+.custom-skills {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.custom-skills .skill-grid {
+  margin-top: 8rpx;
+}
+
+.bg-detail-desc {
+  margin: 4rpx 0 14rpx;
+  font-size: 22rpx;
+  line-height: 1.6;
+}
+
+.bg-detail-long {
+  padding: 16rpx 18rpx;
+  margin: 10rpx 0 14rpx;
+  border-left: 4rpx solid $trpg-accent;
+  border-radius: 8rpx;
+  background: #fff;
+}
+
+.bg-detail-long-title {
+  margin-bottom: 8rpx;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+  color: $trpg-accent-deep;
+}
+
+.bg-detail-long-text {
+  font-size: 24rpx;
+  line-height: 1.8;
+  text-align: justify;
+  color: $trpg-ink;
+}
+
+.bg-grant {
+  padding: 16rpx 18rpx;
+  margin-top: 14rpx;
+  border: 2rpx dashed #d8c6a5;
+  border-radius: 12rpx;
+  background: #fffdf8;
+}
+
+.bg-grant-row {
+  display: flex;
+  gap: 14rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+
+.bg-grant-row text:first-child {
+  flex: none;
+  width: 110rpx;
+}
+
+.option-hint {
+  margin-bottom: 14rpx;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.spell-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.spell-card {
+  padding: 16rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 14rpx;
+  background: #fffdf8;
+}
+
+.spell-card-on {
+  border-color: $trpg-accent;
+  background: rgba(122, 92, 62, 0.07);
+}
+
+.spell-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-bottom: 6rpx;
+}
+
+.spell-name {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+
+.spell-meta {
+  font-size: 20rpx;
+}
+
+.spell-desc {
+  font-size: 22rpx;
+  line-height: 1.55;
+}
+
+.option-count {
+  margin-top: 14rpx;
+  font-size: 20rpx;
+}
+
+.skill-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
+.skill-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 8rpx;
+  padding: 10rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 999rpx;
+  background: #fff;
+  font-size: 22rpx;
+}
+
+.skill-chip .skill-ability {
+  font-size: 18rpx;
+}
+
+.skill-granted {
+  border-color: #d8c6a5;
+  background: #f3e7d4;
+  color: $trpg-accent-deep;
+}
+
+.skill-chosen {
+  border-color: $trpg-accent;
+  background: $trpg-accent;
+  color: #fffaf0;
+}
+
+.skill-locked {
+  opacity: 0.4;
+}
+
+.feature-group {
+  margin-top: 18rpx;
+}
+
+.feature-block {
+  padding-top: 20rpx;
+  margin-top: 24rpx;
+  border-top: 2rpx dashed $trpg-line;
+}
+
+.equip-kits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14rpx;
+  margin-bottom: 18rpx;
+}
+
+.equip-kit-card {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 14rpx;
+  background: #fff;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.equip-kit-on {
+  border-color: $trpg-accent;
+  background: #fdf8ef;
+}
+
+.equip-kit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+}
+
+.equip-kit-name {
+  font-size: 24rpx;
+  font-weight: 600;
+  letter-spacing: 1rpx;
+}
+
+.equip-kit-line {
+  margin-top: 6rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.equip-kit {
+  padding: 16rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 12rpx;
+  background: #fff;
+}
+
+.equip-row {
+  display: flex;
+  gap: 14rpx;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+
+.equip-row text:first-child {
+  flex: none;
+  width: 110rpx;
+}
+
+.equip-stats {
+  display: flex;
+  padding-top: 16rpx;
+  margin-top: 20rpx;
+  border-top: 2rpx dashed $trpg-line;
+}
+
+.equip-stat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4rpx;
+  font-size: 20rpx;
+  text-align: center;
+}
+
+.equip-stat-value {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: $trpg-accent-deep;
+}
+
+.desc-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  padding: 14rpx 0;
+  border-bottom: 2rpx solid $trpg-line;
+}
+
+.desc-field:last-child {
+  border-bottom: none;
+}
+
+.desc-label {
+  flex: none;
+  width: 110rpx;
+  font-size: 22rpx;
+  line-height: 56rpx;
+}
+
+.desc-input {
+  flex: 1;
+  height: 56rpx;
+  font-size: 24rpx;
+}
+
+.desc-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 140rpx;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.desc-name-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.desc-random {
+  flex: none;
+  padding: 6rpx 16rpx;
+  border: 2rpx solid #d8c6a5;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: $trpg-accent-deep;
+}
+
+.race-house-rule {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 16rpx 18rpx;
+  margin-bottom: 20rpx;
+  border: 2rpx dashed #d8c6a5;
+  border-radius: 14rpx;
+  background: #fff;
+}
+
+.race-house-rule-on {
+  border-style: solid;
+  border-color: $trpg-accent;
+  background: #f7efe1;
+}
+
+.house-rule-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.house-rule-title {
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.house-rule-hint {
+  margin-top: 4rpx;
+  font-size: 20rpx;
+  line-height: 1.5;
+}
+
+.house-rule-switch {
+  flex-shrink: 0;
+  width: 76rpx;
+  height: 40rpx;
+  padding: 4rpx;
+  border-radius: 999rpx;
+  background: #e4dccd;
+}
+
+.house-rule-switch.on {
+  background: $trpg-accent;
+}
+
+.house-rule-knob {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  background: #fffdf8;
+  transition: transform 0.15s ease;
+}
+
+.house-rule-switch.on .house-rule-knob {
+  transform: translateX(36rpx);
+}
+
+.race-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.race-check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: $trpg-accent;
+  color: #fffaf0;
+  font-size: 22rpx;
+}
+
+.race-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: $trpg-muted;
+}
+
+.race-badge {
+  padding: 2rpx 12rpx;
+  border: 2rpx solid #d8c6a5;
+  border-radius: 999rpx;
+  color: $trpg-accent-deep;
+}
+
+.race-desc {
+  margin-top: 10rpx;
+  font-size: 22rpx;
+  line-height: 1.5;
+  color: #4a4238;
+}
+
+.race-empty {
+  line-height: 1.6;
+}
+
+.btn[disabled] {
+  opacity: 0.4;
+}
+
+/* 车卡操作固定在右下角：种族 / 亚种再长也不用滚到底。
+   和右侧进度条刻意分开——进度条是垂直居中的半透明细胶囊（纯展示 + 快速跳转），
+   这里是贴着页面底边的实心按钮；进度条另有最大高度，永远压不到这组按钮上 */
+.wizard-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  bottom: calc(16px + constant(safe-area-inset-bottom));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wizard-dock .btn {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  font-size: 15px;
+  box-shadow: 0 6px 16px rgba(43, 33, 26, 0.2);
+  transition: opacity 0.12s ease;
+}
+
+/* 「上一步」是次要操作，给个实底才好压住背后的卡片 */
+.wizard-dock .btn-plain {
+  background: #fffdf8;
+}
+
+/* 禁用态沿用同一套配色，只压暗。
+   uni 默认会把没有 type 的禁用按钮刷成浅灰底 + 黑字，和启用态的棕底来回切很扎眼 */
+.wizard-dock .btn[disabled] {
+  background: $trpg-accent;
+  color: #fffaf0;
+  opacity: 0.42;
+}
+
+.wizard-dock .btn-plain[disabled] {
+  background: #fffdf8;
+  color: $trpg-accent;
+  border-color: $trpg-accent;
+}
+
+/* 自己接管按下反馈：uni 默认的 button-hover 是浅灰底，会把实心棕按钮闪成灰色 */
+.btn-pressed {
+  opacity: 0.82;
+}
+
+.wizard-dock-next {
+  min-width: 96px;
+}
+
+/* 底部给按钮留出高度，最后一张卡不会被挡住 */
+&.wizard-page-docked {
+  padding-bottom: calc(88px + constant(safe-area-inset-bottom));
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 900px) {
+  .page {
+    max-width: 860px;
+  }
+
+  /* PC 上卡片最多两张一行 */
+  .class-list,
+  .subclass-list,
+  .race-list,
+  .subrace-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .hero {
+    padding: 4px 0 26px;
+  }
+
+  .hero-en {
+    font-size: 44px;
+    letter-spacing: 10px;
+  }
+
+  .hero-zh {
+    margin-top: 6px;
+    font-size: 13px;
+    letter-spacing: 8px;
+  }
+
+  .stepper-viewport {
+    margin-bottom: 24px;
+    cursor: grab;
+  }
+
+  .stepper-viewport:active {
+    cursor: grabbing;
+  }
+
+  .step::after {
+    top: 14px;
+    height: 1px;
+  }
+
+  .step-dot {
+    width: 30px;
+    height: 30px;
+    border-width: 1px;
+    font-size: 13px;
+  }
+
+  .step-label {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .panel {
+    padding: 24px;
+    border-width: 1px;
+    border-radius: 14px;
+    margin-bottom: 20px;
+  }
+
+  .panel-title {
+    margin-bottom: 16px;
+    font-size: 17px;
+  }
+
+  .rulebook-hint,
+  .step-hint {
+    font-size: 13px;
+  }
+
+  .system-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .system-card {
+    padding: 16px;
+    border-width: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .system-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(91, 70, 54, 0.1);
+  }
+
+  .system-icon-wrap {
+    width: 72px;
+    height: 72px;
+    border-radius: 10px;
+  }
+
+  .system-icon {
+    width: 56px;
+    height: 56px;
+  }
+
+  .system-name {
+    font-size: 16px;
+  }
+
+  .system-desc {
+    font-size: 13px;
+  }
+
+  .system-check {
+    top: 12px;
+    right: 12px;
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+
+  .system-lock {
+    top: 12px;
+    right: 12px;
+    font-size: 11px;
+  }
+
+  .class-list {
+    gap: 18px;
+  }
+
+  .subclass-list {
+    gap: 18px;
+  }
+
+  .subclass-card {
+    border-width: 1px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .subclass-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(91, 70, 54, 0.14);
+  }
+
+  .subclass-body {
+    padding: 16px;
+  }
+
+  .subclass-name {
+    font-size: 22px;
+    letter-spacing: 1px;
+  }
+
+  .subclass-desc {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .race-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .subrace-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .subrace-card {
+    padding: 16px;
+    border-width: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .subrace-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(91, 70, 54, 0.1);
+  }
+
+  .bg-field {
+    padding: 14px 16px;
+    border-width: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .bg-field:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 26px rgba(91, 70, 54, 0.1);
+  }
+
+  .bg-field-label {
+    font-size: 12px;
+  }
+
+  .bg-field-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .bg-field-name {
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+
+  .bg-field-arrow {
+    font-size: 22px;
+  }
+
+  .bg-field-tip {
+    font-size: 12px;
+  }
+
+  .align-mask {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .align-sheet {
+    width: 480px;
+    max-height: 80vh;
+    padding: 22px 20px;
+    border-radius: 16px;
+  }
+
+  .align-sheet-title {
+    font-size: 18px;
+  }
+
+  .align-sheet-hint {
+    font-size: 12px;
+    margin: 6px 0 18px;
+  }
+
+  .align-grid {
+    gap: 10px;
+  }
+
+  .align-cell {
+    padding: 16px 8px 12px;
+    border-width: 1px;
+    border-top-width: 5px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .align-cell:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(91, 70, 54, 0.12);
+  }
+
+  .align-icon {
+    width: 36px;
+    height: 36px;
+  }
+
+  .align-name {
+    font-size: 13px;
+  }
+
+  .align-info {
+    top: 5px;
+    right: 5px;
+    width: 18px;
+    height: 18px;
+    border-width: 1px;
+    font-size: 11px;
+  }
+
+  .align-check {
+    top: 5px;
+    left: 6px;
+    font-size: 11px;
+  }
+
+  .attr-head {
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .attr-roll {
+    height: 36px;
+    padding: 0 18px;
+    font-size: 13px;
+    line-height: 36px;
+  }
+
+  .attr-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .attr-card {
+    padding: 14px;
+    border-width: 1px;
+    border-radius: 12px;
+  }
+
+  .attr-name {
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  .attr-input {
+    height: 52px;
+    padding: 0 10px;
+    border-width: 1px;
+    border-radius: 8px;
+    font-size: 34px;
+  }
+
+  .attr-choice {
+    padding: 14px;
+    margin-top: 16px;
+    border-width: 1px;
+    border-radius: 10px;
+  }
+
+  .attr-choice-title {
+    font-size: 14px;
+  }
+
+  .attr-choice-hint {
+    font-size: 12px;
+  }
+
+  .attr-chip {
+    padding: 5px 12px;
+    border-width: 1px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .attr-snapshot {
+    margin-top: 16px;
+    padding: 12px 0 2px;
+    border-top-width: 1px;
+  }
+
+  .attr-snap-value {
+    font-size: 20px;
+  }
+
+  .attr-snap-label {
+    font-size: 12px;
+  }
+
+  .attr-snap-link {
+    font-size: 11px;
+    cursor: pointer;
+  }
+
+  .attr-final {
+    padding: 14px;
+    margin-top: 16px;
+    border-width: 1px;
+    border-radius: 12px;
+  }
+
+  .attr-final-head {
+    margin-bottom: 10px;
+  }
+
+  .attr-final-title {
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  .attr-final-hint {
+    font-size: 12px;
+  }
+
+  .attr-final-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+
+  .attr-final-cell {
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  .attr-final-cell:hover {
+    background: #f7efe1;
+  }
+
+  .attr-final-value {
+    font-size: 20px;
+  }
+
+  .attr-final-label {
+    font-size: 12px;
+  }
+
+  .attr-mask {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .attr-sheet {
+    width: 420px;
+    max-height: 80vh;
+    padding: 22px 20px;
+    border-radius: 16px;
+  }
+
+  .attr-sheet-title {
+    font-size: 18px;
+  }
+
+  .attr-sheet-number {
+    font-size: 44px;
+  }
+
+  .attr-source {
+    padding: 10px 0;
+    border-bottom-width: 1px;
+  }
+
+  .attr-source-main {
+    font-size: 13px;
+  }
+
+  .attr-source-note {
+    font-size: 12px;
+  }
+
+  .bg-section-title {
+    margin: 16px 0 8px;
+    font-size: 14px;
+  }
+
+  .bg-cards {
+    gap: 10px;
+  }
+
+  .bg-card {
+    padding: 14px;
+    border-width: 1px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .bg-card:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(91, 70, 54, 0.1);
+  }
+
+  .bg-card-name {
+    font-size: 14px;
+  }
+
+  .bg-card-desc {
+    font-size: 13px;
+  }
+
+  .bg-card-meta {
+    font-size: 12px;
+  }
+
+  .bg-block {
+    padding: 16px;
+    margin-top: 16px;
+    border-width: 1px;
+    border-radius: 12px;
+  }
+
+  .bg-block-title {
+    margin-bottom: 10px;
+    font-size: 15px;
+  }
+
+  .bg-card-detail {
+    padding: 1px 8px;
+    border-width: 1px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .custom-bg {
+    padding: 2px 12px;
+    margin-top: 12px;
+    border-width: 1px;
+    border-radius: 10px;
+  }
+
+  .bg-detail-desc {
+    font-size: 13px;
+  }
+
+  .bg-detail-long {
+    padding: 12px 14px;
+    margin: 8px 0 12px;
+    border-left-width: 3px;
+  }
+
+  .bg-detail-long-title {
+    font-size: 13px;
+  }
+
+  .bg-detail-long-text {
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .bg-grant {
+    padding: 12px 14px;
+    border-width: 1px;
+    border-radius: 10px;
+  }
+
+  .bg-grant-row {
+    font-size: 13px;
+  }
+
+  .bg-grant-row text:first-child {
+    width: 70px;
+  }
+
+  .skill-chip {
+    padding: 6px 12px;
+    border-width: 1px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .skill-chip .skill-ability {
+    font-size: 11px;
+  }
+
+  .feature-group {
+    margin-top: 14px;
+  }
+
+  .feature-block {
+    padding-top: 14px;
+    margin-top: 18px;
+    border-top-width: 1px;
+  }
+
+  .option-hint,
+  .option-count {
+    font-size: 12px;
+  }
+
+  .equip-kits {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .equip-kit-card {
+    width: calc(50% - 5px);
+    padding: 12px 14px;
+    border-width: 1px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .equip-kit-card:hover {
+    border-color: #d8c6a5;
+  }
+
+  .equip-kit-name {
+    font-size: 14px;
+  }
+
+  .equip-kit-line {
+    font-size: 12px;
+  }
+
+  .equip-kit {
+    padding: 12px 14px;
+    border-width: 1px;
+    border-radius: 10px;
+  }
+
+  .equip-row {
+    font-size: 13px;
+  }
+
+  .equip-row text:first-child {
+    width: 70px;
+  }
+
+  .equip-stat {
+    font-size: 12px;
+  }
+
+  .equip-stat-value {
+    font-size: 20px;
+  }
+
+  .desc-field {
+    padding: 10px 0;
+    border-bottom-width: 1px;
+  }
+
+  .desc-label {
+    width: 70px;
+    font-size: 12px;
+    line-height: 32px;
+  }
+
+  .desc-input {
+    height: 32px;
+    font-size: 13px;
+  }
+
+  .desc-textarea {
+    min-height: 90px;
+    font-size: 13px;
+  }
+
+  .desc-random {
+    padding: 4px 10px;
+    border-width: 1px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .race-card {
+    padding: 16px;
+    border-width: 1px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .race-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(91, 70, 54, 0.1);
+  }
+
+  .race-name {
+    font-size: 18px;
+    letter-spacing: 1px;
+  }
+
+  .race-meta {
+    gap: 8px;
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .race-badge {
+    padding: 1px 8px;
+    border-width: 1px;
+  }
+
+  .race-desc {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  .race-check {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+
+  .race-house-rule {
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    border-width: 1px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .house-rule-title {
+    font-size: 14px;
+  }
+
+  .house-rule-hint {
+    font-size: 12px;
+  }
+
+  .house-rule-switch {
+    width: 44px;
+    height: 24px;
+    padding: 2px;
+  }
+
+  .house-rule-knob {
+    width: 20px;
+    height: 20px;
+  }
+
+  .house-rule-switch.on .house-rule-knob {
+    transform: translateX(20px);
+  }
+
+  .feature-list {
+    column-gap: 32px;
+  }
+
+  .class-rail {
+    right: max(16px, calc((100vw - 860px) / 2 - 68px));
+    gap: 6px;
+    padding: 10px 8px;
+    border-width: 1px;
+    border-radius: 20px;
+    max-height: calc(100vh - 240px);
+  }
+
+  .rail-item {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    cursor: pointer;
+  }
+
+  .rail-item:hover {
+    color: $trpg-accent;
+  }
+
+  .rail-name {
+    font-size: 12px;
+  }
+
+  .rail-item.active .rail-name {
+    font-size: 16px;
+  }
+
+  .rail-check {
+    font-size: 10px;
+  }
+
+  .class-card {
+    border-width: 1px;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .class-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 30px rgba(91, 70, 54, 0.14);
+  }
+
+  .class-name {
+    font-size: 22px;
+    letter-spacing: 1px;
+  }
+
+  .class-detail {
+    padding: 3px 12px;
+    border-width: 1px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .class-sub {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .class-body {
+    padding: 16px 16px 44px;
+  }
+
+  .class-ribbon {
+    right: -56px;
+    bottom: 32px;
+    width: 170px;
+    padding: 6px 0;
+    font-size: 12px;
+    letter-spacing: 3px;
+  }
+
+  .class-desc {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+
+  .feature {
+    font-size: 12px;
+  }
+
+  .wizard-dock {
+    right: max(16px, calc((100vw - 860px) / 2 + 40px));
+    bottom: 32px;
+    bottom: calc(32px + constant(safe-area-inset-bottom));
+    bottom: calc(32px + env(safe-area-inset-bottom));
+    gap: 12px;
+  }
+
+  .wizard-dock .btn {
+    height: 48px;
+    padding: 0 22px;
+    font-size: 15px;
+    box-shadow: 0 12px 28px rgba(43, 33, 26, 0.24);
+  }
+
+  .wizard-dock-next {
+    min-width: 104px;
+  }
+
+  .wizard-page-docked {
+    padding-bottom: calc(128px + constant(safe-area-inset-bottom));
+    padding-bottom: calc(128px + env(safe-area-inset-bottom));
+  }
+
+  /* 悬停的卡片如果正好是选中项，仍然保持高亮边框 */
+  .class-card.class-selected,
+  .subclass-card.subclass-selected,
+  .race-card.race-selected,
+  .subrace-card.subrace-selected {
+    border-color: $trpg-accent;
+    box-shadow: 0 12px 30px rgba(91, 70, 54, 0.22);
+  }
+}
+}

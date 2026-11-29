@@ -157,6 +157,17 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
    - 玩家视角：点卡 → 升级 → 就是车卡界面，数据已填好，一路下一步到「保存升级」
    - **已知简化**：装备不能改（保留原卡）、法术池只有 1 环（2 环以上没数据）、HP 固定取平均
 
+15. **create.vue 页面模块化**（2026-11-29 深夜）：
+   - 8 个步骤面板全部抽到 `frontend/src/components/create/steps/`（Class / Subclass / Race / Subrace /
+     Background / Attributes / Skills / Equipment），面板 markup 与原来逐字一致，父模板用
+     `v-if / v-else-if` 链渲染，最后保留未知类型的占位面板
+   - 状态与处理函数仍留在 `create.vue`，通过 `provide('createWizard', {...})` 注入；子组件
+     `inject` 之后按模板里用到的名字解构，**模板里的变量名一个没改**，所以行为与原来完全一致
+   - 样式抽到 `frontend/src/styles/create-wizard.scss`（2567 行），统一挂在 `.create-wizard` 根类下，
+     `create.vue` 只 `@import` 一次；子组件是它的后代，视觉不变且不会污染其它页面
+   - `create.vue` 从 6531 行降到 3405 行；`tools/extract_create_panels.py` 是这次抽面板用的生成脚本（可重复跑）
+   - 升级模式（`?upgrade=<卡 id>`）照样走这套面板，不需要额外的界面
+
 ## 待办
 
 本轮改动已全部提交并推送（`6771370` / `caed356` / `5b8b481` / `fc696bb` 以及补词条这一次），`git status` 干净。
@@ -196,6 +207,11 @@ cd admin; npm install; npm run dev                 # http://localhost:5174
 
 ## 约定与坑
 
+- **步骤面板在 `components/create/steps/`**：面板不改状态，只展示；要拿数据就从
+  `inject('createWizard')` 里解构（`create.vue` 末尾 provide 了全部顶层绑定）。新增 / 修改面板时
+  别在子组件里再存一份状态，否则和父组件不同步。
+- **样式在 `src/styles/create-wizard.scss`**：全部规则挂在 `.create-wizard` 下，只对这个页面生效；
+  新加类名记得也放进去（别再往 create.vue 里写 `<style>`）。
 - **关键词全局唯一**：key 和 id 都不能重复（跨分类文件也算）。重复会让后端启动直接抛 `ContentException`，启动失败。自动生成词条前先读所有 `data/关键词*.xlsx` 的 key。
 - **角色卡没有状态**：进度只有 `CharacterCard.Level`（1-20）。升级走 `PUT /api/characters/{id}` 带 `level`，
   服务端在日志里记 `CardAction.LeveledUp`；`CardStatus` / `CardRules` 已经删掉，别再把状态加回来。
