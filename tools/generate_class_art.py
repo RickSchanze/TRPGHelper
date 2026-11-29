@@ -271,6 +271,202 @@ ZIMAGE_PROMPTS: dict[str, str] = {
         "vine-wrapped longsword, leaves and fireflies swirling around him, green-gold sunbeams through "
         "the canopy, dynamic action pose, low camera angle, realistic textures, ultra detailed."
     ),
+    # ---- 野蛮人（职业卡 + 两条原初之道） ----
+    "barbarian": (
+        "A cinematic film still of a towering barbarian warrior in his thirties, bare muscular arms, "
+        "fur-and-hide armor over a studded leather harness, blue tribal war paint across his face, "
+        "braided dark hair, gripping a huge notched greataxe, standing on a windswept rocky highland at "
+        "dusk, storm clouds and cold mist, snow whipping past, tattered banners of a raider warband "
+        "behind him, low camera angle, dynamic heroic pose, realistic skin, sweat and dirt, fur and "
+        "leather textures, ultra detailed, dramatic lighting."
+    ),
+    "barbarian-berserker": (
+        "A cinematic film still of a berserker barbarian mid-charge, screaming with rage, twin hand axes "
+        "raised overhead, bare scarred chest covered in red war paint, ragged furs and iron bracers, "
+        "steam on his breath, mud and splinters flying, shattered shields and fallen spears on a "
+        "rain-soaked battlefield, feral expression, motion blur and flying debris behind him, low camera "
+        "angle, realistic skin and textures, ultra detailed, dramatic lighting."
+    ),
+    "barbarian-totem-warrior": (
+        "A cinematic film still of a totem warrior barbarian in a bear-pelt cloak and bone-bead "
+        "necklaces, standing before a carved wooden totem pole crowned with a bear skull, hood shadowing "
+        "glowing amber eyes, a greatsword planted in the snow before him, wolf eyes glinting in the dark "
+        "pine forest behind, aurora and moonlight through the trees, mist rising off the snow, primal and "
+        "mystical atmosphere, realistic textures, ultra detailed."
+    ),
+    # ---- 吟游诗人 ----
+    "bard": (
+        "A cinematic film still of a charismatic half-elf bard in a crimson-and-gold travelling cloak, "
+        "strumming an ornate lute on a torch-lit tavern stage, mouth open in song, faint golden notes of "
+        "magic curling from the strings, a blur of faces and lantern light behind, warm rakish "
+        "atmosphere, realistic skin and fabric, ultra detailed, dramatic lighting."
+    ),
+    "bard-lore": (
+        "A cinematic film still of a lore bard in layered scholar's robes, seated among towering "
+        "bookshelves in a candlelit library, an open tome on the desk and a lute leaning beside it, quill "
+        "in hand, drifting dust motes, warm candlelight, thoughtful expression, realistic textures, "
+        "ultra detailed."
+    ),
+    "bard-valor": (
+        "A cinematic film still of a valor bard in light steel armor worn over a bard's doublet, raising "
+        "a longsword while a lute swings at his hip, mid-battle on a smoky field with soldiers rallying "
+        "behind, banners and sparks, confident shout, dynamic pose, realistic metal and skin, ultra "
+        "detailed."
+    ),
+    # ---- 牧师 ----
+    "cleric": (
+        "A cinematic film still of a cleric in chainmail under a white tabard embroidered with a sunburst "
+        "holy symbol, holding a mace and a raised holy symbol, standing in a stone chapel as god-rays pour "
+        "through a shattered rose window, candles and drifting incense, serene and resolute, realistic "
+        "textures, ultra detailed, dramatic lighting."
+    ),
+    "cleric-life": (
+        "A cinematic film still of a life domain cleric in white-and-gold vestments, both hands glowing "
+        "with warm golden healing light cupped over a wounded soldier, a field hospital tent behind with "
+        "candles and the wounded, soft radiant glow on faces, compassionate expression, realistic skin "
+        "and fabric, ultra detailed."
+    ),
+    "cleric-knowledge": (
+        "A cinematic film still of a knowledge domain cleric in deep blue robes with silver trim, "
+        "surrounded by floating opened tomes and glowing symbols, one hand tracing a rune in the air, "
+        "candlelit scriptorium with tall shelves and brass instruments, focused scholarly expression, "
+        "realistic textures, ultra detailed."
+    ),
+    "cleric-light": (
+        "A cinematic film still of a light domain cleric in white and gold robes, blazing with radiating "
+        "sunlight held in an upraised hand, a burning censer swinging, night village square lit by the "
+        "holy glare, sparks and embers, fierce radiant expression, realistic textures, ultra detailed."
+    ),
+    "cleric-nature": (
+        "A cinematic film still of a nature domain cleric in green robes woven with leaves and bark, "
+        "standing in a sunlit forest clearing with vines curling around a staff, a deer and small animals "
+        "at his feet, shafts of light through the canopy, calm and druidic, realistic textures, ultra "
+        "detailed."
+    ),
+    "cleric-tempest": (
+        "A cinematic film still of a tempest domain cleric in dark blue armor with a warhammer raised, "
+        "standing on a storm-lashed cliff as lightning splits the sky and rain whips past, cloak snapping "
+        "in the wind, thunder booming, fierce expression, realistic textures, ultra detailed."
+    ),
+    "cleric-trickery": (
+        "A cinematic film still of a trickery domain cleric in a hooded grey-purple cloak, half-hidden "
+        "grin, an illusory duplicate standing beside him in a shadowed alley, lantern light and drifting "
+        "mist, a faintly glowing coin in his fingers, mischievous expression, realistic textures, ultra "
+        "detailed."
+    ),
+    "cleric-war": (
+        "A cinematic film still of a war domain cleric in battered plate armor with a shield bearing a "
+        "sword-and-cross emblem, mace raised mid-charge in a muddy siege line, banners and arrows in the "
+        "air, shouting orders, dynamic action pose, realistic metal and skin, ultra detailed."
+    ),
+    # ---- 游荡者 ----
+    "rogue": (
+        "A cinematic film still of a lithe rogue in dark leather armor and a hood, crouched on a "
+        "rain-slick rooftop at night, twin daggers reversed in her hands, chimneys and city lights in the "
+        "misty background, moonlight and lantern glow, tense focused expression, realistic leather and "
+        "skin, ultra detailed."
+    ),
+    "rogue-thief": (
+        "A cinematic film still of a thief in dark leathers with lockpicks in hand, kneeling before an "
+        "ornate locked chest in a candlelit vault, coins and gems spilling nearby, a half grin, shadow and "
+        "warm candlelight, realistic textures, ultra detailed."
+    ),
+    "rogue-assassin": (
+        "A cinematic film still of an assassin in a black hooded cloak, half his face painted in shadow, "
+        "holding a poisoned dagger and a small vial, standing in a moonlit courtyard with a fountain and "
+        "sleeping guards behind, cold precise expression, realistic textures, ultra detailed."
+    ),
+    "rogue-arcane-trickster": (
+        "A cinematic film still of an arcane trickster in dark leathers, one hand raised with a spectral "
+        "glowing mage hand hovering and picking a lock across the room, violet arcane sigils drifting "
+        "around her, a shadowed study with moonbeams through the window, sly expression, realistic "
+        "textures, ultra detailed."
+    ),
+    # ---- 术士 ----
+    "sorcerer": (
+        "A cinematic film still of a sorcerer in flowing dark robes with gold embroidery, raw arcane "
+        "energy crackling around his hands, eyes glowing with inner light, no spellbook in sight, "
+        "standing in a ruined archway as blue-white power swirls and wind lifts his clothes, realistic "
+        "textures, ultra detailed."
+    ),
+    "sorcerer-draconic": (
+        "A cinematic film still of a draconic bloodline sorcerer with faint scales along his cheekbones "
+        "and slit-pupil eyes, a scaled cloak and horn-like ridges on his brow, hands wreathed in fire, "
+        "embers floating, standing on a cliff at dusk, dragon-like confidence, realistic textures, ultra "
+        "detailed."
+    ),
+    "sorcerer-wild": (
+        "A cinematic film still of a wild magic sorcerer in patchwork robes, hair floating as chaotic "
+        "colorful sparks and distorted light burst around her, a startled laugh, a tavern bending at the "
+        "edges, prismatic ribbons of magic, realistic textures, ultra detailed."
+    ),
+    # ---- 邪术师 ----
+    "warlock": (
+        "A cinematic film still of a warlock in a long dark coat with a rune-carved amulet, one hand "
+        "thrust forward unleashing crackling eldritch energy, faint otherworldly eyes in the air behind "
+        "him, mist and cold light, standing in a dead grove at night, realistic textures, ultra detailed."
+    ),
+    "warlock-fiend": (
+        "A cinematic film still of a fiend patron warlock in blackened leather and iron, infernal script "
+        "tattoos glowing red on his arms, hellfire coiling around his hand, horns of smoke rising behind "
+        "him, a burning cathedral interior, cruel confidence, realistic textures, ultra detailed."
+    ),
+    "warlock-great-old-one": (
+        "A cinematic film still of a great old one warlock in salt-stained robes, eyes wide and "
+        "unfocused, dark tentacles of shadow curling around him in geometry that does not belong, drowned "
+        "ruins and green-black water, unnatural pale light, realistic textures, ultra detailed."
+    ),
+    "warlock-archfey": (
+        "A cinematic film still of an archfey warlock in a pale silken cloak of living moths and petals, "
+        "standing in a twilight fey circle of standing stones, drifting mist and glowing flowers, a wicked "
+        "smile, iridescent light, realistic textures, ultra detailed."
+    ),
+    # ---- 法师 ----
+    "wizard": (
+        "A cinematic film still of an elderly wizard in deep blue robes with silver stars, white beard and "
+        "keen eyes, casting from an open spellbook while a circle of runes turns under his feet, candles, "
+        "scrolls and a stone tower library at night, realistic textures, ultra detailed."
+    ),
+    "wizard-abjuration": (
+        "A cinematic film still of an abjuration wizard in layered blue robes, projecting a translucent "
+        "hexagonal shield of light that shatters a volley of arrows, sigils glowing on his forearms, a "
+        "besieged tower hall, focused expression, realistic textures, ultra detailed."
+    ),
+    "wizard-conjuration": (
+        "A cinematic film still of a conjuration wizard in purple robes, arms wide before a circular "
+        "portal of white-blue light as a summoned elemental steps through, a chalk summoning circle "
+        "glowing on the stone floor, realistic textures, ultra detailed."
+    ),
+    "wizard-divination": (
+        "A cinematic film still of a divination wizard in grey robes with a third eye painted on her brow, "
+        "gazing into a floating crystal orb, constellations and eyes of light drifting in the dark around "
+        "her, an observatory with a brass orrery, realistic textures, ultra detailed."
+    ),
+    "wizard-enchantment": (
+        "A cinematic film still of an enchantment wizard in violet robes, fingers trailing a glowing "
+        "spiral of charm magic toward a bewitched courtier, an opulent hall with candles and goblets "
+        "frozen mid-toast, knowing smile, realistic textures, ultra detailed."
+    ),
+    "wizard-evocation": (
+        "A cinematic film still of an evocation wizard in flame-orange robes, both palms unleashing a "
+        "roaring sphere of fire and lightning, hair and robes blown back, scorched battlefield, glowing "
+        "embers, realistic textures, ultra detailed."
+    ),
+    "wizard-illusion": (
+        "A cinematic film still of an illusion wizard in silver-blue robes, surrounded by three "
+        "translucent duplicates of himself mid-gesture, shifting mirrored light, a moonlit masquerade hall "
+        "with dancing figures, sly expression, realistic textures, ultra detailed."
+    ),
+    "wizard-necromancy": (
+        "A cinematic film still of a necromancer wizard in black robes with bone ornaments, green "
+        "necrotic flame coiling from his staff, skeletal hands rising from the cracked floor of a crypt, "
+        "cold green light and dust, gaunt intense face, realistic textures, ultra detailed."
+    ),
+    "wizard-transmutation": (
+        "A cinematic film still of a transmutation wizard in brass-and-leather robes, hands turning a "
+        "block of iron into silver in mid-air, alchemical glassware and a stone golem being reshaped, "
+        "warm workshop light, focused curiosity, realistic textures, ultra detailed."
+    ),
 }
 
 REALISTIC_STYLES: list[dict[str, object]] = [

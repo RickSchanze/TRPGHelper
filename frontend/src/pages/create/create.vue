@@ -77,6 +77,21 @@
       </view>
 
       <template v-else>
+        <!-- 开发者模式开关：H5 / App 才有，微信小程序里整块不编译 -->
+        <!-- #ifndef MP-WEIXIN -->
+        <view class="dev-mode-row">
+          <view
+            class="dev-mode-toggle"
+            :class="{ 'dev-mode-on': devMode }"
+            hover-class="dev-mode-toggle-pressed"
+            @tap="toggleDevMode"
+          >
+            <text class="dev-mode-dot" />
+            <text>{{ devMode ? '开发者模式：开' : '开发者模式：关' }}</text>
+          </view>
+        </view>
+        <!-- #endif -->
+
         <view
           class="stepper-viewport"
           @touchstart="onStepperTouchStart"
@@ -92,7 +107,7 @@
             }"
           >
             <view
-              v-for="(item, index) in steps"
+              v-for="(item, index) in visibleSteps"
               :key="item.id"
               class="step"
               :class="{
@@ -176,13 +191,16 @@
           </view>
         </view>
 
-        <!-- 子职步骤：卡片式，必须配图 -->
+        <!-- 子职步骤：卡片式，必须配图（1 级不需要选子职的职业允许跳过） -->
         <view v-else-if="isSubclassStep" class="panel">
           <view class="panel-title">
             <KeywordText :text="currentStep?.title || '选择子职'" />
           </view>
           <view v-if="currentStep?.description" class="muted step-hint">
             <KeywordText :text="currentStep.description" />
+          </view>
+          <view v-if="devMode && !subclassRequired && draft.classCode" class="muted step-hint">
+            开发者模式：「{{ draft.className }}」要到 {{ subclassLevel }} 级才获得子职，正式车卡时不会出现这一步，这里只是预览。
           </view>
 
           <view v-if="subclassesLoading" class="muted">正在加载子职…</view>
@@ -1263,7 +1281,7 @@ const stepperWidth = ref(0)
 const stepperOffset = ref(0)
 const stepperDragging = ref(false)
 const stepperStepWidth = computed(() => (stepperWidth.value > 0 ? stepperWidth.value / 3 : 0))
-const stepperMaxStart = computed(() => Math.max(0, steps.value.length - 3))
+const stepperMaxStart = computed(() => Math.max(0, visibleSteps.value.length - 3))
 let stepperStartX = 0
 let stepperBaseOffset = 0
 let stepperMoved = false
@@ -1274,9 +1292,36 @@ let jumpTimer: ReturnType<typeof setTimeout> | null = null
 let scrollTimer: ReturnType<typeof setTimeout> | null = null
 
 const step = computed(() => draft.value.step)
-const currentStep = computed<CreationStep | null>(() => steps.value[draft.value.step - 1] ?? null)
+const currentStep = computed<CreationStep | null>(() => visibleSteps.value[draft.value.step - 1] ?? null)
 const isClassStep = computed(() => currentStep.value?.kind === 'class')
 const isSubclassStep = computed(() => currentStep.value?.kind === 'subclass')
+/**
+ * 各职业获得子职的等级（2014《玩家手册》）：牧师、术士、邪术师 1 级；
+ * 德鲁伊、法师 2 级；野蛮人、吟游诗人、战士、武僧、圣武士、游侠、游荡者 3 级。
+ * 1 级车卡时只有前三个职业需要真的选子职，其余职业整个「选择子职」步骤都不出现。
+ */
+const SUBCLASS_LEVEL: Record<string, number> = {
+  cleric: 1,
+  sorcerer: 1,
+  warlock: 1,
+  druid: 2,
+  wizard: 2,
+}
+const subclassLevel = computed(() => SUBCLASS_LEVEL[draft.value.classCode ?? ''] ?? 3)
+const subclassRequired = computed(() => draft.value.classCode !== null && subclassLevel.value <= 1)
+
+/** 开发者模式：让 1 级不需要子职的职业也能进「选择子职」步骤看效果（微信小程序里不提供这个开关）。 */
+const DEV_MODE_KEY = 'trpghelper.create.devMode'
+const devMode = ref(false)
+const subclassStepHidden = computed(() => !subclassRequired.value && !devMode.value)
+
+/**
+ * 实际展示的步骤：默认把「1 级不需要子职」的「选择子职」整步去掉，
+ * 这样 draft.step 始终是可见步骤的序号；开发者模式打开时它才回到流程里。
+ */
+const visibleSteps = computed(() =>
+  steps.value.filter((item) => !(item.kind === 'subclass' && subclassStepHidden.value)),
+)
 const isRaceStep = computed(() => currentStep.value?.kind === 'race')
 const isSubraceStep = computed(() => currentStep.value?.kind === 'subrace')
 const isBackgroundStep = computed(() => currentStep.value?.kind === 'background')
@@ -1546,9 +1591,11 @@ const railSelectedCode = computed(() => {
 const railSelector = computed(() =>
   isClassStep.value ? '.class-card' : isRaceStep.value ? '.race-card' : '.subrace-card',
 )
-const isLastStep = computed(() => steps.value.length > 0 && draft.value.step >= steps.value.length)
+const isLastStep = computed(
+  () => visibleSteps.value.length > 0 && draft.value.step >= visibleSteps.value.length,
+)
 /** 车卡流程里才显示右下角那组「上一步 / 下一步」 */
-const flowActive = computed(() => started.value && steps.value.length > 0)
+const flowActive = computed(() => started.value && visibleSteps.value.length > 0)
 const nextLabel = computed(() => {
   if (!isLastStep.value) {
     return '下一步'
@@ -1572,7 +1619,12 @@ const canNext = computed(() => {
     }
 
     // 该职业还没配置子职时允许跳过
-    return subclasses.value.length === 0 || Boolean(draft.value.subclassCode)
+    if (!subclasses.value.length) {
+      return true
+    }
+
+    // 1 级就有子职的职业（牧师 / 术士 / 邪术师）必须选；其余职业这一步只是预选
+    return !subclassRequired.value || Boolean(draft.value.subclassCode)
   }
 
   if (isRaceStep.value) {
@@ -1622,7 +1674,7 @@ const canNext = computed(() => {
 
 /** 步骤打勾只看是否真的选过，不看它排在第几个 */
 function isStepDone(index: number): boolean {
-  const item = steps.value[index]
+  const item = visibleSteps.value[index]
   if (!item) {
     return false
   }
@@ -1631,13 +1683,15 @@ function isStepDone(index: number): boolean {
     case 'class':
       return Boolean(draft.value.classCode)
     case 'subclass':
-      // 该职业没有子职内容时，选好职业就算完成
+      // 1 级就要选子职的职业必须选；其余职业这一步只是预选，跳过也算完成
+      if (subclassRequired.value) {
+        return Boolean(draft.value.subclassCode)
+      }
+      // 该职业没有子职内容时也算完成
       return (
         Boolean(draft.value.subclassCode) ||
-        (Boolean(draft.value.classCode) &&
-          !subclassesLoading.value &&
-          subclassCatalogCode.value === draft.value.classCode &&
-          subclasses.value.length === 0)
+        (!subclassesLoading.value && subclassCatalogCode.value === draft.value.classCode) ||
+        !subclasses.value.length
       )
     case 'race':
       return Boolean(draft.value.raceCode)
@@ -1688,7 +1742,7 @@ watch(draft, scheduleSave, { deep: true })
 watch(
   () => draft.value.step,
   (value) => {
-    const item = steps.value[value - 1]
+    const item = visibleSteps.value[value - 1]
     // 换步骤后旧的卡片位置全部作废
     railTops.value = []
     activeRailIndex.value = 0
@@ -1740,9 +1794,9 @@ watch(
   },
 )
 
-// 步骤条只有进入流程后才渲染，等它出现再量一次宽度
+// 步骤条只有进入流程后才渲染，等它出现再量一次宽度（切开发者模式会改变步骤数量，也要重量）
 watch(
-  [started, () => steps.value.length],
+  [started, () => steps.value.length, () => visibleSteps.value.length],
   () => {
     void nextTick(() => measureStepper())
   },
@@ -2005,6 +2059,8 @@ function scrollToRail(index: number): void {
 }
 
 async function init(): Promise<void> {
+  loadDevMode()
+
   const restored = loadDraft()
   if (restored) {
     draft.value = restored
@@ -2023,13 +2079,19 @@ async function init(): Promise<void> {
     await loadClasses()
     started.value = true
 
-    if (steps.value.length === 0) {
+    if (visibleSteps.value.length === 0) {
       draft.value.step = 1
     } else {
-      draft.value.step = Math.min(Math.max(1, draft.value.step), steps.value.length)
+      draft.value.step = Math.min(Math.max(1, draft.value.step), visibleSteps.value.length)
     }
   } else {
     draft.value.step = 1
+  }
+
+  // 这一步不展示子职（1 级不需要选）时，把可能残留的预选清掉，免得卡面带着一个用不上的子职
+  if (subclassStepHidden.value) {
+    draft.value.subclassCode = null
+    draft.value.subclassName = ''
   }
 
   ready.value = true
@@ -3138,6 +3200,44 @@ function pickSubclass(option: SubclassOption): void {
   syncClassState()
 }
 
+/** 切换开发者模式：1 级不需要子职的职业也能进「选择子职」步骤看效果。微信小程序里没有这个开关。 */
+function toggleDevMode(): void {
+  const kind = currentStep.value?.kind
+  devMode.value = !devMode.value
+  // #ifndef MP-WEIXIN
+  try {
+    uni.setStorageSync(DEV_MODE_KEY, devMode.value ? '1' : '0')
+  } catch {
+    // 存不进去就算了，只影响这次会话
+  }
+  // #endif
+  void nextTick(() => realignStepToKind(kind))
+}
+
+/** 步骤条长度变了（切开发者模式、换职业）之后，按步骤类型把用户留在原来那一步。 */
+function realignStepToKind(kind?: string): void {
+  const max = Math.max(1, visibleSteps.value.length)
+  if (kind) {
+    const index = visibleSteps.value.findIndex((item) => item.kind === kind)
+    draft.value.step = index >= 0 ? index + 1 : Math.min(draft.value.step, max)
+  } else {
+    draft.value.step = Math.min(draft.value.step, max)
+  }
+  saveDraft(draft.value)
+  scrollTop()
+}
+
+/** 读回上次的开发者模式开关（微信小程序里这个开关不存在，也就不读）。 */
+function loadDevMode(): void {
+  // #ifndef MP-WEIXIN
+  try {
+    devMode.value = uni.getStorageSync(DEV_MODE_KEY) === '1'
+  } catch {
+    devMode.value = false
+  }
+  // #endif
+}
+
 /** 点 stepper 跳到任意步骤；只有子职依赖职业、亚种依赖种族。 */
 function jumpToStep(index: number): void {
   if (stepperTapLock) {
@@ -3149,7 +3249,7 @@ function jumpToStep(index: number): void {
     return
   }
 
-  const item = steps.value[index]
+  const item = visibleSteps.value[index]
   if (item?.kind === 'subclass' && !draft.value.classCode) {
     toast('请先选择职业')
     return
@@ -3218,7 +3318,7 @@ function next(): void {
     return
   }
 
-  draft.value.step = Math.min(step.value + 1, steps.value.length)
+  draft.value.step = Math.min(step.value + 1, visibleSteps.value.length)
   saveDraft(draft.value)
   scrollTop()
 }
@@ -3485,6 +3585,43 @@ function scrollTop(): void {
   border: 2rpx solid $trpg-line;
   border-radius: 20rpx;
   background: #fffdf8;
+}
+
+/* 开发者模式开关：只有 H5 / App 编译（微信小程序里被 #ifndef 去掉） */
+.dev-mode-row {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 4rpx 10rpx;
+}
+
+.dev-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  padding: 6rpx 18rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  color: $trpg-muted;
+  background: #fffdf8;
+}
+
+.dev-mode-toggle-pressed {
+  opacity: 0.7;
+}
+
+.dev-mode-on {
+  color: $trpg-accent-deep;
+  border-color: $trpg-accent;
+  background: rgba(122, 92, 62, 0.08);
+}
+
+.dev-mode-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
 }
 
 .panel-title {

@@ -132,7 +132,7 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
         };
         Assert.All(keywords, keyword => Assert.StartsWith(categoryCodes[keyword.Category], keyword.Code));
         Assert.Contains(keywords, keyword => keyword.Key == "敏捷");
-        Assert.Contains(keywords, keyword => keyword.Key == "属性检定" && keyword.Content.Contains("[力量]"));
+        Assert.Contains(keywords, keyword => keyword.Key == "属性检定" && keyword.Content.Contains("[熟练加值]"));
         foreach (var key in new[] { "箭术", "防御", "对决", "双武器战斗", "法术位", "子职", "奉献之誓", "防护善恶" })
         {
             Assert.Contains(keywords, keyword => keyword.Key == key);
