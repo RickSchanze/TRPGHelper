@@ -120,11 +120,14 @@
       </view>
     </view>
 
-    <view v-if="spellEntries.length" class="section">
+    <view v-if="spellGroups.length" class="section">
       <view class="section-title">法术</view>
-      <view v-for="entry in spellEntries" :key="entry.label" class="detail-row spell-row">
-        <text class="muted">{{ entry.label }}</text>
-        <KeywordText class="spell-names" :text="entry.text" />
+      <view v-for="group in spellGroups" :key="group.label" class="spell-group">
+        <view class="spell-level muted">{{ group.label }}</view>
+        <view v-for="spell in group.spells" :key="spell.name + '-' + group.label" class="spell-item">
+          <KeywordText :text="'[' + spell.name + ']'" />
+          <text v-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
+        </view>
       </view>
     </view>
 
@@ -187,27 +190,26 @@ const FEATURE_LABELS: Record<string, string> = {
   naturalExplorer: '自然探索者',
 }
 
-/** 法术：按环阶分组，戏法单独一行 */
-const spellEntries = computed(() => {
+/** 法术：按环阶分组，每个法术单独一行（左对齐） */
+const spellGroups = computed(() => {
   const spells = card.value?.sheet.spells ?? []
   if (!spells.length) {
     return []
   }
 
-  const groups = new Map<number, string[]>()
+  const groups = new Map<number, Array<{ name: string; note?: string | null }>>()
   for (const spell of spells) {
     const list = groups.get(spell.level) ?? []
-    list.push(spell.name)
+    list.push({ name: spell.name, note: spell.note })
     groups.set(spell.level, list)
   }
 
   return [...groups.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([level, names]) => ({
+    .map(([level, items]) => ({
       label: level === 0 ? '戏法' : `${level} 环`,
-      value: names,
-      // 法术名本身是词条，拼成 [名字]、[名字] 交给 KeywordText 渲染成可点
-      text: names.map((name) => `[${name}]`).join('、'),
+      // 保留卡上的原有顺序
+      spells: items,
     }))
 })
 
@@ -437,14 +439,27 @@ onShow(() => {
   font-size: 20rpx;
 }
 
-.spell-row {
-  align-items: flex-start;
+.spell-group {
+  margin-top: 12rpx;
 }
 
-.spell-names {
-  flex: 1;
-  text-align: right;
-  line-height: 1.55;
+.spell-group:first-child {
+  margin-top: 4rpx;
+}
+
+.spell-level {
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+}
+
+.spell-item {
+  padding: 6rpx 0;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.spell-note {
+  font-size: 20rpx;
 }
 
 .detail-row {
@@ -577,6 +592,20 @@ onShow(() => {
     padding: 8px 0;
     border-bottom-width: 1px;
     font-size: 13px;
+  }
+
+  .spell-level {
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .spell-item {
+    padding: 4px 0;
+    font-size: 13px;
+  }
+
+  .spell-note {
+    font-size: 12px;
   }
 
   .skill,
