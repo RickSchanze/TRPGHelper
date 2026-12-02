@@ -63,15 +63,12 @@
       </view>
     </view>
 
-    <view class="section">
-      <view class="section-title">通用动作</view>
-      <view v-for="group in actionGroups" :key="group.key" class="action-group">
-        <view class="action-group-title">{{ group.title }}</view>
-        <view v-if="group.hint" class="muted action-hint">{{ group.hint }}</view>
-        <view v-for="action in group.items" :key="action.name" class="common-action">
-          <view class="common-action-name">{{ action.name }}</view>
-          <view class="common-action-text muted">{{ action.text }}</view>
-        </view>
+    <view v-for="actionSection in actionSections" :key="actionSection.key" class="section">
+      <view class="section-title">{{ actionSection.title }}</view>
+      <view class="muted action-hint">{{ actionSection.hint }}</view>
+      <view v-for="action in actionSection.items" :key="action.name" class="common-action">
+        <view class="common-action-name">{{ action.name }}</view>
+        <view class="common-action-text muted">{{ action.text }}</view>
       </view>
     </view>
 
@@ -205,15 +202,15 @@ const FEATURE_LABELS: Record<string, string> = {
 }
 
 /**
- * 通用动作按 5E 的动作经济分组：动作 / 附赠动作 / 反应。
+ * 通用动作分三张卡：动作 / 附赠动作 / 反应（5E 动作经济）。
  * 动作每回合 1 个；附赠动作不是人人都有，需要特性或法术提供；反应每轮 1 个，通用的只有借机攻击。
  * 文案按 5E 不全书「战斗动作」「发起攻击」「战斗流程」整理。
  */
-const actionGroups = [
+const actionSections = [
   {
     key: 'action',
-    title: '动作（每回合 1 个）',
-    hint: '轮到你时，移动之外通常还能执行 1 个动作。',
+    title: '动作',
+    hint: '每回合 1 个：轮到你时，移动之外通常还能执行一个动作。',
     items: [
       { name: '攻击', text: '执行一次近战或远程攻击；有「额外攻击」时可以攻击多次。' },
       { name: '施法', text: '施展施法时间为 1 个动作的法术。' },
@@ -237,14 +234,14 @@ const actionGroups = [
   },
   {
     key: 'bonus',
-    title: '附赠动作（每回合最多 1 个，但要有来源）',
-    hint: '5E 没有「人人都有」的附赠动作：只有职业特性、法术或其它能力给了你附赠动作选项时才能用，例如双武器战斗的副手攻击、游荡者的灵巧动作、武僧的疾风连击、某些附赠动作法术。没有来源时这一栏用不上。',
+    title: '附赠动作',
+    hint: '每回合最多 1 个，但要有来源：5E 没有「人人都有」的附赠动作，只有职业特性、法术或其它能力给了你附赠动作选项时才能用。常见来源：双武器战斗的副手攻击、游荡者的灵巧动作、武僧的疾风连击、某些附赠动作法术。没有来源时这张卡用不上。',
     items: [],
   },
   {
     key: 'reaction',
-    title: '反应（每轮最多 1 个）',
-    hint: '通用的反应只有借机攻击；其它反应由特性或法术提供（如护盾术、法术反制），预备好的动作也用反应执行。用掉反应后，直到你下回合开始前不能再使用。',
+    title: '反应',
+    hint: '每轮最多 1 个：通用的反应只有借机攻击；其它反应由特性或法术提供（如护盾术、法术反制），预备好的动作也用反应执行。用掉反应后，直到你下回合开始前不能再使用。',
     items: [
       { name: '借机攻击', text: '敌人离开你的触及范围时，用反应对其发动一次近战攻击；用撤离动作可以避免触发。' },
     ],
@@ -536,20 +533,6 @@ onShow(() => {
   line-height: 1.5;
 }
 
-.action-group {
-  margin-top: 16rpx;
-}
-
-.action-group:first-child {
-  margin-top: 0;
-}
-
-.action-group-title {
-  font-size: 24rpx;
-  font-weight: 600;
-  color: $trpg-accent-deep;
-}
-
 .common-action {
   padding: 10rpx 0;
   border-bottom: 2rpx solid $trpg-line;
@@ -723,14 +706,6 @@ onShow(() => {
   .action-hint {
     margin-bottom: 6px;
     font-size: 12px;
-  }
-
-  .action-group {
-    margin-top: 14px;
-  }
-
-  .action-group-title {
-    font-size: 14px;
   }
 
   .common-action {
