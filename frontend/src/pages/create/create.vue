@@ -951,6 +951,80 @@ const attributeSnapshot = computed<StatRow[]>(() => {
 
   return items
 })
+/**
+ * 升级时的生命值提升（依 5E 不全书「高于 1 级」）：每升一级获得 1 个生命骰，
+ * 可以掷骰，也可以取职业表给的固定值（平均值向上取整），再加体质调整值，最少 +1。
+ */
+const hpMode = ref<'fixed' | 'roll'>('fixed')
+const hpRoll = ref<number | null>(null)
+const hitDieSides = computed(() => Number((classOption.value?.hitDie ?? 'd8').replace(/\D/g, '')) || 8)
+/** 固定值 = 生命骰平均值向上取整（d6→4、d8→5、d10→6、d12→7） */
+const hpFixedGain = computed(() => Math.floor(hitDieSides.value / 2) + 1)
+const hpPending = computed(() => isUpgrade.value && hpMode.value === 'roll' && hpRoll.value === null)
+const currentHitPoints = computed(() => upgradeCard.value?.sheet.combat?.hitPoints ?? 0)
+const oldConModifier = computed(() => {
+  const value = upgradeCard.value?.sheet.attributes?.find((item) => item.key === 'CON')?.value ?? 10
+  return Math.floor((value - 10) / 2)
+})
+const newConModifier = computed(() => {
+  const row = attributeRows.value.find((item) => item.key === 'CON')
+  return Math.floor(((row?.final ?? 10) - 10) / 2)
+})
+const hpGain = computed(() => {
+  if (!isUpgrade.value || hpPending.value) {
+    return 0
+  }
+
+  const die = hpMode.value === 'fixed' ? hpFixedGain.value : (hpRoll.value ?? 0)
+  const levelGain = Math.max(1, die + newConModifier.value)
+  // 属性提升把体质调整值抬高时，之前每一级也補回差值（PHB：等于当前等级）
+  const retroactive = (newConModifier.value - oldConModifier.value) * (upgradeCard.value?.level ?? 0)
+  return levelGain + retroactive
+})
+const nextHitPoints = computed(() => currentHitPoints.value + hpGain.value)
+const hpBreakdown = computed(() => {
+  if (!isUpgrade.value || hpPending.value) {
+    return ''
+  }
+
+  const die = hpMode.value === 'fixed' ? hpFixedGain.value : (hpRoll.value ?? 0)
+  const parts = [hpMode.value === 'fixed' ? `固定 ${die}` : `骰值 ${die}`, `体质 ${signed(newConModifier.value)}`]
+  const retroactive = hpGain.value - Math.max(1, die + newConModifier.value)
+  if (retroactive !== 0) {
+    parts.push(`体质提升回溯 ${signed(retroactive)}`)
+  }
+
+  return parts.join(' + ')
+})
+const hpReady = computed(() => !hpPending.value)
+
+function setHpMode(mode: 'fixed' | 'roll'): void {
+  if (hpMode.value === mode) {
+    return
+  }
+
+  hpMode.value = mode
+  hpRoll.value = null
+}
+
+/** 生命骰只能投一次（5E：升级时掷一次或用固定值） */
+async function rollHitDie(): Promise<void> {
+  if (!isUpgrade.value || hpMode.value !== 'roll' || hpRoll.value !== null) {
+    return
+  }
+
+  try {
+    const result = await request<{ total: number }>({
+      url: '/api/generator/roll',
+      method: 'POST',
+      data: { expression: `d${hitDieSides.value}` },
+      auth: false,
+    })
+    hpRoll.value = result.total
+  } catch {
+    toast('投掷失败，检查后端是否在跑')
+  }
+}
 const attributeSheetRow = computed<AttributeRow | null>(
   () => attributeRows.value.find((row) => row.key === attributeSheetKey.value) ?? null,
 )
@@ -1036,9 +1110,9 @@ const canNext = computed(() => {
       return !subclasses.value.length || Boolean(draft.value.subclassCode)
     }
 
-    // 属性提升等级必须按 5E 选好（一项 +2 或两项各 +1），其它等级属性只读、直接放行
+    // 属性提升等级必须按 5E 选好（一项 +2 或两项各 +1）；生命值也要先掷骰或选固定
     if (isAttributesStep.value) {
-      return asiReady.value
+      return asiReady.value && hpReady.value
     }
 
     return true
@@ -1603,6 +1677,8 @@ async function initUpgrade(): Promise<void> {
   asiMode.value = 'plus2'
   asiPlus2.value = null
   asiPlus1.value = []
+  hpMode.value = 'fixed'
+  hpRoll.value = null
   await loadClassLevels()
 
   await loadFlow()
@@ -3305,8 +3381,6 @@ async function finishUpgrade(): Promise<void> {
     }
     const oldMod = (key: string): number => Math.floor(((oldByKey[key] ?? 10) - 10) / 2)
 
-    const sides = Number((classOption.value?.hitDie ?? 'd8').replace(/\D/g, '')) || 8
-    const hpGain = Math.floor(sides / 2) + 1 + mod('CON') + (mod('CON') - oldMod('CON')) * card.level
     const baseCombat = card.sheet.combat ?? {
       hitPoints: 0,
       armorClass: 10,
@@ -3365,7 +3439,7 @@ async function finishUpgrade(): Promise<void> {
       },
       combat: {
         ...baseCombat,
-        hitPoints: baseCombat.hitPoints + hpGain,
+        hitPoints: baseCombat.hitPoints + hpGain.value,
         armorClass,
         initiative: mod('DEX'),
         proficiencyBonus: proficiency,
@@ -3555,6 +3629,17 @@ provide('createWizard', {
   asiSummary,
   setAsiMode,
   pickAsi,
+  hpMode,
+  hpRoll,
+  hitDieSides,
+  hpFixedGain,
+  hpPending,
+  currentHitPoints,
+  nextHitPoints,
+  hpGain,
+  hpBreakdown,
+  setHpMode,
+  rollHitDie,
   proficientSkillNames,
   ABILITY_LABELS,
   combatSummary,

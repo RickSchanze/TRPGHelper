@@ -91,6 +91,46 @@
                 <template v-if="asiMode === 'plus1x2'">（{{ asiPlus1.length }} / 2）</template>
               </view>
             </view>
+
+            <!-- 每级都有生命值提升：掷骰或取固定值，再加体质调整值 -->
+            <view class="attr-choice">
+              <view class="attr-choice-title">生命值提升</view>
+              <view class="attr-choice-hint muted">
+                每级获得一个生命骰：掷骰或取固定值（平均值向上取整），再加体质调整值，最少 +1。
+              </view>
+              <view class="attr-choice-row">
+                <text class="attr-chip-label">方式</text>
+                <view class="attr-chips">
+                  <view
+                    class="attr-chip"
+                    :class="{ 'attr-chip-on': hpMode === 'fixed' }"
+                    @tap="setHpMode('fixed')"
+                  >
+                    固定 +{{ hpFixedGain }}
+                  </view>
+                  <view
+                    class="attr-chip"
+                    :class="{ 'attr-chip-on': hpMode === 'roll' }"
+                    @tap="setHpMode('roll')"
+                  >
+                    掷骰 d{{ hitDieSides }}
+                  </view>
+                </view>
+              </view>
+              <view v-if="hpMode === 'roll'" class="attr-choice-row">
+                <text class="attr-chip-label">骰值</text>
+                <view class="attr-chips">
+                  <view v-if="hpRoll === null" class="attr-chip" @tap="rollHitDie">投掷 d{{ hitDieSides }}</view>
+                  <view v-else class="attr-chip attr-chip-on">{{ hpRoll }}</view>
+                </view>
+              </view>
+              <view class="attr-choice-hint muted">
+                <template v-if="hpPending">先投掷生命骰，再点下一步。</template>
+                <template v-else>
+                  当前生命上限 {{ currentHitPoints }} → 升级后 {{ nextHitPoints }}（本级 +{{ hpGain }}<template v-if="hpBreakdown">：{{ hpBreakdown }}</template>）
+                </template>
+              </view>
+            </view>
           </template>
 
           <template v-else>
@@ -236,13 +276,22 @@ const {
   attributeRows,
   attributeSnapshot,
   chosenRaceChoices,
+  currentHitPoints,
   currentStep,
   draft,
   hasFilledAttributes,
+  hitDieSides,
   housePlus1,
   housePlus2,
+  hpBreakdown,
+  hpFixedGain,
+  hpGain,
+  hpMode,
+  hpPending,
+  hpRoll,
   isAsiLevel,
   isUpgrade,
+  nextHitPoints,
   openAttributeSheet,
   openStatSheet,
   pickAsi,
@@ -251,8 +300,10 @@ const {
   raceChoiceLabel,
   raceOption,
   rollAttributeValues,
+  rollHitDie,
   setAsiMode,
   setAttributeValue,
+  setHpMode,
   toggleRaceChoice,
   upgradeTargetLevel
 } = wizard
