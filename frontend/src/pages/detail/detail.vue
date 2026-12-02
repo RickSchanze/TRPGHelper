@@ -65,10 +65,11 @@
 
     <view v-for="actionSection in actionSections" :key="actionSection.key" class="section">
       <view class="section-title">{{ actionSection.title }}</view>
-      <view class="muted action-hint">{{ actionSection.hint }}</view>
-      <view v-for="action in actionSection.items" :key="action.name" class="common-action">
-        <view class="common-action-name">{{ action.name }}</view>
-        <view class="common-action-text muted">{{ action.text }}</view>
+      <view class="action-names">
+        <view v-for="item in actionSection.items" :key="item.name" class="action-name">
+          <KeywordText :text="'[' + item.name + ']'" />
+          <text v-if="item.from" class="muted action-from">{{ item.from }}</text>
+        </view>
       </view>
     </view>
 
@@ -202,49 +203,51 @@ const FEATURE_LABELS: Record<string, string> = {
 }
 
 /**
- * 通用动作分三张卡：动作 / 附赠动作 / 反应（5E 动作经济）。
- * 动作每回合 1 个；附赠动作不是人人都有，需要特性或法术提供；反应每轮 1 个，通用的只有借机攻击。
- * 文案按 5E 不全书「战斗动作」「发起攻击」「战斗流程」整理。
+ * 通用动作分三张卡，只列名字（词条化）：动作 / 附赠动作 / 反应（5E 动作经济）。
+ * 附赠动作把各职业特性与常见 1-2 环附赠动作法术列成参考（2014 规则）。
  */
 const actionSections = [
   {
     key: 'action',
     title: '动作',
-    hint: '每回合 1 个：轮到你时，移动之外通常还能执行一个动作。',
     items: [
-      { name: '攻击', text: '执行一次近战或远程攻击；有「额外攻击」时可以攻击多次。' },
-      { name: '施法', text: '施展施法时间为 1 个动作的法术。' },
-      { name: '疾走（疾跑）', text: '本回合额外获得等于你速度的移动力。' },
-      { name: '撤离', text: '本回合的移动不会引发借机攻击。' },
-      { name: '回避', text: '直到你下回合开始，可见敌人对你的攻击有劣势，你的敏捷豁免有优势。' },
-      { name: '协助', text: '让受协助者的下一次属性检定有优势，或让队友对身边 5 尺内目标的下一次攻击有优势。' },
-      { name: '躲藏', text: '做一次敏捷（隐匿）检定，尝试藏起来。' },
-      { name: '预备', text: '用动作设定一个可观察的触发条件，满足时用你的反应执行已准备的动作或移动。' },
-      { name: '搜索', text: '专心搜索，DM 可能要求感知（察觉）或智力（调查）检定。' },
-      { name: '使用物件', text: '操作需要动作才能使用的物件；一回合想用第二个物件也要花这个动作。' },
-      {
-        name: '推撞（特殊近战攻击）',
-        text: '用攻击动作做一次特殊的近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功可将其击倒（摔绊）或推开 5 尺；目标体型最多比你大一级。',
-      },
-      {
-        name: '擒抱（特殊近战攻击）',
-        text: '同样是一次特殊近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功使其被擒抱；目标体型最多比你大一级，且你至少要空出一只手。',
-      },
+      { name: '攻击' },
+      { name: '施法' },
+      { name: '疾走' },
+      { name: '撤离' },
+      { name: '回避' },
+      { name: '协助' },
+      { name: '躲藏' },
+      { name: '预备' },
+      { name: '搜索' },
+      { name: '使用物件' },
+      { name: '推撞' },
+      { name: '擒抱' },
     ],
   },
   {
     key: 'bonus',
     title: '附赠动作',
-    hint: '每回合最多 1 个，但要有来源：5E 没有「人人都有」的附赠动作，只有职业特性、法术或其它能力给了你附赠动作选项时才能用。常见来源：双武器战斗的副手攻击、游荡者的灵巧动作、武僧的疾风连击、某些附赠动作法术。没有来源时这张卡用不上。',
-    items: [],
+    items: [
+      { name: '双武器战斗', from: '通用' },
+      { name: '回气', from: '战士 1' },
+      { name: '吟游激励', from: '吟游诗人 1' },
+      { name: '武艺', from: '武僧 1' },
+      { name: '疾风连击', from: '武僧 2' },
+      { name: '灵巧动作', from: '游荡者 2' },
+      { name: '超魔法', from: '术士 3' },
+      { name: '庇护术', from: '法术 1 环' },
+      { name: '治愈真言', from: '法术 1 环' },
+      { name: '神恩', from: '法术 1 环' },
+      { name: '猎人印记', from: '法术 1 环' },
+      { name: '脆弱诅咒', from: '法术 1 环' },
+      { name: '迷踪步', from: '法术 2 环' },
+    ],
   },
   {
     key: 'reaction',
     title: '反应',
-    hint: '每轮最多 1 个：通用的反应只有借机攻击；其它反应由特性或法术提供（如护盾术、法术反制），预备好的动作也用反应执行。用掉反应后，直到你下回合开始前不能再使用。',
-    items: [
-      { name: '借机攻击', text: '敌人离开你的触及范围时，用反应对其发动一次近战攻击；用撤离动作可以避免触发。' },
-    ],
+    items: [{ name: '借机攻击' }],
   },
 ]
 
@@ -527,30 +530,20 @@ onShow(() => {
   font-size: 20rpx;
 }
 
-.action-hint {
-  margin-bottom: 8rpx;
-  font-size: 20rpx;
-  line-height: 1.5;
+.action-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx 24rpx;
 }
 
-.common-action {
-  padding: 10rpx 0;
-  border-bottom: 2rpx solid $trpg-line;
-}
-
-.common-action:last-child {
-  border-bottom: none;
-}
-
-.common-action-name {
+.action-name {
   font-size: 24rpx;
-  font-weight: 600;
+  line-height: 1.7;
 }
 
-.common-action-text {
-  margin-top: 2rpx;
-  font-size: 22rpx;
-  line-height: 1.6;
+.action-from {
+  margin-left: 6rpx;
+  font-size: 18rpx;
 }
 
 .detail-row {
@@ -703,22 +696,17 @@ onShow(() => {
     font-size: 12px;
   }
 
-  .action-hint {
-    margin-bottom: 6px;
-    font-size: 12px;
+  .action-names {
+    gap: 6px 20px;
   }
 
-  .common-action {
-    padding: 8px 0;
-    border-bottom-width: 1px;
-  }
-
-  .common-action-name {
+  .action-name {
     font-size: 13px;
   }
 
-  .common-action-text {
-    font-size: 12px;
+  .action-from {
+    margin-left: 4px;
+    font-size: 11px;
   }
 
   .skill,
