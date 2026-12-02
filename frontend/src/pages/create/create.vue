@@ -955,12 +955,27 @@ const attributeSnapshot = computed<StatRow[]>(() => {
  * 升级时的生命值提升（依 5E 不全书「高于 1 级」）：每升一级获得 1 个生命骰，
  * 可以掷骰，也可以取职业表给的固定值（平均值向上取整），再加体质调整值，最少 +1。
  */
-const hpMode = ref<'fixed' | 'roll'>('fixed')
-const hpRoll = ref<number | null>(null)
+const hpMode = ref<'fixed' | 'custom'>('fixed')
+/** 自定模式下的骰值（文本：可以手填，也可以在投掷后自己改） */
+const hpDieInput = ref('')
 const hitDieSides = computed(() => Number((classOption.value?.hitDie ?? 'd8').replace(/\D/g, '')) || 8)
 /** 固定值 = 生命骰平均值向上取整（d6→4、d8→5、d10→6、d12→7） */
 const hpFixedGain = computed(() => Math.floor(hitDieSides.value / 2) + 1)
-const hpPending = computed(() => isUpgrade.value && hpMode.value === 'roll' && hpRoll.value === null)
+/** 手填 / 投掷的骰值：必须是 1..生命骰面数 的整数 */
+const hpDieValue = computed<number | null>(() => {
+  const trimmed = hpDieInput.value.trim()
+  if (!trimmed) {
+    return null
+  }
+
+  const value = Number(trimmed)
+  if (!Number.isInteger(value) || value < 1 || value > hitDieSides.value) {
+    return null
+  }
+
+  return value
+})
+const hpPending = computed(() => isUpgrade.value && hpMode.value === 'custom' && hpDieValue.value === null)
 const currentHitPoints = computed(() => upgradeCard.value?.sheet.combat?.hitPoints ?? 0)
 const oldConModifier = computed(() => {
   const value = upgradeCard.value?.sheet.attributes?.find((item) => item.key === 'CON')?.value ?? 10
@@ -970,14 +985,17 @@ const newConModifier = computed(() => {
   const row = attributeRows.value.find((item) => item.key === 'CON')
   return Math.floor(((row?.final ?? 10) - 10) / 2)
 })
+const hpDieGain = computed(() =>
+  hpMode.value === 'fixed' ? hpFixedGain.value : (hpDieValue.value ?? 0),
+)
 const hpGain = computed(() => {
   if (!isUpgrade.value || hpPending.value) {
     return 0
   }
 
-  const die = hpMode.value === 'fixed' ? hpFixedGain.value : (hpRoll.value ?? 0)
+  const die = hpDieGain.value
   const levelGain = Math.max(1, die + newConModifier.value)
-  // 属性提升把体质调整值抬高时，之前每一级也補回差值（PHB：等于当前等级）
+  // 属性提升把体质调整值抬高时，之前每一级也补回差值（PHB：等于当前等级）
   const retroactive = (newConModifier.value - oldConModifier.value) * (upgradeCard.value?.level ?? 0)
   return levelGain + retroactive
 })
@@ -987,8 +1005,11 @@ const hpBreakdown = computed(() => {
     return ''
   }
 
-  const die = hpMode.value === 'fixed' ? hpFixedGain.value : (hpRoll.value ?? 0)
-  const parts = [hpMode.value === 'fixed' ? `固定 ${die}` : `骰值 ${die}`, `体质 ${signed(newConModifier.value)}`]
+  const die = hpDieGain.value
+  const parts = [
+    hpMode.value === 'fixed' ? `固定 ${hpFixedGain.value}` : `骰值 ${die}`,
+    `体质 ${signed(newConModifier.value)}`,
+  ]
   const retroactive = hpGain.value - Math.max(1, die + newConModifier.value)
   if (retroactive !== 0) {
     parts.push(`体质提升回溯 ${signed(retroactive)}`)
@@ -998,18 +1019,18 @@ const hpBreakdown = computed(() => {
 })
 const hpReady = computed(() => !hpPending.value)
 
-function setHpMode(mode: 'fixed' | 'roll'): void {
-  if (hpMode.value === mode) {
-    return
-  }
-
+function setHpMode(mode: 'fixed' | 'custom'): void {
   hpMode.value = mode
-  hpRoll.value = null
 }
 
-/** 生命骰只能投一次（5E：升级时掷一次或用固定值） */
+/** 手填骰值：只收数字，范围由 hpDieValue 校验（1..生命骰面数） */
+function setHpDieInput(raw: string): void {
+  hpDieInput.value = String(raw ?? '').replace(/[^\d]/g, '').slice(0, 2)
+}
+
+/** 投自己职业的生命骰；投出来的数写进输入框，仍然可以手动改 */
 async function rollHitDie(): Promise<void> {
-  if (!isUpgrade.value || hpMode.value !== 'roll' || hpRoll.value !== null) {
+  if (!isUpgrade.value) {
     return
   }
 
@@ -1020,7 +1041,8 @@ async function rollHitDie(): Promise<void> {
       data: { expression: `d${hitDieSides.value}` },
       auth: false,
     })
-    hpRoll.value = result.total
+    hpMode.value = 'custom'
+    setHpDieInput(String(result.total))
   } catch {
     toast('投掷失败，检查后端是否在跑')
   }
@@ -1678,7 +1700,7 @@ async function initUpgrade(): Promise<void> {
   asiPlus2.value = null
   asiPlus1.value = []
   hpMode.value = 'fixed'
-  hpRoll.value = null
+  hpDieInput.value = ''
   await loadClassLevels()
 
   await loadFlow()
@@ -3630,7 +3652,8 @@ provide('createWizard', {
   setAsiMode,
   pickAsi,
   hpMode,
-  hpRoll,
+  hpDieInput,
+  setHpDieInput,
   hitDieSides,
   hpFixedGain,
   hpPending,

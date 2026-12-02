@@ -92,11 +92,12 @@
               </view>
             </view>
 
-            <!-- 每级都有生命值提升：掷骰或取固定值，再加体质调整值 -->
+            <!-- 每级都有生命值提升：固定值、投自己职业的生命骰，或手填骰值 -->
             <view class="attr-choice">
               <view class="attr-choice-title">生命值提升</view>
               <view class="attr-choice-hint muted">
-                每级获得一个生命骰：掷骰或取固定值（平均值向上取整），再加体质调整值，最少 +1。
+                生命骰由职业决定（d{{ hitDieSides }}）。固定值取平均向上取整；也可以投自己的生命骰，
+                投出来的数还能改，或直接填 1–{{ hitDieSides }}。
               </view>
               <view class="attr-choice-row">
                 <text class="attr-chip-label">方式</text>
@@ -110,24 +111,30 @@
                   </view>
                   <view
                     class="attr-chip"
-                    :class="{ 'attr-chip-on': hpMode === 'roll' }"
-                    @tap="setHpMode('roll')"
+                    :class="{ 'attr-chip-on': hpMode === 'custom' }"
+                    @tap="setHpMode('custom')"
                   >
-                    掷骰 d{{ hitDieSides }}
+                    自定（投掷 / 手填）
                   </view>
                 </view>
               </view>
-              <view v-if="hpMode === 'roll'" class="attr-choice-row">
+              <view v-if="hpMode === 'custom'" class="attr-choice-row">
                 <text class="attr-chip-label">骰值</text>
-                <view class="attr-chips">
-                  <view v-if="hpRoll === null" class="attr-chip" @tap="rollHitDie">投掷 d{{ hitDieSides }}</view>
-                  <view v-else class="attr-chip attr-chip-on">{{ hpRoll }}</view>
+                <view class="attr-chips attr-hp-row">
+                  <input
+                    class="attr-hp-input"
+                    type="number"
+                    :value="hpDieInput"
+                    :placeholder="'1–' + hitDieSides"
+                    @input="setHpDieInput($event.detail.value)"
+                  />
+                  <view class="attr-chip" @tap="rollHitDie">投掷 d{{ hitDieSides }}</view>
                 </view>
               </view>
               <view class="attr-choice-hint muted">
-                <template v-if="hpPending">先投掷生命骰，再点下一步。</template>
+                <template v-if="hpPending">先填一个 1–{{ hitDieSides }} 的数，或点「投掷」。</template>
                 <template v-else>
-                  当前生命上限 {{ currentHitPoints }} → 升级后 {{ nextHitPoints }}（本级 +{{ hpGain }}<template v-if="hpBreakdown">：{{ hpBreakdown }}</template>）
+                  当前生命上限 {{ currentHitPoints }} → 升级后 {{ nextHitPoints }}（本级 +{{ hpGain }}：{{ hpBreakdown }}）
                 </template>
               </view>
             </view>
@@ -284,11 +291,11 @@ const {
   housePlus1,
   housePlus2,
   hpBreakdown,
+  hpDieInput,
   hpFixedGain,
   hpGain,
   hpMode,
   hpPending,
-  hpRoll,
   isAsiLevel,
   isUpgrade,
   nextHitPoints,
@@ -303,6 +310,7 @@ const {
   rollHitDie,
   setAsiMode,
   setAttributeValue,
+  setHpDieInput,
   setHpMode,
   toggleRaceChoice,
   upgradeTargetLevel

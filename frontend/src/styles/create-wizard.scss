@@ -1016,6 +1016,25 @@
   opacity: 0.4;
 }
 
+/* 升级生命值：骰值输入框（可以手填，也可以在投掷后改） */
+.attr-hp-row {
+  align-items: center;
+}
+
+.attr-hp-input {
+  box-sizing: border-box;
+  width: 120rpx;
+  height: 64rpx;
+  padding: 0 12rpx;
+  border: 2rpx solid $trpg-line;
+  border-radius: 12rpx;
+  background: #fffdf8;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: $trpg-accent-deep;
+  text-align: center;
+}
+
 .attr-snapshot {
   display: flex;
   flex-wrap: wrap;
@@ -2070,6 +2089,14 @@
     border-width: 1px;
     border-radius: 8px;
     font-size: 34px;
+  }
+
+  .attr-hp-input {
+    width: 72px;
+    height: 36px;
+    border-width: 1px;
+    border-radius: 8px;
+    font-size: 14px;
   }
 
   .attr-choice {
