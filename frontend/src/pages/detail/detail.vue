@@ -65,12 +65,13 @@
 
     <view class="section">
       <view class="section-title">通用动作</view>
-      <view class="muted action-hint">
-        每个角色都能执行；一个回合通常只能选一个动作（附赠动作与反应需要特性或触发条件才会提供）。
-      </view>
-      <view v-for="action in commonActions" :key="action.name" class="common-action">
-        <view class="common-action-name">{{ action.name }}</view>
-        <view class="common-action-text muted">{{ action.text }}</view>
+      <view v-for="group in actionGroups" :key="group.key" class="action-group">
+        <view class="action-group-title">{{ group.title }}</view>
+        <view v-if="group.hint" class="muted action-hint">{{ group.hint }}</view>
+        <view v-for="action in group.items" :key="action.name" class="common-action">
+          <view class="common-action-name">{{ action.name }}</view>
+          <view class="common-action-text muted">{{ action.text }}</view>
+        </view>
       </view>
     </view>
 
@@ -203,27 +204,51 @@ const FEATURE_LABELS: Record<string, string> = {
   naturalExplorer: '自然探索者',
 }
 
-/** 通用动作：每个角色都会，按 5E 不全书「战斗动作」与「发起攻击」整理 */
-const commonActions = [
-  { name: '攻击', text: '执行一次近战或远程攻击；有「额外攻击」时可以攻击多次。' },
-  { name: '施法', text: '施展施法时间为 1 个动作的法术。' },
-  { name: '疾走（疾跑）', text: '本回合额外获得等于你速度的移动力。' },
-  { name: '撤离', text: '本回合的移动不会引发借机攻击。' },
-  { name: '回避', text: '直到你下回合开始，可见敌人对你的攻击有劣势，你的敏捷豁免有优势。' },
-  { name: '协助', text: '让受协助者的下一次属性检定有优势，或让队友对身边 5 尺内目标的下一次攻击有优势。' },
-  { name: '躲藏', text: '做一次敏捷（隐匿）检定，尝试藏起来。' },
-  { name: '预备', text: '设定一个可观察的触发条件，满足时用反应执行动作或移动。' },
-  { name: '搜索', text: '专心搜索，DM 可能要求感知（察觉）或智力（调查）检定。' },
-  { name: '使用物件', text: '操作需要动作才能使用的物件；一回合想用第二个物件也要花这个动作。' },
+/**
+ * 通用动作按 5E 的动作经济分组：动作 / 附赠动作 / 反应。
+ * 动作每回合 1 个；附赠动作不是人人都有，需要特性或法术提供；反应每轮 1 个，通用的只有借机攻击。
+ * 文案按 5E 不全书「战斗动作」「发起攻击」「战斗流程」整理。
+ */
+const actionGroups = [
   {
-    name: '推撞',
-    text: '用攻击动作做一次特殊的近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功可将其击倒（摔绊）或推开 5 尺；目标体型最多比你大一级。',
+    key: 'action',
+    title: '动作（每回合 1 个）',
+    hint: '轮到你时，移动之外通常还能执行 1 个动作。',
+    items: [
+      { name: '攻击', text: '执行一次近战或远程攻击；有「额外攻击」时可以攻击多次。' },
+      { name: '施法', text: '施展施法时间为 1 个动作的法术。' },
+      { name: '疾走（疾跑）', text: '本回合额外获得等于你速度的移动力。' },
+      { name: '撤离', text: '本回合的移动不会引发借机攻击。' },
+      { name: '回避', text: '直到你下回合开始，可见敌人对你的攻击有劣势，你的敏捷豁免有优势。' },
+      { name: '协助', text: '让受协助者的下一次属性检定有优势，或让队友对身边 5 尺内目标的下一次攻击有优势。' },
+      { name: '躲藏', text: '做一次敏捷（隐匿）检定，尝试藏起来。' },
+      { name: '预备', text: '用动作设定一个可观察的触发条件，满足时用你的反应执行已准备的动作或移动。' },
+      { name: '搜索', text: '专心搜索，DM 可能要求感知（察觉）或智力（调查）检定。' },
+      { name: '使用物件', text: '操作需要动作才能使用的物件；一回合想用第二个物件也要花这个动作。' },
+      {
+        name: '推撞（特殊近战攻击）',
+        text: '用攻击动作做一次特殊的近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功可将其击倒（摔绊）或推开 5 尺；目标体型最多比你大一级。',
+      },
+      {
+        name: '擒抱（特殊近战攻击）',
+        text: '同样是一次特殊近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功使其被擒抱；目标体型最多比你大一级，且你至少要空出一只手。',
+      },
+    ],
   },
   {
-    name: '擒抱',
-    text: '同样是一次特殊近战攻击：力量（运动）对抗对方的力量（运动）或敏捷（体操），成功使其被擒抱；目标体型最多比你大一级，且你至少要空出一只手。',
+    key: 'bonus',
+    title: '附赠动作（每回合最多 1 个，但要有来源）',
+    hint: '5E 没有「人人都有」的附赠动作：只有职业特性、法术或其它能力给了你附赠动作选项时才能用，例如双武器战斗的副手攻击、游荡者的灵巧动作、武僧的疾风连击、某些附赠动作法术。没有来源时这一栏用不上。',
+    items: [],
   },
-  { name: '借机攻击', text: '敌人离开你的触及范围时，用反应对其发动一次近战攻击；用撤离动作可以避免触发。' },
+  {
+    key: 'reaction',
+    title: '反应（每轮最多 1 个）',
+    hint: '通用的反应只有借机攻击；其它反应由特性或法术提供（如护盾术、法术反制），预备好的动作也用反应执行。用掉反应后，直到你下回合开始前不能再使用。',
+    items: [
+      { name: '借机攻击', text: '敌人离开你的触及范围时，用反应对其发动一次近战攻击；用撤离动作可以避免触发。' },
+    ],
+  },
 ]
 
 /** 法术：按环阶分组，每个法术单独一行（左对齐） */
@@ -511,6 +536,20 @@ onShow(() => {
   line-height: 1.5;
 }
 
+.action-group {
+  margin-top: 16rpx;
+}
+
+.action-group:first-child {
+  margin-top: 0;
+}
+
+.action-group-title {
+  font-size: 24rpx;
+  font-weight: 600;
+  color: $trpg-accent-deep;
+}
+
 .common-action {
   padding: 10rpx 0;
   border-bottom: 2rpx solid $trpg-line;
@@ -684,6 +723,14 @@ onShow(() => {
   .action-hint {
     margin-bottom: 6px;
     font-size: 12px;
+  }
+
+  .action-group {
+    margin-top: 14px;
+  }
+
+  .action-group-title {
+    font-size: 14px;
   }
 
   .common-action {
