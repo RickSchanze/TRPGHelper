@@ -946,6 +946,13 @@
   color: $trpg-accent-deep;
 }
 
+/* 升级时属性只读：只展示当前值，不出现输入框 */
+.attr-input-readonly {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+}
+
 .attr-choice {
   padding: 18rpx;
   margin-top: 20rpx;
@@ -1002,6 +1009,11 @@
   border-color: $trpg-accent;
   background: $trpg-accent;
   color: #fffaf0;
+}
+
+/* 已经到 20 的属性不能再选 */
+.attr-chip-disabled {
+  opacity: 0.4;
 }
 
 .attr-snapshot {

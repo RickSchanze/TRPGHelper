@@ -13,10 +13,6 @@
         <text class="upgrade-badge">升级模式</text>
         <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
       </view>
-      <view class="muted upgrade-banner-text">
-        正在给「{{ upgradeCard.name }}」升级：职业、子职、种族、亚种、背景都沿用原卡，不用重选；
-        只改这次升级会变的部分（属性提升、技能与特性、法术），装备原样保留，最后点「保存升级」写回这张卡。
-      </view>
     </view>
 
     <!-- 前置条件：选择规则书。它不算车卡流程里的步骤。 -->
@@ -378,6 +374,7 @@ import type {
   BackgroundDetail,
   CharacterDetail,
   ClassOption,
+  ClassLevels,
   CreationFlow,
   CreationStep,
   EquipmentKit,
@@ -616,6 +613,135 @@ const chosenRaceChoices = computed(() => draft.value.attributeChoices['race'] ??
 const raceChoiceLabel = computed(() => (raceChoice.value?.label ?? '').replace(/\+/g, ' + ').trim())
 const housePlus2 = computed(() => draft.value.attributeChoices['housePlus2']?.[0] ?? '')
 const housePlus1 = computed(() => draft.value.attributeChoices['housePlus1']?.[0] ?? '')
+
+/**
+ * 升级时的属性限制（依 5E 不全书）：属性不能重投、不能手改；
+ * 只有职业表里标了「属性值提升」的等级，才能一项 +2 或两项各 +1（上限 20）。
+ * 战士 4/6/8/12/14/16/19、游荡者 4/8/10/12/16/19，其余职业 4/8/12/16/19。
+ */
+const upgradeTargetLevel = computed(() => (upgradeCard.value?.level ?? 0) + 1)
+const classLevels = ref<ClassLevels | null>(null)
+const DEFAULT_ASI_LEVELS = [4, 8, 12, 16, 19]
+const asiLevels = computed<Set<number>>(() => {
+  const levels = new Set<number>()
+  const features = classLevels.value?.features ?? []
+
+  if (!features.length) {
+    if (!isUpgrade.value) {
+      return levels
+    }
+
+    for (const level of DEFAULT_ASI_LEVELS) {
+      levels.add(level)
+    }
+
+    return levels
+  }
+
+  for (const feature of features) {
+    if (feature.title.includes('属性值提升')) {
+      levels.add(feature.level)
+    }
+  }
+
+  return levels
+})
+const isAsiLevel = computed(() => isUpgrade.value && asiLevels.value.has(upgradeTargetLevel.value))
+const asiMode = ref<'plus2' | 'plus1x2'>('plus2')
+const asiPlus2 = ref<string | null>(null)
+const asiPlus1 = ref<string[]>([])
+const asiBonuses = computed<Record<string, number>>(() => {
+  const map: Record<string, number> = {}
+  if (!isAsiLevel.value) {
+    return map
+  }
+
+  if (asiMode.value === 'plus2') {
+    if (asiPlus2.value) {
+      map[asiPlus2.value] = 2
+    }
+    return map
+  }
+
+  for (const key of asiPlus1.value) {
+    map[key] = (map[key] ?? 0) + 1
+  }
+
+  return map
+})
+const asiReady = computed(() => {
+  if (!isAsiLevel.value) {
+    return true
+  }
+
+  return asiMode.value === 'plus2' ? Boolean(asiPlus2.value) : asiPlus1.value.length === 2
+})
+/** 「已选：力量 +2」/「力量 +1、敏捷 +1」 */
+const asiSummary = computed(() => {
+  const parts: string[] = []
+  for (const [key, value] of Object.entries(asiBonuses.value)) {
+    const row = attributeRows.value.find((item) => item.key === key)
+    if (row) {
+      parts.push(`${row.label} +${value}`)
+    }
+  }
+
+  return parts.join('、')
+})
+
+function setAsiMode(mode: 'plus2' | 'plus1x2'): void {
+  if (asiMode.value === mode) {
+    return
+  }
+
+  asiMode.value = mode
+  asiPlus2.value = null
+  asiPlus1.value = []
+}
+
+/** 点属性 chip 选择 / 取消这次升级的 +2 或 +1；已经到 20 的不能再选 */
+function pickAsi(key: string): void {
+  if (!isAsiLevel.value) {
+    return
+  }
+
+  const row = attributeRows.value.find((item) => item.key === key)
+  if (!row) {
+    return
+  }
+
+  if (asiMode.value === 'plus2') {
+    if (asiPlus2.value === key) {
+      asiPlus2.value = null
+      return
+    }
+
+    if (row.final >= 20) {
+      toast('这一项已经到 20 了')
+      return
+    }
+
+    asiPlus2.value = key
+    return
+  }
+
+  if (asiPlus1.value.includes(key)) {
+    asiPlus1.value = asiPlus1.value.filter((item) => item !== key)
+    return
+  }
+
+  if (asiPlus1.value.length >= 2) {
+    return
+  }
+
+  if (row.final >= 20) {
+    toast('这一项已经到 20 了')
+    return
+  }
+
+  asiPlus1.value = [...asiPlus1.value, key]
+}
+
 /** 六项属性：初始数值 + 种族 / 亚种 / 自选加值，每一项都带着来源 */
 const attributeRows = computed<AttributeRow[]>(() =>
   attributeTemplates.value.map((template) => {
@@ -681,6 +807,23 @@ const attributeRows = computed<AttributeRow[]>(() =>
               short: `${subrace.name} +${bonus.value}`,
             })
           }
+        }
+      }
+    }
+
+    // 升级时只有职业表的属性值提升等级能加值，且不能超过 20
+    if (isAsiLevel.value) {
+      const wanted = asiBonuses.value[template.key] ?? 0
+      if (wanted > 0) {
+        const withoutAsi = sources.reduce((sum, source) => sum + source.value, 0)
+        const applied = Math.min(wanted, Math.max(0, 20 - withoutAsi))
+        if (applied > 0) {
+          sources.push({
+            label: `属性提升（第 ${upgradeTargetLevel.value} 级）`,
+            note: '升级时选择，上限 20',
+            value: applied,
+            short: `第 ${upgradeTargetLevel.value} 级属性提升`,
+          })
         }
       }
     }
@@ -891,6 +1034,11 @@ const canNext = computed(() => {
       }
 
       return !subclasses.value.length || Boolean(draft.value.subclassCode)
+    }
+
+    // 属性提升等级必须按 5E 选好（一项 +2 或两项各 +1），其它等级属性只读、直接放行
+    if (isAttributesStep.value) {
+      return asiReady.value
     }
 
     return true
@@ -1451,6 +1599,12 @@ async function initUpgrade(): Promise<void> {
   upgradeCard.value = card
   draft.value = await buildDraftFromCard(card)
 
+  // 属性值提升的等级按职业表来（战士 6/14、游荡者 10 级也有）
+  asiMode.value = 'plus2'
+  asiPlus2.value = null
+  asiPlus1.value = []
+  await loadClassLevels()
+
   await loadFlow()
   await loadClasses()
 
@@ -1487,6 +1641,24 @@ async function initUpgrade(): Promise<void> {
 
   if (currentStep.value?.kind === 'equipment') {
     void ensureEquipmentData()
+  }
+}
+
+/** 升级时读职业表：需要知道哪几级有「属性值提升」（不同职业不一样）。 */
+async function loadClassLevels(): Promise<void> {
+  classLevels.value = null
+  const code = draft.value.classCode
+  if (!code) {
+    return
+  }
+
+  try {
+    classLevels.value = await request<ClassLevels>({
+      url: `/api/classes/${encodeURIComponent(code)}/levels`,
+      auth: false,
+    })
+  } catch {
+    classLevels.value = null
   }
 }
 
@@ -1920,6 +2092,11 @@ function attributesReady(): boolean {
 
 /** 投掷：4d6 取高 3 给六个数，直接填进六项；之后怎么改都随你 */
 async function rollAttributeValues(): Promise<void> {
+  // 升级时属性不能重投
+  if (isUpgrade.value) {
+    return
+  }
+
   if (attributeRolling.value) {
     return
   }
@@ -1952,6 +2129,11 @@ async function rollAttributeValues(): Promise<void> {
 
 /** 卡片上直接改初始数值；清空或 0 都算没填 */
 function setAttributeValue(key: string, raw: string): void {
+  // 升级时属性不能手改，只有职业表的「属性值提升」能加值
+  if (isUpgrade.value) {
+    return
+  }
+
   const value = Number(raw)
   const next = { ...draft.value.attributeValues }
   if (!Number.isFinite(value) || value <= 0) {
@@ -2559,6 +2741,11 @@ function toggleCustomSkill(name: string): void {
 }
 
 function pickSkill(name: string): void {
+  // 升级不重选技能，技能沿用原卡
+  if (isUpgrade.value) {
+    return
+  }
+
   const row = skillRows.value.find((item) => item.name === name)
   if (!row || row.granted || !row.selectable) {
     return
@@ -2634,6 +2821,11 @@ function pickLanguage(name: string): void {
 }
 
 function pickFeature(type: string, name: string): void {
+  // 升级不重选 1 级职业特性，沿用原卡
+  if (isUpgrade.value) {
+    return
+  }
+
   draft.value.featureChoices = { ...draft.value.featureChoices, [type]: name }
 }
 
@@ -2907,7 +3099,9 @@ function next(): void {
               : isBackgroundStep.value
                 ? '先从九宫格里选一个阵营'
                 : isAttributesStep.value
-                  ? '先把六项属性定下来'
+                  ? isUpgrade.value
+                    ? '先选好这次升级的属性值提升'
+                    : '先把六项属性定下来'
                   : isSkillsStep.value
                     ? '先把技能、职业特性和法术选好'
                     : '这一步还不能继续',
@@ -3353,6 +3547,14 @@ provide('createWizard', {
   featuresReady,
   equipmentReady,
   attributeFinal,
+  isAsiLevel,
+  upgradeTargetLevel,
+  asiMode,
+  asiPlus2,
+  asiPlus1,
+  asiSummary,
+  setAsiMode,
+  pickAsi,
   proficientSkillNames,
   ABILITY_LABELS,
   combatSummary,

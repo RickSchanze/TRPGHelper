@@ -5,6 +5,7 @@
               <KeywordText :text="currentStep?.title || '决定属性'" />
             </view>
             <button
+              v-if="!isUpgrade"
               class="btn attr-roll"
               hover-class="btn-pressed"
               hover-stay-time="80"
@@ -16,6 +17,81 @@
           </view>
 
           <view v-if="!attributeRows.length" class="muted">这个规则书还没配置属性模板。</view>
+
+          <!-- 升级：属性只读；只有职业表标了「属性值提升」的等级才能加值（一项 +2 / 两项各 +1，上限 20） -->
+          <template v-else-if="isUpgrade">
+            <view class="muted option-hint">
+              升级沿用原卡属性，不能重投或手改。
+              <template v-if="isAsiLevel">第 {{ upgradeTargetLevel }} 级可以提升属性值：一项 +2，或两项各 +1（上限 20）。</template>
+              <template v-else>属性值提升只出现在职业表标出的等级。</template>
+            </view>
+
+            <view class="attr-grid">
+              <view
+                v-for="row in attributeRows"
+                :key="row.key"
+                class="attr-card"
+                :class="{ 'attr-card-ready': row.final > 0 }"
+                @tap="openAttributeSheet(row.key)"
+              >
+                <view class="attr-card-head">
+                  <KeywordText class="attr-name" :text="'[' + row.label + ']'" />
+                  <text class="attr-snap-link">来源 ›</text>
+                </view>
+                <view class="attr-input-wrap">
+                  <view class="attr-input attr-input-readonly">{{ row.final }}</view>
+                </view>
+              </view>
+            </view>
+
+            <view v-if="isAsiLevel" class="attr-choice">
+              <view class="attr-choice-title">属性值提升（第 {{ upgradeTargetLevel }} 级）</view>
+              <view class="attr-choice-hint muted">一项 +2，或两项各 +1；不能超过 20。</view>
+
+              <view class="attr-choice-row">
+                <text class="attr-chip-label">方式</text>
+                <view class="attr-chips">
+                  <view
+                    class="attr-chip"
+                    :class="{ 'attr-chip-on': asiMode === 'plus2' }"
+                    @tap="setAsiMode('plus2')"
+                  >
+                    一项 +2
+                  </view>
+                  <view
+                    class="attr-chip"
+                    :class="{ 'attr-chip-on': asiMode === 'plus1x2' }"
+                    @tap="setAsiMode('plus1x2')"
+                  >
+                    两项 +1
+                  </view>
+                </view>
+              </view>
+
+              <view class="attr-choice-row">
+                <text class="attr-chip-label">{{ asiMode === 'plus2' ? '+2' : '+1' }}</text>
+                <view class="attr-chips">
+                  <view
+                    v-for="row in attributeRows"
+                    :key="row.key"
+                    class="attr-chip"
+                    :class="{
+                      'attr-chip-on': asiMode === 'plus2' ? asiPlus2 === row.key : asiPlus1.includes(row.key),
+                      'attr-chip-disabled': row.final >= 20,
+                    }"
+                    @tap="pickAsi(row.key)"
+                  >
+                    {{ row.label }}
+                  </view>
+                </view>
+              </view>
+
+              <view class="attr-choice-hint muted">
+                已选：{{ asiSummary || '还没有选' }}
+                <template v-if="asiMode === 'plus1x2'">（{{ asiPlus1.length }} / 2）</template>
+              </view>
+            </view>
+          </template>
 
           <template v-else>
             <view v-if="attributeRolling" class="muted attr-rolling">正在投掷…</view>
@@ -122,11 +198,6 @@
               </view>
             </view>
 
-            <view v-if="isUpgrade" class="upgrade-hint muted">
-              升级时属性提升（4/8/12/16/19 级，一项 +2 或两项 +1）直接改上面的初始值即可：最终属性会重算，
-              生命值、技能、豁免等按新数值写回原卡。
-            </view>
-
             <view v-if="attributeSnapshot.length && !isUpgrade" class="attr-snapshot">
               <view
                 v-for="item in attributeSnapshot"
@@ -156,6 +227,10 @@ if (!wizard) {
 }
 
 const {
+  asiMode,
+  asiPlus1,
+  asiPlus2,
+  asiSummary,
   attributeError,
   attributeRolling,
   attributeRows,
@@ -166,15 +241,19 @@ const {
   hasFilledAttributes,
   housePlus1,
   housePlus2,
+  isAsiLevel,
   isUpgrade,
   openAttributeSheet,
   openStatSheet,
+  pickAsi,
   pickHouseBonus,
   raceChoice,
   raceChoiceLabel,
   raceOption,
   rollAttributeValues,
+  setAsiMode,
   setAttributeValue,
-  toggleRaceChoice
+  toggleRaceChoice,
+  upgradeTargetLevel
 } = wizard
 </script>

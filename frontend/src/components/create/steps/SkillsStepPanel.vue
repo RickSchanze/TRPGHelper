@@ -1,6 +1,9 @@
 <template>
         <view class="panel">
           <view class="panel-title"><KeywordText :text="currentStep?.title || '技能与特性'" /></view>
+          <view v-if="isUpgrade" class="muted option-hint">
+            升级不重选技能与 1 级职业特性，全部沿用原卡；法术会保留原卡已有的，新法术按等级补。
+          </view>
           <view class="muted option-hint">
             <KeywordText :text="skillHintText" />
           </view>
@@ -13,7 +16,7 @@
               :class="{
                 'skill-granted': row.granted,
                 'skill-chosen': row.chosen,
-                'skill-locked': !row.granted && !row.selectable,
+                'skill-locked': isUpgrade || (!row.granted && !row.selectable),
               }"
               @tap="pickSkill(row.name)"
             >
@@ -36,7 +39,7 @@
                   v-for="option in group.options"
                   :key="option.name"
                   class="skill-chip"
-                  :class="{ 'skill-chosen': draft.featureChoices[group.type] === option.name }"
+                  :class="{ 'skill-chosen': draft.featureChoices[group.type] === option.name, 'skill-locked': isUpgrade }"
                   @tap="pickFeature(group.type, option.name)"
                 >
                   <KeywordText :text="'[' + option.name + ']'" />
