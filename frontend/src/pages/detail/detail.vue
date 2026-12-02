@@ -124,9 +124,11 @@
       <view class="section-title">法术</view>
       <view v-for="group in spellGroups" :key="group.label" class="spell-group">
         <view class="spell-level muted">{{ group.label }}</view>
-        <view v-for="spell in group.spells" :key="spell.name + '-' + group.label" class="spell-item">
-          <KeywordText :text="'[' + spell.name + ']'" />
-          <text v-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
+        <view class="spell-items">
+          <view v-for="spell in group.spells" :key="spell.name + '-' + group.label" class="spell-item">
+            <KeywordText :text="'[' + spell.name + ']'" />
+            <text v-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
+          </view>
         </view>
       </view>
     </view>
@@ -452,10 +454,17 @@ onShow(() => {
   letter-spacing: 2rpx;
 }
 
+/* 同一环阶的法术一行放多个，靠 gap 留空隙，换行后仍然左对齐 */
+.spell-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8rpx 24rpx;
+  margin-top: 6rpx;
+}
+
 .spell-item {
-  padding: 6rpx 0;
   font-size: 24rpx;
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 .spell-note {
@@ -599,8 +608,12 @@ onShow(() => {
     letter-spacing: 1px;
   }
 
+  .spell-items {
+    gap: 6px 20px;
+    margin-top: 4px;
+  }
+
   .spell-item {
-    padding: 4px 0;
     font-size: 13px;
   }
 
