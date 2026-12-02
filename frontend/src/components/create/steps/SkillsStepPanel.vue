@@ -46,6 +46,26 @@
             <view class="muted option-count">每个类别选 1 项</view>
           </view>
 
+          <!-- 升级：原卡已有的法术原样保留，列出来对照，不需要重新选 -->
+          <view v-if="isUpgrade && upgradeSpells.length" class="spell-block">
+            <view class="bg-block-title">原卡已有法术（升级后原样保留）</view>
+            <view class="spell-list">
+              <view
+                v-for="spell in upgradeSpells"
+                :key="spell.name + '-' + spell.level"
+                class="spell-card"
+              >
+                <view class="spell-head">
+                  <KeywordText stop class="spell-name" :text="'[' + spell.name + ']'" />
+                  <text class="spell-meta muted">
+                    {{ spell.level === 0 ? '戏法' : spell.level + ' 环' }}
+                    <template v-if="spell.note"> · {{ spell.note }}</template>
+                  </text>
+                </view>
+              </view>
+            </view>
+          </view>
+
           <!-- 法术：1 级会施法的职业才出现 -->
           <view v-if="cantripLimit" class="spell-block">
             <view class="bg-block-title">法术</view>
@@ -104,7 +124,7 @@
 </template>
 
 <script setup lang="ts">
-import { inject } from 'vue'
+import { computed, inject } from 'vue'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 
 // 状态与处理函数都来自 create.vue（provide/inject），这里只做展示
@@ -115,9 +135,11 @@ if (!wizard) {
 
 const {
   cantripLimit,
+  cantripRows,
   currentStep,
   draft,
   featureGroups,
+  isUpgrade,
   loadSpells,
   pickFeature,
   pickSkill,
@@ -125,9 +147,19 @@ const {
   skillCatalog,
   skillHintText,
   skillPickCount,
+  skillRows,
   spellHintText,
   spellLimit,
+  spellRows1,
   spellsError,
-  spellsLoading
+  spellsLoading,
+  upgradeCard
 } = wizard
+
+/** 升级时把原卡已有法术按环阶列出来（戏法在前）。 */
+const upgradeSpells = computed<Array<{ name: string; level: number; note?: string | null }>>(() =>
+  [...(upgradeCard?.value?.sheet?.spells ?? [])].sort(
+    (a, b) => a.level - b.level || a.name.localeCompare(b.name, 'zh-Hans-CN'),
+  ),
+)
 </script>

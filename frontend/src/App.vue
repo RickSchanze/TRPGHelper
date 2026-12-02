@@ -10,6 +10,11 @@ onLaunch(() => {
 </script>
 
 <style lang="scss">
+/* 车卡向导样式放这里（全局）：页面级样式会被 uni-app 套上 data-v 作用域，
+   而各步骤已拆成子组件，子组件内部元素不会带页面的 data-v，样式会失效。
+   这里所有规则都包在 .create-wizard 下，不会影响其它页面。 */
+@import './styles/create-wizard.scss';
+
 page {
   background: $trpg-bg;
   color: $trpg-ink;

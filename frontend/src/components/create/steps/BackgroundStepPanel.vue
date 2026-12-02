@@ -321,6 +321,7 @@ const {
   grantedLanguages,
   languageCatalog,
   languagePickCount,
+  languageRows,
   loadAlignments,
   markAlignmentIconFailed,
   openAlignmentSheet,
@@ -334,6 +335,7 @@ const {
   setCustomLanguageCount,
   setDraftAge,
   setDraftText,
+  skillRows,
   toggleCustomSkill
 } = wizard
 </script>

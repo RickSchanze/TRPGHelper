@@ -20,6 +20,23 @@
 `caed356`（1 级法术选择 + 法术名词条）→ `5b8b481`（法术译名校正 + PC 两列）→ `fc696bb`（起始装备补齐）。
 下次从这里接着做，先看「待办」。
 
+## 2026-12-02：样式作用域修复 + 升级流程调整
+
+- **车卡样式失效（根因）**：`create-wizard.scss` 原来 import 在 `create.vue` 的 `<style>` 里，uni-app 会给页面样式套上 `data-v` 作用域；
+  11-30 把步骤拆成 `components/create/steps/*.vue` 子组件后，子组件内部元素不再带页面的 `data-v`，
+  所有面板样式都匹配不上（属性卡变纯文本、`.class-cover-wrap` 高度塌成 0 导致职业/子职图“消失”）。
+  修复：把 `@import` 挪到 `App.vue` 的全局 `<style lang="scss">`（规则本来就全包在 `.create-wizard` 下，不污染其它页面）。
+  同一次拆分还漏了几个 provide 解构，一并补回：`classes`、`skillRows`、`cantripRows`、`spellRows1`、`weaponOptions`、`skillRows/languageRows`。
+- **升级不再重复选**：升级模式在 `visibleSteps` 里整步过滤掉 `class / race / subrace / background`；
+  `subclass` 只在「原卡还没有子职，且这次升级正好到达该职业的子职等级」时出现（判断基于原卡，不基于草稿，
+  否则选完子职步骤条会少一步、把当前步号挤错）；升级模式的 `canNext` 不再要求重选已有信息；
+  保存时把这次新选的 `subclassName` 写回卡（以前选了不保存）。
+- **升级保留原卡数据**：装备页展示原卡装备与当前 HP/AC/先攻/速度，技能页展示“原卡已有法术”（都只读）；
+  `finishUpgrade` 从原卡 `sheet` 展开，装备 / 法术 / 技能 / 语言 / 熟练 / 特性原样保留；
+  初始化时先 `ensureAttributeContext()` 加载种族/亚种，避免属性页先按“无加值”渲染而丢种族加值。
+- 验证：临时卡走完 法师 1→2（选子职）、游侠 2→3（首次子职）、法师 2→3（已有子职）；
+  数据与加值正确，测试卡已删；`npm run build:h5` / `npm run build:mp-weixin` 通过。
+
 ## 怎么跑
 
 ```powershell

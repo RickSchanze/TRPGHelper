@@ -14,7 +14,8 @@
         <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
       </view>
       <view class="muted upgrade-banner-text">
-        正在给「{{ upgradeCard.name }}」升级：种族、背景、起始装备、技能都已按原卡填好，改完走到最后点「保存升级」写回这张卡。
+        正在给「{{ upgradeCard.name }}」升级：职业、子职、种族、亚种、背景都沿用原卡，不用重选；
+        只改这次升级会变的部分（属性提升、技能与特性、法术），装备原样保留，最后点「保存升级」写回这张卡。
       </view>
     </view>
 
@@ -542,17 +543,55 @@ const SUBCLASS_LEVEL: Record<string, number> = {
 const subclassLevel = computed(() => SUBCLASS_LEVEL[draft.value.classCode ?? ''] ?? 3)
 const subclassRequired = computed(() => draft.value.classCode !== null && subclassLevel.value <= 1)
 
+/** 升级时这些步骤在原卡上已经定下来，直接沿用，不再让玩家重选。 */
+const UPGRADE_LOCKED_KINDS = new Set(['class', 'race', 'subrace', 'background'])
+
+/**
+ * 升级到这一级时，是否正好该首次选择子职（原卡上还没有子职，且这次会达到子职等级）。
+ * 只看原卡的状态，不看草稿：否则选完子职后这一步会立刻从步骤条里消失，把当前步号挤错。
+ */
+const upgradeGainsSubclass = computed(() => {
+  if (!isUpgrade.value) {
+    return false
+  }
+
+  if (upgradeCard.value?.subclassName) {
+    return false
+  }
+
+  const targetLevel = (upgradeCard.value?.level ?? 0) + 1
+  return targetLevel >= subclassLevel.value
+})
+
 /** 开发者模式：让 1 级不需要子职的职业也能进「选择子职」步骤看效果（微信小程序里不提供这个开关）。 */
 const DEV_MODE_KEY = 'trpghelper.create.devMode'
 const devMode = ref(false)
-const subclassStepHidden = computed(() => !subclassRequired.value && !devMode.value)
+const subclassStepHidden = computed(() => {
+  if (isUpgrade.value) {
+    // 升级：已有子职就跳过；没有子职时只有这次升级正好拿到子职才出现
+    return !upgradeGainsSubclass.value && !devMode.value
+  }
+
+  return !subclassRequired.value && !devMode.value
+})
 
 /**
  * 实际展示的步骤：默认把「1 级不需要子职」的「选择子职」整步去掉，
  * 这样 draft.step 始终是可见步骤的序号；开发者模式打开时它才回到流程里。
+ * 升级模式再把已经定下来的步骤（职业 / 种族 / 亚种 / 背景）整步去掉，只留下会变的部分。
  */
 const visibleSteps = computed(() =>
-  steps.value.filter((item) => !(item.kind === 'subclass' && subclassStepHidden.value)),
+  steps.value.filter((item) => {
+    if (item.kind === 'subclass' && subclassStepHidden.value) {
+      return false
+    }
+
+    if (isUpgrade.value && UPGRADE_LOCKED_KINDS.has(item.kind)) {
+      return false
+    }
+
+    return true
+  }),
 )
 const isRaceStep = computed(() => currentStep.value?.kind === 'race')
 const isSubraceStep = computed(() => currentStep.value?.kind === 'subrace')
@@ -842,6 +881,19 @@ const nextLabel = computed(() => {
 const canNext = computed(() => {
   if (!currentStep.value) {
     return false
+  }
+
+  // 升级模式：原卡上已经有的信息不再要求重选，只有这次升级真正要做的那一步才卡「下一步」
+  if (isUpgrade.value) {
+    if (isSubclassStep.value) {
+      if (subclassesLoading.value && !draft.value.subclassCode) {
+        return false
+      }
+
+      return !subclasses.value.length || Boolean(draft.value.subclassCode)
+    }
+
+    return true
   }
 
   if (isClassStep.value) {
@@ -1402,6 +1454,10 @@ async function initUpgrade(): Promise<void> {
   await loadFlow()
   await loadClasses()
 
+  // 升级时可能直接落在「决定属性」：先把种族 / 亚种加值准备好，
+  // 否则属性页会先按「没有加值」算一遍，保存时把种族加值丢掉。
+  await ensureAttributeContext()
+
   started.value = true
   draft.value.step = 1
   ready.value = true
@@ -1544,6 +1600,7 @@ async function buildDraftFromCard(card: CharacterDetail): Promise<CreateDraft> {
   next.attributeValues = values
 
   next.selectedSkills = (card.sheet.skills ?? []).map((skill) => skill.name)
+  next.featureChoices = { ...(card.sheet.featureChoices ?? {}) }
   const spells = card.sheet.spells ?? []
   next.selectedCantrips = spells.filter((spell) => spell.level === 0).map((spell) => spell.name)
   next.selectedSpells = spells.filter((spell) => spell.level === 1).map((spell) => spell.name)
@@ -3130,6 +3187,8 @@ async function finishUpgrade(): Promise<void> {
         level,
         name: draft.value.characterName.trim() || card.name,
         age: draft.value.age,
+        // 升级刚好到子职等级时可能刚选好子职，一并写回；其它情况保持原卡
+        subclassName: draft.value.subclassName || card.subclassName,
         sheet,
       },
     })
@@ -3397,9 +3456,3 @@ provide('createWizard', {
   toast
 })
 </script>
-
-
-<style lang="scss">
-@import '../../styles/create-wizard.scss';
-</style>
-

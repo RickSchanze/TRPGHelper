@@ -78,6 +78,7 @@ if (!wizard) {
 
 const {
   DEFAULT_ACCENT,
+  classes,
   classesError,
   classesLoading,
   coverFor,
