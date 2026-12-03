@@ -40,7 +40,7 @@ CLASS_SPELL_COLUMNS = ["cantripsKnown", "spellsKnown", "preparedStat"]
 STEP_KIND = "spells"
 STEP_TITLE = "选择法术"
 STEP_DESCRIPTION = (
-    "1 级就会施法的职业在这里选法术：吟游诗人 / 术士 / 邪术师是「已知」制，牧师 / 德鲁伊按感知调整值准备，"
+    "1 级就会施法的职业在这里选法术：吟游诗人 / 术士 / 魔契师是「已知」制，牧师 / 德鲁伊按感知调整值准备，"
     "法师先抄 6 个进法术书。点法术卡能看到完整规则，数字按 5E 不全书来。"
 )
 

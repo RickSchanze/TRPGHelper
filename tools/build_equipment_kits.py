@@ -235,7 +235,7 @@ KITS: list[dict[str, object]] = [
     {
         "kitId": "warlock-crossbow",
         "classId": "warlock",
-        "name": "轻弩邪术师",
+        "name": "轻弩魔契师",
         "armorId": "leather",
         "shield": False,
         "weaponIds": ["lightcrossbow", "dagger"],
@@ -245,7 +245,7 @@ KITS: list[dict[str, object]] = [
     {
         "kitId": "warlock-quarterstaff",
         "classId": "warlock",
-        "name": "长棍邪术师",
+        "name": "长棍魔契师",
         "armorId": "leather",
         "shield": False,
         "weaponIds": ["quarterstaff", "dagger"],
