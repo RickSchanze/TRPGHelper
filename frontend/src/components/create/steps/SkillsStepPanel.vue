@@ -59,7 +59,7 @@
       <view class="skill-grid">
         <view v-for="spell in replaceableSpells" :key="spell.name" class="skill-chip"
           :class="{ 'skill-chosen': replacementFrom === spell.name }" @tap="pickReplacementFrom(spell.name)">
-          {{ spell.name }} · {{ spell.level }} 环
+          {{ spell.name }} · {{ spellLevelLabel(spell.level) }}
         </view>
       </view>
       <template v-if="replacementFrom && replacementRows.length">
@@ -86,10 +86,12 @@
         </template>
 
         <template v-if="spellLimit">
-          <view class="bg-section-title">环阶法术 · 选 {{ spellLimit }} 个</view>
-          <view class="spell-list">
-            <SpellChoiceCard v-for="spell in spellRows1" :key="spell.name" :spell="spell" :chosen="spell.chosen"
-              @pick="pickSpell(spell.name, spell.level)" />
+          <view v-for="group in spellGroups" :key="group.level">
+            <view class="bg-section-title">{{ spellLevelLabel(group.level) }}</view>
+            <view class="spell-list">
+              <SpellChoiceCard v-for="spell in group.spells" :key="spell.name" :spell="spell" :chosen="spell.chosen"
+                @pick="pickSpell(spell.name, spell.level)" />
+            </view>
           </view>
           <view class="muted option-count">已选 {{ draft.selectedSpells.length }} / {{ spellLimit }}</view>
         </template>
@@ -109,6 +111,8 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import type { SpellOption } from '../../../api/types'
+import { spellLevelLabel } from '../../../utils/spellProgression'
 import { findKeyword, openKeyword } from '../../../stores/keywords'
 import type { ChoiceOption } from '../../../utils/careerChoices'
 import KeywordText from '../../KeywordText/KeywordText.vue'
@@ -130,6 +134,16 @@ const {
 
 const selectableSkills = computed(() => skillRows.value.filter((row: { granted: boolean; selectable: boolean }) =>
   row.selectable && !row.granted))
+
+const spellGroups = computed(() => {
+  const groups = new Map<number, (SpellOption & { chosen: boolean })[]>()
+  for (const spell of spellRows1.value) {
+    const group = groups.get(spell.level) ?? []
+    group.push(spell)
+    groups.set(spell.level, group)
+  }
+  return Array.from(groups, ([level, spells]) => ({ level, spells })).sort((a, b) => a.level - b.level)
+})
 
 function showFeature(option: ChoiceOption): void {
   if (option.description) {

@@ -2,15 +2,15 @@
   <view class="equipment-panel">
     <view v-for="group in groups" :key="group.label" class="equipment-group">
       <view class="equipment-group-label">{{ group.label }}</view>
-      <view class="equipment-grid">
+      <view class="equipment-list">
         <view v-for="tile in group.tiles" :key="tile.key" class="equipment-card"
           :class="{ 'equipment-card-clickable': tile.entry?.clickable, 'equipment-card-empty': !tile.entry }"
           @tap="inspect(tile.entry)">
           <text v-if="tile.slot" class="equipment-slot">{{ tile.slot }}</text>
-          <button v-if="tile.entry?.clickable" class="equipment-name equipment-link"
-            @tap.stop="inspect(tile.entry)">{{ tile.entry.item.name }}</button>
-          <text v-else class="equipment-name">{{ tile.entry?.item.name || '空' }}</text>
-          <text v-if="tile.entry" class="equipment-count">x{{ tile.entry.item.quantity }}</text>
+          <button v-if="tile.entry?.clickable" class="equipment-name equipment-link" @tap.stop="inspect(tile.entry)">
+            <QuantityLabel :label="tile.entry.item.name" :quantity="tile.entry.item.quantity" />
+          </button>
+          <QuantityLabel v-else class="equipment-name" :label="tile.entry?.item.name || '空'" :quantity="tile.entry?.item.quantity" />
         </view>
       </view>
     </view>
@@ -22,6 +22,7 @@ import { computed } from 'vue'
 import type { EquipmentResponse, SheetEquipmentItem } from '../../api/types'
 import { findKeyword, openKeyword } from '../../stores/keywords'
 import { armorDetails, equipmentArmor, equipmentWeapon, type Weapon } from '../../utils/dndEquipment'
+import QuantityLabel from '../QuantityLabel/QuantityLabel.vue'
 
 const props = defineProps<{ items: SheetEquipmentItem[]; catalog?: EquipmentResponse }>()
 const emit = defineEmits<{ attack: [item: SheetEquipmentItem, weapon: Weapon] }>()
@@ -80,8 +81,8 @@ function inspect(entry?: EquipmentEntry): void {
 
 <style lang="scss" scoped>
 .equipment-group + .equipment-group {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px solid $trpg-line;
 }
 
@@ -91,21 +92,23 @@ function inspect(entry?: EquipmentEntry): void {
   font-weight: 600;
 }
 
-.equipment-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+.equipment-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 6px 8px;
 }
 
 .equipment-card {
   display: flex;
-  flex-direction: column;
+  align-items: baseline;
+  gap: 5px;
   box-sizing: border-box;
-  min-width: 0;
-  min-height: 72px;
-  padding: 8px 10px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
   border: 1px solid $trpg-line;
-  border-radius: 10px;
+  border-radius: 7px;
   background: #f9f5ec;
 }
 
@@ -121,6 +124,7 @@ function inspect(entry?: EquipmentEntry): void {
 
 .equipment-link {
   margin: 0;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   color: $trpg-accent-deep;
@@ -137,24 +141,5 @@ function inspect(entry?: EquipmentEntry): void {
 }
 .equipment-card-empty .equipment-name { font-weight: 400; }
 
-.equipment-slot, .equipment-count { color: $trpg-muted; font-size: 12px; }
-.equipment-count {
-  align-self: flex-end;
-  margin-top: auto;
-  padding-top: 3px;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-@media (min-width: 360px) {
-  .equipment-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-
-@media (min-width: 720px) {
-  .equipment-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
-@media (min-width: 1024px) {
-  .equipment-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-}
+.equipment-slot { flex: none; color: $trpg-muted; font-size: 12px; }
 </style>

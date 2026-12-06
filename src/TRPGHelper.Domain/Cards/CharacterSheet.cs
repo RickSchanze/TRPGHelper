@@ -39,6 +39,8 @@ public sealed class CharacterSheet
 
     public SheetCombat Combat { get; set; } = new();
 
+    public Dictionary<string, int> ResourceValues { get; set; } = new();
+
     public SheetPersonality Personality { get; set; } = new();
 
     /// <summary>1 级职业特性选择，例如 fightingStyle = 防御。</summary>

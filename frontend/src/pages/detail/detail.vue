@@ -42,6 +42,11 @@
       </template>
     </view>
 
+    <view v-if="resources.length" class="section">
+      <view class="section-title">资源</view>
+      <CardResourcePanel :card-id="card.id" :resources="resources" @saved="updateResources" />
+    </view>
+
     <view v-if="availableActions.length" class="section">
       <view class="section-title">可用行动</view>
       <view v-for="group in availableActions" :key="group.key" class="card-action-group">
@@ -108,6 +113,14 @@
       <view class="section-title">装备栏</view>
       <EquipmentPanel v-if="card.systemCode === 'dnd5e'" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" />
       <SheetNumbers v-else :numbers="numbers.equipment" @inspect="showNumberSource" />
+    </view>
+
+    <view v-if="otherItems.length" class="section">
+      <view class="section-title">物品</view>
+      <view class="item-list">
+        <QuantityLabel v-for="item in otherItems" :key="item.name" class="item-quantity"
+          :label="item.name" :quantity="item.count" />
+      </view>
     </view>
 
     <view v-if="spellGroups.length" class="section">
@@ -183,15 +196,19 @@ import { request } from '../../api/http'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
 import { findKeyword, openKeyword } from '../../stores/keywords'
 import { actionSpellNames, cardActionGroups, catalogSpellName, type CardAction } from '../../utils/cardActions'
+import { cardResources } from '../../utils/cardResources'
 import { careerChoiceLabel, splitCareerPicks } from '../../utils/careerChoices'
 import { equipmentArmor, type Weapon } from '../../utils/dndEquipment'
 import { feats, featTitle, readFeats } from '../../utils/feats'
 import { formatDateTime } from '../../utils/format'
 import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
+import { spellLevelLabel } from '../../utils/spellProgression'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
+import CardResourcePanel from '../../components/CardResourcePanel/CardResourcePanel.vue'
 import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
+import QuantityLabel from '../../components/QuantityLabel/QuantityLabel.vue'
 import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'
 import SpellCastModal from '../../components/SpellCastModal/SpellCastModal.vue'
 import WeaponAttackModal from '../../components/WeaponAttackModal/WeaponAttackModal.vue'
@@ -218,6 +235,19 @@ async function loadEquipmentCatalog(): Promise<void> {
 
 const actionSpells = ref<SpellOption[]>([])
 const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
+const resources = computed(() => card.value ? cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')) : [])
+const otherItems = computed(() => {
+  const counts = new Map<string, number>()
+  for (const name of card.value?.sheet.items ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
+  return Array.from(counts, ([name, count]) => ({ name, count }))
+})
+
+function updateResources(result: { resourceValues: Record<string, number>; updatedAt: string }): void {
+  if (!card.value) return
+  card.value.sheet.resourceValues = result.resourceValues
+  card.value.updatedAt = result.updatedAt
+}
+
 const selectedSpell = ref<SheetSpell | null>(null)
 const selectedSpellInfo = computed(() => {
   const name = selectedSpell.value?.name
@@ -295,7 +325,7 @@ const spellGroups = computed(() => {
   return [...groups.entries()]
     .sort((a, b) => a[0] - b[0])
     .map(([level, items]) => ({
-      label: level === 0 ? '戏法' : `${level} 环`,
+      label: spellLevelLabel(level),
       // 保留卡上的原有顺序
       spells: items,
     }))
@@ -513,6 +543,17 @@ onShow(() => {
   margin: 16rpx 0 6rpx;
   padding-top: 16rpx;
   border-top: 1px solid $trpg-line;
+  font-weight: 600;
+}
+
+.item-list { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 8px; }
+.item-quantity {
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid $trpg-line;
+  border-radius: 7px;
+  background: #f9f5ec;
+  font-size: 16px;
   font-weight: 600;
 }
 

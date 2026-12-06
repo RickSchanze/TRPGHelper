@@ -4,7 +4,7 @@
       <view class="cast-heading">
         <view>
           <view class="cast-title">{{ known.name }}</view>
-          <view class="cast-meta">{{ [known.level ? known.level + ' 环法术' : '戏法', spell?.school].filter(Boolean).join(' · ') }}</view>
+          <view class="cast-meta">{{ [spellLevelLabel(known.level), spell?.school].filter(Boolean).join(' · ') }}</view>
         </view>
         <button class="cast-close" aria-label="关闭施法详情" @tap="close">×</button>
       </view>
@@ -24,10 +24,10 @@
         </view>
 
         <view v-if="casting.slots.length > 1" class="cast-control">
-          <view class="cast-field">施法环阶</view>
+          <view class="cast-field">使用法术位</view>
           <view class="cast-pills">
             <button v-for="slot in casting.slots" :key="slot" class="cast-pill"
-              :class="{ 'cast-pill-on': casting.slot === slot }" :disabled="busy" @tap="changeSlot(slot)">{{ slot }} 环</button>
+              :class="{ 'cast-pill-on': casting.slot === slot }" :disabled="busy" @tap="changeSlot(slot)">{{ spellRankLabel(slot) }}</button>
           </view>
         </view>
 
@@ -115,6 +115,7 @@ import type { CharacterDetail, SheetSpell, SpellOption } from '../../api/types'
 import { attackOutcome, rollCombatDice, rollModes, type CombatRoll, type RollMode } from '../../utils/combatRoll'
 import { formatRuleCopy, ritualUsage } from '../../utils/format'
 import { signedSpellValue, spellCasting } from '../../utils/spellCasting'
+import { spellLevelLabel, spellRankLabel } from '../../utils/spellProgression'
 import { usePopupMotion } from '../../utils/popupMotion'
 import KeywordText from '../KeywordText/KeywordText.vue'
 
@@ -170,7 +171,7 @@ const castingCost = computed(() => {
   const mastery = [choices['spellMastery1:18'], choices['spellMastery2:18']].includes(props.known.name)
   if (mastery && slot === props.known.level) return '法术精通 · 准备该法术后，施放时不消耗法术位'
   const preparation = origin.casterId === 'wizard' && !origin.fixed && !signature ? ' · 施放前需要准备该法术' : ''
-  return `${slot} 环${pact ? '契约法术位' : '法术位'}${preparation}`
+  return `${spellRankLabel(slot)}${pact ? '契约法术位' : '法术位'}${preparation}`
 })
 const bonusLine = computed(() => {
   const { abilityLabel, modifier, proficiency } = casting.value

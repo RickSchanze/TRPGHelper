@@ -62,7 +62,8 @@ internal static class Mappings
             sheet.Personality.Bond,
             sheet.Personality.Flaw),
         new Dictionary<string, string>(sheet.FeatureChoices),
-        sheet.Spells.Select(spell => new SheetSpellDto(spell.Name, spell.Level, spell.Note)).ToList());
+        sheet.Spells.Select(spell => new SheetSpellDto(spell.Name, spell.Level, spell.Note)).ToList(),
+        new Dictionary<string, int>(sheet.ResourceValues));
 
     public static CharacterSheet FromDto(CharacterSheetDto dto) => new()
     {

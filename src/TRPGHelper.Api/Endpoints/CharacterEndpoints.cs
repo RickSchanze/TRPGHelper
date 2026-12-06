@@ -37,6 +37,10 @@ public static class CharacterEndpoints
             .WithName("UpdateCharacter")
             .WithSummary("更新角色卡资料 / 卡面（升级也走这里）");
 
+        group.MapPut("/{id:guid}/resources", UpdateResourceAsync)
+            .WithName("UpdateCharacterResource")
+            .WithSummary("手动记录角色卡的一项当前资源");
+
         group.MapDelete("/{id:guid}", DeleteAsync)
             .WithName("DeleteCharacter")
             .WithSummary("删除角色卡");
@@ -273,8 +277,8 @@ public static class CharacterEndpoints
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
     {
-        // 同一张原卡只允许提交一次升级；比较和写入使用同一 SQLite 事务。
-        await using var transaction = request.ExpectedUpdatedAt.HasValue
+        // 资源也在卡面 JSON 中。整卡写入与资源写入使用同一套事务，避免覆盖手动记录。
+        await using var transaction = request.ExpectedUpdatedAt.HasValue || request.Sheet is not null
             ? await db.Database.BeginTransactionAsync(cancellationToken)
             : null;
         var card = await LoadOwnedAsync(db, id, principal.GetUserId(), cancellationToken);
@@ -462,7 +466,9 @@ public static class CharacterEndpoints
 
         if (request.Sheet is not null)
         {
+            var resourceValues = card.Sheet.ResourceValues;
             card.Sheet = Mappings.FromDto(request.Sheet);
+            card.Sheet.ResourceValues = resourceValues;
             changed = true;
         }
 
@@ -484,6 +490,53 @@ public static class CharacterEndpoints
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         var logs = await LoadLogsAsync(db, card.Id, cancellationToken);
         return Results.Ok(Mappings.ToDetail(card, logs));
+    }
+
+    private static async Task<IResult> UpdateResourceAsync(
+        Guid id,
+        UpdateResourceRequest request,
+        AppDbContext db,
+        ClaimsPrincipal principal,
+        CancellationToken cancellationToken)
+    {
+        if (request.Key is not { Length: > 0 and <= 120 } ||
+            request.Key.Any(character => char.IsControl(character)) ||
+            request.Key.Trim() != request.Key)
+        {
+            return Validation("key", "资源名称无效。");
+        }
+
+        if (request.Reset ? request.Value is not null : request.Value is null or < 0)
+        {
+            return Validation("value", "当前资源必须为零或正整数。");
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var card = await LoadOwnedAsync(db, id, principal.GetUserId(), cancellationToken);
+        if (card is null)
+        {
+            return Results.NotFound();
+        }
+
+        var resources = card.Sheet.ResourceValues;
+        var exists = resources.TryGetValue(request.Key, out var previous);
+        if (request.Value is { } value && (!exists || previous != value))
+        {
+            resources[request.Key] = value;
+        }
+        else if (request.Reset && exists)
+        {
+            resources.Remove(request.Key);
+        }
+        else
+        {
+            return Results.Ok(new CharacterResourcesDto(resources, new DateTimeOffset(card.UpdatedAt, TimeSpan.Zero)));
+        }
+
+        card.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Results.Ok(new CharacterResourcesDto(resources, new DateTimeOffset(card.UpdatedAt, TimeSpan.Zero)));
     }
 
     private static async Task<IResult> AddNoteAsync(

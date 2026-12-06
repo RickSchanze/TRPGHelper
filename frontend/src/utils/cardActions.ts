@@ -1,6 +1,8 @@
 import type { CharacterDetail, SheetSpell, SpellOption } from '../api/types'
 import { splitCareerPicks } from './careerChoices'
+import { equipmentWeapon } from './dndEquipment'
 import { readFeats } from './feats'
+import { spellLevelLabel } from './spellProgression'
 
 type Timing = 'action' | 'movement' | 'bonus' | 'reaction'
 
@@ -77,7 +79,7 @@ const classActions: Record<string, ClassAction[]> = {
   战士: [
     { timing: 'bonus', level: 1, name: '回气' },
     { timing: 'bonus', level: 3, subclass: '奥法骑士', name: '武器联结', description: '可召回处于同一位面的联结武器。' },
-    { timing: 'bonus', level: 7, subclass: '奥法骑士', name: '战争魔法', description: '用动作施展戏法后，可用附赠动作发动一次武器攻击。18 级起也适用于用动作施展的环阶法术。' },
+    { timing: 'bonus', level: 7, subclass: '奥法骑士', name: '战争魔法', description: '用动作施展戏法后，可用附赠动作发动一次武器攻击。18 级起也适用于用动作施展的一环及以上法术。' },
   ],
   武僧: [
     { timing: 'bonus', level: 1, name: '武艺', description: '未穿甲且未持盾时，用徒手打击或武僧武器执行攻击动作后，可用附赠动作徒手打击一次。' },
@@ -148,6 +150,15 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
     .filter(([key]) => !key.startsWith('feat:'))
     .flatMap(([, value]) => splitCareerPicks(value)))
   const feats = new Set(readFeats(choices).map(feat => feat.id))
+  const dualWielder = feats.has('dual-wielder')
+  const offhandWeapons = (card.sheet.equipment ?? []).reduce((count, item) => {
+    const weapon = equipmentWeapon(item)
+    if (!weapon || weapon.ranged || weapon.properties?.includes('双手')) return count
+    return dualWielder || weapon.properties?.includes('轻型') ? count + item.quantity : count
+  }, 0)
+  if (offhandWeapons >= 2) {
+    groups.bonus.push({ name: '双武器战斗', description: '用单手近战武器执行攻击后，满足持握条件时可用附赠动作以另一把武器攻击。' })
+  }
 
   for (const rule of classActions[className ?? ''] ?? []) {
     if (rule.level > card.level || (rule.subclass && rule.subclass !== subclass)) continue
@@ -194,8 +205,8 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
     listedSpells.add(spell.name)
     const time = spell.castingTime.trim()
     const timing = /^(?:1\s*(?:个\s*)?|一(?:个\s*)?)附赠动作/.test(time) ? 'bonus'
-      : /^(?:1\s*(?:个\s*)?|一(?:个\s*)?)反应/.test(time) ? 'reaction' : null
-    if (timing) groups[timing].push({ name: known.name, from: spell.level ? `${spell.level} 环法术` : '戏法', spell: known })
+      : /^(?:1\s*(?:个\s*|次\s*)?|一(?:个\s*|次\s*)?)反应/.test(time) ? 'reaction' : null
+    if (timing) groups[timing].push({ name: known.name, from: spellLevelLabel(spell.level), spell: known })
     else if (/^(?:1\s*(?:个\s*)?|一(?:个\s*)?)动作/.test(time)) hasActionSpell = true
   }
   if (hasActionSpell) groups.action.push({ name: '施展法术', description: '本卡记录了以一个动作为施法时间的法术。具体法术见下方的法术区。' })

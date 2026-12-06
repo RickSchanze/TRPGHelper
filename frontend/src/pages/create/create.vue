@@ -3263,7 +3263,7 @@ function pickSpell(name: string, level: number): void {
   } else if (selected.length < spellLimit.value) {
     selected.push(name)
   } else {
-    toast(`环阶法术最多选 ${spellLimit.value} 个`)
+    toast(`最多选 ${spellLimit.value} 个法术`)
     return
   }
 

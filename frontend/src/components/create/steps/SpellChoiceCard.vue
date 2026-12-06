@@ -14,13 +14,14 @@ import { computed } from 'vue'
 import type { SpellOption } from '../../../api/types'
 import { findKeyword, openKeyword } from '../../../stores/keywords'
 import { formatRuleCopy, ritualUsage } from '../../../utils/format'
+import { spellLevelLabel } from '../../../utils/spellProgression'
 
 const props = defineProps<{ spell: SpellOption; chosen?: boolean }>()
 defineEmits<{ pick: [] }>()
 
 const metadata = computed(() => {
   const spell = props.spell
-  return [spell.level ? `${spell.level} 环` : '戏法', spell.school, formatRuleCopy(spell.castingTime), spell.range,
+  return [spellLevelLabel(spell.level), spell.school, formatRuleCopy(spell.castingTime), spell.range,
     spell.ritual ? ritualUsage : '', spell.concentration ? '需要维持专注' : ''].filter(Boolean).join(' · ')
 })
 const description = computed(() =>

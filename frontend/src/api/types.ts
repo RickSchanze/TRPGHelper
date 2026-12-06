@@ -93,6 +93,7 @@ export interface CharacterSheet {
   combat: SheetCombat
   personality: SheetPersonality
   featureChoices: Record<string, string>
+  resourceValues?: Record<string, number>
   /** 1 级已知 / 准备的戏法与法术（level 0 是戏法） */
   spells?: SheetSpell[]
 }

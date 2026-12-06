@@ -44,7 +44,8 @@ public sealed record CharacterSheetDto(
     SheetCombatDto? Combat,
     SheetPersonalityDto? Personality,
     Dictionary<string, string>? FeatureChoices,
-    List<SheetSpellDto>? Spells);
+    List<SheetSpellDto>? Spells,
+    Dictionary<string, int>? ResourceValues = null);
 
 public sealed record CharacterSummaryDto(
     Guid Id,
@@ -124,6 +125,10 @@ public sealed record UpdateCharacterRequest(
     DateTimeOffset? ExpectedUpdatedAt = null);
 
 public sealed record AddNoteRequest(string Note);
+
+public sealed record UpdateResourceRequest(string Key, int? Value, bool Reset = false);
+
+public sealed record CharacterResourcesDto(Dictionary<string, int> ResourceValues, DateTimeOffset UpdatedAt);
 
 public sealed record CharacterStatsDto(
     int Total,
