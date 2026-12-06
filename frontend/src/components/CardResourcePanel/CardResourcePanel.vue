@@ -17,6 +17,7 @@
           <button class="cast-close" aria-label="关闭资源编辑" :disabled="saving" @tap="close">×</button>
         </view>
         <view class="cast-body">
+          <view class="resource-description">{{ selected.description }}</view>
           <view class="cast-field">当前值</view>
           <view class="cast-roll-row">
             <input v-model="draft" class="cast-input" type="number" maxlength="10" :disabled="saving"
@@ -119,4 +120,10 @@ async function save(value: number | null): Promise<void> {
   line-height: 1.5;
 }
 .resource-button::after { border: 0; }
+.resource-description {
+  margin-bottom: 14px;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
 </style>
