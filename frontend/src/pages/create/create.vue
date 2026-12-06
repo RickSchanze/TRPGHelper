@@ -8,15 +8,19 @@
     </view>
 
     <!-- 升级模式：同一套车卡流程，数据从原卡来，最后存回原卡 -->
-    <view v-if="isUpgrade && upgradeCard" class="upgrade-banner">
+    <view v-if="started && upgradeCard" class="upgrade-banner">
       <view class="upgrade-banner-head">
         <text class="upgrade-badge">升级模式</text>
         <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
       </view>
     </view>
 
+    <view v-if="isUpgrade && !started" class="panel" :role="upgradeLoadError ? 'alert' : 'status'">
+      <text class="muted">{{ upgradeLoadError || '正在加载升级流程…' }}</text>
+    </view>
+
     <!-- 前置条件：选择规则书。它不算车卡流程里的步骤。 -->
-    <view v-if="!started" class="panel">
+    <view v-else-if="!started" class="panel">
       <view class="panel-title">选择规则书</view>
       <view class="muted rulebook-hint">规则书决定属性模板和素材范围，选完才进入车卡流程，它本身不算一步。</view>
 
@@ -469,6 +473,7 @@ const draft = ref<CreateDraft>(emptyDraft())
 /** 升级模式：从哪张卡升上来（空 = 车新卡）；流程和排版与车卡完全同一套 */
 const upgradeId = ref('')
 const upgradeCard = ref<CharacterDetail | null>(null)
+const upgradeLoadError = ref('')
 const isUpgrade = computed(() => Boolean(upgradeId.value))
 const systems = ref<GameSystem[]>([])
 const steps = ref<CreationStep[]>([])
@@ -1432,6 +1437,7 @@ onUnload(() => {
 
 onLoad((options?: Record<string, string>) => {
   upgradeId.value = options?.upgrade ?? ''
+  if (isUpgrade.value) uni.setNavigationBarTitle({ title: '升级' })
   void init()
   // #ifdef H5
   window.addEventListener('resize', measureStepper)
@@ -1759,14 +1765,12 @@ async function initUpgrade(): Promise<void> {
 
   const card = await request<CharacterDetail>({ url: `/api/characters/${upgradeId.value}` }).catch(() => null)
   if (!card) {
-    toast('读不到这张卡')
-    uni.navigateBack()
+    leaveUnavailableUpgrade('读不到这张卡')
     return
   }
 
   if (card.level >= 20) {
-    toast('已经 20 级了，不能再升')
-    uni.navigateBack()
+    leaveUnavailableUpgrade('已经 20 级了，不能再升')
     return
   }
 
@@ -1819,6 +1823,16 @@ async function initUpgrade(): Promise<void> {
   if (currentStep.value?.kind === 'equipment') {
     void ensureEquipmentData()
   }
+}
+
+function leaveUnavailableUpgrade(message: string): void {
+  if (getCurrentPages().length <= 1) {
+    upgradeLoadError.value = message
+    return
+  }
+
+  toast(message)
+  uni.navigateBack({ fail: () => { upgradeLoadError.value = message } })
 }
 
 /** 升级时读职业表：需要知道哪几级有「属性值提升」（不同职业不一样）。 */
