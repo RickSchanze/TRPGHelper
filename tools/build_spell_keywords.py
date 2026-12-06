@@ -75,8 +75,8 @@ def strip_brackets(text: str) -> str:
 
 
 def make_summary(spell: dict) -> str:
-    # 取第一句够长的，避免「仪式可施」这种开头
-    parts = [part.strip() for part in re.split(r"[。；]", spell["description"]) if part.strip()]
+    description = spell["description"].removeprefix("可以作为仪式法术使用").lstrip("。，；、 ")
+    parts = [part.strip() for part in re.split(r"[。；]", description) if part.strip()]
     first = next((part for part in parts if len(part) >= 10), parts[0] if parts else "")
     first = strip_brackets(first).strip()
     label = LEVEL_LABEL.get(spell["level"], f"{spell['level']} 环")
@@ -96,9 +96,9 @@ def make_content(spell: dict) -> str:
         spell["duration"],
     ]
     if spell.get("ritual"):
-        parts.append("可仪式")
-    if spell.get("concentration"):
-        parts.append("需专注")
+        parts.append("可以作为仪式法术使用")
+    if spell.get("concentration") and "专注" not in spell["duration"]:
+        parts.append("需要维持专注")
     head = "｜".join(part for part in parts if part)
     # 第一行是施法数据，第二行起是效果；弹窗里按 pre-line 渲染换行
     return f"{head}\n{spell['description']}"

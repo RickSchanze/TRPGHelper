@@ -19,56 +19,37 @@
     </view>
 
     <view class="actions">
-      <view class="action action-primary" @tap="goUpgrade">升级</view>
+      <view v-if="card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
-    <view class="section">
+    <view v-if="numbers.attributes.length" class="section">
       <view class="section-title">属性</view>
-      <view v-if="card.sheet.attributes.length === 0" class="muted">还没有属性。</view>
-      <view class="attr-grid">
-        <view v-for="attribute in card.sheet.attributes" :key="attribute.key" class="attr">
-          <view class="attr-value">{{ attribute.value }}</view>
-          <view class="attr-label muted">
-            <KeywordText :text="attribute.label" />
-          </view>
-          <view v-if="attribute.formula" class="attr-formula muted">
-            <KeywordText :text="attribute.formula" />
-          </view>
-        </view>
-      </view>
+      <SheetNumbers :numbers="numbers.attributes" @inspect="showNumberSource" />
     </view>
 
-    <view v-if="card.sheet.skills.length > 0" class="section">
+    <view v-if="numbers.skills.length" class="section">
       <view class="section-title">技能</view>
-      <view v-for="skill in card.sheet.skills" :key="skill.name" class="skill">
-        <KeywordText :text="skill.name" />
-        <text class="muted">{{ skill.value }}{{ skill.note ? ` · ${skill.note}` : '' }}</text>
-      </view>
+      <SheetNumbers :numbers="numbers.skills" @inspect="showNumberSource" />
     </view>
 
-    <view v-if="combat" class="section">
+    <view v-if="numbers.combat.length || numbers.saves.length" class="section">
       <view class="section-title">战斗</view>
-      <view class="stat-row">
-        <view class="stat"><view class="stat-value">{{ combat.hitPoints }}</view><view class="muted stat-label">生命上限</view></view>
-        <view class="stat"><view class="stat-value">{{ combat.armorClass }}</view><view class="muted stat-label">AC</view></view>
-        <view class="stat"><view class="stat-value">{{ signed(combat.initiative) }}</view><view class="muted stat-label">先攻</view></view>
-        <view class="stat"><view class="stat-value">{{ combat.speed }}</view><view class="muted stat-label">速度</view></view>
-        <view class="stat"><view class="stat-value">{{ signed(combat.proficiencyBonus) }}</view><view class="muted stat-label">熟练</view></view>
-        <view class="stat"><view class="stat-value">{{ combat.passivePerception }}</view><view class="muted stat-label">被动察觉</view></view>
-      </view>
-      <view v-if="savingThrowEntries.length" class="detail-row">
-        <text class="muted">豁免</text>
-        <text>{{ savingThrowEntries.map(([name, value]) => `${name} ${signed(value)}`).join(' · ') }}</text>
-      </view>
+      <SheetNumbers v-if="numbers.combat.length" :numbers="numbers.combat" @inspect="showNumberSource" />
+      <template v-if="numbers.saves.length">
+        <view class="section-subtitle">豁免</view>
+        <SheetNumbers :numbers="numbers.saves" @inspect="showNumberSource" />
+      </template>
     </view>
 
-    <view v-for="actionSection in actionSections" :key="actionSection.key" class="section">
-      <view class="section-title">{{ actionSection.title }}</view>
-      <view class="action-names">
-        <view v-for="item in actionSection.items" :key="item.name" class="action-name">
-          <KeywordText :text="'[' + item.name + ']'" />
-          <text v-if="item.from" class="muted action-from">{{ item.from }}</text>
+    <view v-if="availableActions.length" class="section">
+      <view class="section-title">可用行动</view>
+      <view v-for="group in availableActions" :key="group.key" class="card-action-group">
+        <view class="card-action-label">{{ group.label }}</view>
+        <view class="card-action-list">
+          <button v-for="item in group.actions" :key="item.name" class="card-action-button" @tap="showAction(item)">
+            {{ item.name }}
+          </button>
         </view>
       </view>
     </view>
@@ -123,11 +104,10 @@
       </view>
     </view>
 
-    <view v-if="card.sheet.equipment.length" class="section">
-      <view class="section-title">装备</view>
-      <view v-for="item in card.sheet.equipment" :key="item.name" class="detail-row">
-        <text>{{ item.name }} ×{{ item.quantity }}</text><text class="muted">{{ item.note }}</text>
-      </view>
+    <view v-if="card.systemCode === 'dnd5e' || numbers.equipment.length" class="section">
+      <view class="section-title">装备栏</view>
+      <EquipmentPanel v-if="card.systemCode === 'dnd5e'" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" />
+      <SheetNumbers v-else :numbers="numbers.equipment" @inspect="showNumberSource" />
     </view>
 
     <view v-if="spellGroups.length" class="section">
@@ -135,11 +115,18 @@
       <view v-for="group in spellGroups" :key="group.label" class="spell-group">
         <view class="spell-level muted">{{ group.label }}</view>
         <view class="spell-items">
-          <view v-for="spell in group.spells" :key="spell.name + '-' + group.label" class="spell-item">
-            <KeywordText :text="'[' + spell.name + ']'" />
+          <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
+            <button class="spell-button" @tap="openSpell(spell)">{{ spell.name }}</button>
             <text v-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
           </view>
         </view>
+      </view>
+    </view>
+
+    <view v-if="featEntries.length" class="section">
+      <view class="section-title">专长</view>
+      <view v-for="entry in featEntries" :key="entry.title" class="detail-row">
+        <text>{{ entry.title }}</text><text class="muted">{{ entry.description }}</text>
       </view>
     </view>
 
@@ -150,9 +137,8 @@
       </view>
     </view>
 
-    <view class="section">
+    <view v-if="card.logs.length" class="section">
       <view class="section-title">记录</view>
-      <view v-if="card.logs.length === 0" class="muted">还没有记录。</view>
       <view v-for="log in card.logs" :key="log.id" class="log">
         <view class="log-head">
           <text class="log-action">{{ log.actionLabel }}</text>
@@ -164,6 +150,24 @@
       </view>
     </view>
 
+    <SpellCastModal
+      v-if="selectedSpell"
+      :key="selectedSpell.name + '-' + selectedSpell.note"
+      :card="card"
+      :known="selectedSpell"
+      :spell="selectedSpellInfo"
+      :description="selectedSpellDescription"
+      @close="selectedSpell = null"
+    />
+    <WeaponAttackModal
+      v-if="selectedWeapon"
+      :key="selectedWeapon.item.name"
+      :card="card"
+      :item="selectedWeapon.item"
+      :weapon="selectedWeapon.weapon"
+      :shield-equipped="shieldEquipped"
+      @close="selectedWeapon = null"
+    />
     <KeywordModal />
   </view>
 
@@ -176,93 +180,103 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { request } from '../../api/http'
-import type { CharacterDetail } from '../../api/types'
+import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
+import { findKeyword, openKeyword } from '../../stores/keywords'
+import { actionSpellNames, cardActionGroups, catalogSpellName, type CardAction } from '../../utils/cardActions'
+import { careerChoiceLabel, splitCareerPicks } from '../../utils/careerChoices'
+import { equipmentArmor, type Weapon } from '../../utils/dndEquipment'
+import { feats, featTitle, readFeats } from '../../utils/feats'
 import { formatDateTime } from '../../utils/format'
+import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
+import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
+import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'
+import SpellCastModal from '../../components/SpellCastModal/SpellCastModal.vue'
+import WeaponAttackModal from '../../components/WeaponAttackModal/WeaponAttackModal.vue'
 
 const card = ref<CharacterDetail | null>(null)
 const cardId = ref('')
+const equipmentCatalog = ref<EquipmentResponse>()
+const selectedWeapon = ref<{ item: SheetEquipmentItem; weapon: Weapon } | null>(null)
+const shieldEquipped = computed(() => card.value?.sheet.equipment.some(item =>
+  equipmentArmor(item.name, equipmentCatalog.value?.armor)?.type === '盾牌' && /^AC\s*\+\s*\d/i.test(item.note ?? '')) ?? false)
 
-function signed(value: number): string {
-  return value >= 0 ? `+${value}` : String(value)
+function openWeapon(item: SheetEquipmentItem, weapon: Weapon): void {
+  selectedWeapon.value = { item, weapon }
 }
 
-const combat = computed(() => {
-  const value = card.value?.sheet.combat
-  return value && value.hitPoints > 0 ? value : null
+async function loadEquipmentCatalog(): Promise<void> {
+  if (equipmentCatalog.value) return
+  try {
+    equipmentCatalog.value = await request<EquipmentResponse>({ url: '/api/generator/equipment?systemCode=dnd5e', auth: false, silent: true })
+  } catch {
+    // Standard equipment is available even before the optional campaign catalog loads.
+  }
+}
+
+const actionSpells = ref<SpellOption[]>([])
+const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
+const selectedSpell = ref<SheetSpell | null>(null)
+const selectedSpellInfo = computed(() => {
+  const name = selectedSpell.value?.name
+  return name ? actionSpells.value.find(spell => spell.name === catalogSpellName(name)) : undefined
+})
+const selectedSpellDescription = computed(() => {
+  const name = selectedSpell.value?.name
+  if (!name) return ''
+  return selectedSpellInfo.value?.description || findKeyword(name)?.content || findKeyword(catalogSpellName(name))?.content || ''
 })
 
-const savingThrowEntries = computed(() => Object.entries(combat.value?.savingThrows ?? {}))
+function openSpell(spell: SheetSpell): void {
+  if (card.value?.systemCode === 'dnd5e') {
+    selectedSpell.value = spell
+  } else {
+    openKeyword(spell.name)
+  }
+}
+
+function showAction(action: CardAction): void {
+  if (action.spell) {
+    openSpell(action.spell)
+    return
+  }
+  const keyword = findKeyword(action.name)
+  const feat = feats.find(item => item.name === action.name)
+  const key = `行动 · ${action.name}`
+  const details = action.description || keyword?.content || feat?.description || ''
+  if (details) {
+    openKeyword(key, { key, title: action.name, summary: action.from ?? '', content: details })
+  } else {
+    openKeyword(action.name)
+  }
+}
+
+const numbers = computed(() => card.value ? sheetNumbers(card.value.sheet)
+  : { attributes: [], skills: [], combat: [], saves: [], equipment: [] })
+
+function showNumberSource(number: SheetNumber): void {
+  const key = `数值来源 · ${number.key}`
+  openKeyword(key, {
+    key,
+    title: number.label,
+    summary: `数值 ${number.display}`,
+    content: number.sources.join('\n'),
+  })
+}
 
 const FEATURE_LABELS: Record<string, string> = {
   fightingStyle: '战斗风格',
+  circleLand: '结社地形',
+  additionalFightingStyle: '额外战斗风格',
+  favoredEnemy6: '宿敌（6 级）',
+  favoredEnemy14: '宿敌（14 级）',
+  naturalExplorer6: '自然探索者（6 级）',
+  naturalExplorer10: '自然探索者（10 级）',
   favoredEnemy: '宿敌',
   naturalExplorer: '自然探索者',
 }
-
-/**
- * 通用动作分卡，只列名字（词条化）：动作 / 移动 / 附赠动作 / 反应（5E 动作经济）。
- * 5E 的跳跃属于移动，不占动作或附赠动作，所以放在「移动」卡里。
- * 附赠动作把各职业特性与常见 1-2 环附赠动作法术列成参考（2014 规则）。
- */
-const actionSections = [
-  {
-    key: 'action',
-    title: '动作',
-    items: [
-      { name: '攻击' },
-      { name: '施法' },
-      { name: '疾走' },
-      { name: '撤离' },
-      { name: '回避' },
-      { name: '协助' },
-      { name: '躲藏' },
-      { name: '预备' },
-      { name: '搜索' },
-      { name: '使用物件' },
-      { name: '推撞' },
-      { name: '擒抱' },
-    ],
-  },
-  {
-    key: 'move',
-    title: '移动',
-    items: [
-      { name: '行走' },
-      { name: '跳跃' },
-      { name: '攀爬' },
-      { name: '游泳' },
-      { name: '匍匐' },
-      { name: '起立' },
-    ],
-  },
-  {
-    key: 'bonus',
-    title: '附赠动作',
-    items: [
-      { name: '双武器战斗', from: '通用' },
-      { name: '回气', from: '战士 1' },
-      { name: '吟游激励', from: '吟游诗人 1' },
-      { name: '武艺', from: '武僧 1' },
-      { name: '疾风连击', from: '武僧 2' },
-      { name: '灵巧动作', from: '游荡者 2' },
-      { name: '超魔法', from: '术士 3' },
-      { name: '庇护术', from: '法术 1 环' },
-      { name: '治愈真言', from: '法术 1 环' },
-      { name: '神恩', from: '法术 1 环' },
-      { name: '猎人印记', from: '法术 1 环' },
-      { name: '脆弱诅咒', from: '法术 1 环' },
-      { name: '迷踪步', from: '法术 2 环' },
-    ],
-  },
-  {
-    key: 'reaction',
-    title: '反应',
-    items: [{ name: '借机攻击' }],
-  },
-]
 
 /** 法术：按环阶分组，每个法术单独一行（左对齐） */
 const spellGroups = computed(() => {
@@ -271,10 +285,10 @@ const spellGroups = computed(() => {
     return []
   }
 
-  const groups = new Map<number, Array<{ name: string; note?: string | null }>>()
+  const groups = new Map<number, SheetSpell[]>()
   for (const spell of spells) {
     const list = groups.get(spell.level) ?? []
-    list.push({ name: spell.name, note: spell.note })
+    list.push(spell)
     groups.set(spell.level, list)
   }
 
@@ -287,10 +301,16 @@ const spellGroups = computed(() => {
     }))
 })
 
+const savedFeats = computed(() => readFeats(card.value?.sheet.featureChoices))
+const featEntries = computed(() => savedFeats.value.map(selection => ({
+  title: featTitle(selection),
+  description: feats.find(feat => feat.id === selection.id)?.description,
+})))
+
 const featureEntries = computed(() =>
-  Object.entries(card.value?.sheet.featureChoices ?? {}).map(([key, value]) => ({
-    label: FEATURE_LABELS[key] ?? key,
-    value,
+  Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) => !key.startsWith('feat:') && value?.trim()).map(([key, value]) => ({
+    label: FEATURE_LABELS[key] ?? careerChoiceLabel(key) ?? key,
+    value: splitCareerPicks(value).join('、'),
   })),
 )
 
@@ -315,6 +335,8 @@ const hasDescription = computed(() => {
 
   return Boolean(
     sheet.backgroundName ||
+      sheet.backgroundFeatureName ||
+      card.value?.age ||
       sheet.gender ||
       sheet.height ||
       sheet.weight ||
@@ -340,9 +362,30 @@ async function load(): Promise<void> {
   }
 
   try {
-    card.value = await request<CharacterDetail>({ url: `/api/characters/${cardId.value}` })
+    const detail = await request<CharacterDetail>({ url: `/api/characters/${cardId.value}` })
+    card.value = detail
+    actionSpells.value = []
+    if (detail.systemCode === 'dnd5e') {
+      void loadActionSpells(detail)
+      if (detail.sheet.equipment.length) void loadEquipmentCatalog()
+    }
   } catch {
     // ignore
+  }
+}
+
+async function loadActionSpells(detail: CharacterDetail): Promise<void> {
+  const names = actionSpellNames(detail)
+  if (!names.length) return
+
+  const query = names.map(name => `name=${encodeURIComponent(name)}`).join('&')
+  const spells = await request<SpellOption[]>({
+    url: `/api/generator/spells?systemCode=dnd5e&${query}`,
+    auth: false,
+    silent: true,
+  }).catch(() => [])
+  if (card.value?.id === detail.id && card.value.updatedAt === detail.updatedAt) {
+    actionSpells.value = spells
   }
 }
 
@@ -466,51 +509,11 @@ onShow(() => {
   margin-bottom: 16rpx;
 }
 
-.attr-grid {
-  display: flex;
-  flex-wrap: wrap;
-}
-
-.attr {
-  width: 33.33%;
-  text-align: center;
-  padding: 16rpx 0;
-}
-
-.attr-value {
-  font-size: 44rpx;
+.section-subtitle {
+  margin: 16rpx 0 6rpx;
+  padding-top: 16rpx;
+  border-top: 1px solid $trpg-line;
   font-weight: 600;
-  color: $trpg-accent-deep;
-}
-
-.attr-label {
-  font-size: 22rpx;
-}
-
-.attr-formula {
-  font-size: 18rpx;
-}
-
-.stat-row {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 4rpx;
-}
-
-.stat {
-  width: 33.33%;
-  padding: 10rpx 0;
-  text-align: center;
-}
-
-.stat-value {
-  font-size: 40rpx;
-  font-weight: 600;
-  color: $trpg-accent-deep;
-}
-
-.stat-label {
-  font-size: 20rpx;
 }
 
 .spell-group {
@@ -539,24 +542,64 @@ onShow(() => {
   line-height: 1.7;
 }
 
+.spell-button {
+  display: inline-block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: $trpg-accent-deep;
+  background: transparent;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.spell-button::after { border: 0; }
+
 .spell-note {
   font-size: 20rpx;
 }
 
-.action-names {
+.card-action-group {
+  padding: 12rpx 0;
+}
+
+.card-action-group + .card-action-group {
+  border-top: 1px solid $trpg-line;
+}
+
+.card-action-label {
+  margin-bottom: 8rpx;
+  color: $trpg-muted;
+  font-size: 22rpx;
+}
+
+.card-action-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 10rpx 24rpx;
+  gap: 8rpx 16rpx;
 }
 
-.action-name {
-  font-size: 24rpx;
-  line-height: 1.7;
+.card-action-button {
+  margin: 0;
+  padding: 2rpx 14rpx;
+  border: 1px solid $trpg-line;
+  border-radius: 999rpx;
+  background: transparent;
+  color: $trpg-accent-deep;
+  font-size: 23rpx;
+  line-height: 1.65;
+  cursor: pointer;
 }
 
-.action-from {
-  margin-left: 6rpx;
-  font-size: 18rpx;
+.card-action-button::after {
+  border: 0;
+}
+
+.card-action-button:hover {
+  border-color: $trpg-accent;
 }
 
 .detail-row {
@@ -572,18 +615,11 @@ onShow(() => {
   border-bottom: none;
 }
 
-.skill,
 .log {
   padding: 16rpx 0;
   border-bottom: 2rpx solid $trpg-line;
 }
 
-.skill {
-  display: flex;
-  justify-content: space-between;
-}
-
-.skill:last-child,
 .log:last-child {
   border-bottom: none;
 }
@@ -655,34 +691,13 @@ onShow(() => {
     margin-bottom: 14px;
   }
 
-  .attr {
-    width: 20%;
-    padding: 14px 0;
+  .card-action-label {
+    font-size: 13px;
   }
 
-  .attr-value {
-    font-size: 30px;
-  }
-
-  .attr-label {
-    font-size: 12px;
-  }
-
-  .attr-formula {
-    font-size: 11px;
-  }
-
-  .stat {
-    width: 16.66%;
-    padding: 8px 0;
-  }
-
-  .stat-value {
-    font-size: 24px;
-  }
-
-  .stat-label {
-    font-size: 12px;
+  .card-action-button {
+    padding: 3px 10px;
+    font-size: 13px;
   }
 
   .detail-row {
@@ -709,20 +724,6 @@ onShow(() => {
     font-size: 12px;
   }
 
-  .action-names {
-    gap: 6px 20px;
-  }
-
-  .action-name {
-    font-size: 13px;
-  }
-
-  .action-from {
-    margin-left: 4px;
-    font-size: 11px;
-  }
-
-  .skill,
   .log {
     padding: 12px 0;
     border-bottom-width: 1px;

@@ -395,7 +395,7 @@ export interface AlignmentOption {
   accent?: string
 }
 
-/** 子职选项（圣武士的三个神圣誓约等）。 */
+/** 子职选项（圣武士的三个神圣誓言等）。 */
 export interface SubclassOption {
   code: string
   name: string

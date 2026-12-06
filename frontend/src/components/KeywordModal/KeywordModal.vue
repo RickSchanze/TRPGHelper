@@ -1,5 +1,5 @@
 <template>
-  <view v-if="cards.length" class="kw-mask" @tap="handleClose">
+  <view v-if="cards.length" class="kw-mask popup-mask" :class="{ 'popup-leaving': closingStack }" @tap="handleClose">
     <view class="kw-wrap" @tap.stop>
       <view class="kw-stage">
         <view
@@ -11,7 +11,7 @@
         >
           <view
             class="kw-card-inner"
-            :class="{ 'is-top': card.isTop, 'is-closing': closingId === card.id }"
+            :class="{ 'popup-panel': card.isTop, 'popup-item-leaving': closingId === card.id }"
           >
             <view class="kw-head">
               <text class="kw-title">{{ card.title }}</text>
@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onScopeDispose, ref } from 'vue'
 import KeywordText from '../KeywordText/KeywordText.vue'
 import {
   closeAllKeywords,
@@ -54,12 +54,17 @@ import {
   keywordStack,
 } from '../../stores/keywords'
 import { resolveMediaUrl } from '../../utils/media'
+import { popupExitDelay } from '../../utils/popupMotion'
+import { formatRuleCopy } from '../../utils/format'
 
 /** 最多同时展示 10 层窗口，再深也只保留最近的 10 个。 */
 const MAX_LAYERS = 10
 
 const closingId = ref<number | null>(null)
+const closingStack = ref(false)
 const failedImages = ref<Set<number>>(new Set())
+let exitTimer: ReturnType<typeof setTimeout> | undefined
+onScopeDispose(() => clearTimeout(exitTimer))
 
 function onImageError(id: number): void {
   const next = new Set(failedImages.value)
@@ -86,15 +91,15 @@ const cards = computed<CardView[]>(() => {
   const last = items.length - 1
 
   return items.map((item, index) => {
-    const entry = findKeyword(item.key)
+    const entry = findKeyword(item.key) ?? item.fallback
     const depth = last - index
 
     return {
       id: item.id,
       key: item.key,
       title: entry?.title || item.key,
-      summary: entry?.summary || '',
-      content: entry?.content || '',
+      summary: formatRuleCopy(entry?.summary),
+      content: formatRuleCopy(entry?.content),
       imageUrl: resolveMediaUrl(entry?.imageUrl),
       depth,
       isTop: depth === 0,
@@ -126,35 +131,24 @@ function cardStyle(card: CardView): Record<string, string> {
   }
 }
 
-function finishClose(action: () => void): void {
-  const top = cards.value.find((card) => card.isTop)
-  if (!top) {
-    action()
-    return
-  }
+function finishClose(all: boolean): void {
+  const top = keywordStack.items[keywordStack.items.length - 1]
+  if (closingId.value !== null || !top) return
 
   closingId.value = top.id
-  setTimeout(() => {
+  closingStack.value = all || stackDepth.value === 1
+  exitTimer = setTimeout(() => {
+    if (keywordStack.items[keywordStack.items.length - 1]?.id === top.id) {
+      if (all) closeAllKeywords()
+      else closeKeyword()
+    }
     closingId.value = null
-    action()
-  }, 150)
+    closingStack.value = false
+  }, popupExitDelay())
 }
 
-function handleClose(): void {
-  if (closingId.value !== null) {
-    return
-  }
-
-  finishClose(closeKeyword)
-}
-
-function handleCloseAll(): void {
-  if (closingId.value !== null) {
-    return
-  }
-
-  finishClose(closeAllKeywords)
-}
+function handleClose(): void { finishClose(false) }
+function handleCloseAll(): void { finishClose(true) }
 </script>
 
 <style lang="scss" scoped>
@@ -171,7 +165,6 @@ function handleCloseAll(): void {
   box-sizing: border-box;
   padding: 20px;
   background: rgba(30, 23, 18, 0.55);
-  animation: kw-fade 0.16s ease-out;
 }
 
 .kw-wrap {
@@ -213,13 +206,8 @@ function handleCloseAll(): void {
   box-shadow: 0 10px 26px rgba(30, 23, 18, 0.18);
 }
 
-/* 新的窗口从后面「弹」到前面 */
-.kw-card-inner.is-top {
-  animation: kw-pop-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.15);
-}
-
-.kw-card-inner.is-closing {
-  animation: kw-pop-out 0.15s ease forwards;
+@media (prefers-reduced-motion: reduce) {
+  .kw-card { transition-duration: 1ms; }
 }
 
 .kw-head {
@@ -324,32 +312,4 @@ function handleCloseAll(): void {
   text-align: center;
 }
 
-@keyframes kw-pop-in {
-  from {
-    opacity: 0.4;
-    transform: scale(0.92);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes kw-pop-out {
-  to {
-    opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
-@keyframes kw-fade {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
 </style>

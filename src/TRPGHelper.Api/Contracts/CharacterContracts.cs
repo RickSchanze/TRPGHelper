@@ -120,7 +120,8 @@ public sealed record UpdateCharacterRequest(
     string? PortraitUrl,
     CharacterSheetDto? Sheet,
     bool? IsFavorite,
-    int? Level);
+    int? Level,
+    DateTimeOffset? ExpectedUpdatedAt = null);
 
 public sealed record AddNoteRequest(string Note);
 

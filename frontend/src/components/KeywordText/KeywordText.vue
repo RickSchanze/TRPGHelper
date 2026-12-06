@@ -3,7 +3,7 @@
     <template v-for="(segment, index) in segments" :key="index">
       <text v-if="!segment.keyword">{{ segment.text }}</text>
       <text
-        v-else-if="keywordState.ready && hasKeyword(segment.text)"
+        v-else-if="hasKeyword(segment.text)"
         class="keyword"
         @tap="onKeywordTap(segment.text, $event)"
       >{{ segment.text }}</text>

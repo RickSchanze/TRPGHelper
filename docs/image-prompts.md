@@ -8,7 +8,7 @@
 >
 > 2026-11-28（游侠）：职业图 `static/classes/ranger-forest.jpg`（走路持弓姿势，seed 20261129）、猎人 `ranger-hunter.jpg`
 > （seed 20261131）、驯兽师 `ranger-beast-master.jpg`（seed 20261132），同样是电影剧照风格；子职内容按 5E 不全书
-> 写进 `data/子职.xlsx`（猎人 3/7/11/15 级分别选猎物 / 防守战术 / 多重攻击 / 高效猎人防御；驯兽师为游侠伴侣 / 特殊训练 /
+> 写进 `data/子职.xlsx`（猎人 3/7/11/15 级分别选猎物 / 防守战术 / 多重攻击 / 高效猎人防术；驯兽师为游侠伴侣 / 特殊训练 /
 > 兽性狂怒 / 法术共享）。职业图特意换了文件名，避免浏览器拿旧缓存。
 >
 > 2026-11-28（战士）：职业图 `static/classes/fighter-warrior.jpg`（挥剑冲锋，seed 20261128）、勇士 `fighter-champion.jpg`

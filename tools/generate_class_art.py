@@ -271,7 +271,7 @@ ZIMAGE_PROMPTS: dict[str, str] = {
         "vine-wrapped longsword, leaves and fireflies swirling around him, green-gold sunbeams through "
         "the canopy, dynamic action pose, low camera angle, realistic textures, ultra detailed."
     ),
-    # ---- 野蛮人（职业卡 + 两条原初之道） ----
+    # ---- 野蛮人（职业卡 + 两条原初道途） ----
     "barbarian": (
         "A cinematic film still of a towering barbarian warrior in his thirties, bare muscular arms, "
         "fur-and-hide armor over a studded leather harness, blue tribal war paint across his face, "
@@ -400,7 +400,7 @@ ZIMAGE_PROMPTS: dict[str, str] = {
         "colorful sparks and distorted light burst around her, a startled laugh, a tavern bending at the "
         "edges, prismatic ribbons of magic, realistic textures, ultra detailed."
     ),
-    # ---- 邪术师 ----
+    # ---- 魔契师 ----
     "warlock": (
         "A cinematic film still of a warlock in a long dark coat with a rune-carved amulet, one hand "
         "thrust forward unleashing crackling eldritch energy, faint otherworldly eyes in the air behind "

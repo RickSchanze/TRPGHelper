@@ -7,8 +7,7 @@
             <button
               v-if="!isUpgrade"
               class="btn attr-roll"
-              hover-class="btn-pressed"
-              hover-stay-time="80"
+              hover-class="none"
               :disabled="attributeRolling"
               @tap="rollAttributeValues"
             >
@@ -20,13 +19,7 @@
 
           <!-- 升级：属性只读；只有职业表标了「属性值提升」的等级才能加值（一项 +2 / 两项各 +1，上限 20） -->
           <template v-else-if="isUpgrade">
-            <view class="muted option-hint">
-              升级沿用原卡属性，不能重投或手改。
-              <template v-if="isAsiLevel">第 {{ upgradeTargetLevel }} 级可以提升属性值：一项 +2，或两项各 +1（上限 20）。</template>
-              <template v-else>属性值提升只出现在职业表标出的等级。</template>
-            </view>
-
-            <view class="attr-grid">
+            <view v-if="isAsiLevel" class="attr-grid">
               <view
                 v-for="row in attributeRows"
                 :key="row.key"
@@ -46,7 +39,7 @@
 
             <view v-if="isAsiLevel" class="attr-choice">
               <view class="attr-choice-title">属性值提升（第 {{ upgradeTargetLevel }} 级）</view>
-              <view class="attr-choice-hint muted">一项 +2，或两项各 +1；不能超过 20。</view>
+
 
               <view class="attr-choice-row">
                 <text class="attr-chip-label">方式</text>
@@ -65,10 +58,13 @@
                   >
                     两项 +1
                   </view>
+                  <view v-if="availableFeats.length" class="attr-chip" :class="{ 'attr-chip-on': asiMode === 'feat' }" @tap="setAsiMode('feat')">
+                    选择专长
+                  </view>
                 </view>
               </view>
 
-              <view class="attr-choice-row">
+              <view v-if="asiMode !== 'feat'" class="attr-choice-row">
                 <text class="attr-chip-label">{{ asiMode === 'plus2' ? '+2' : '+1' }}</text>
                 <view class="attr-chips">
                   <view
@@ -86,9 +82,34 @@
                 </view>
               </view>
 
-              <view class="attr-choice-hint muted">
+              <view v-if="asiMode !== 'feat'" class="attr-choice-hint muted">
                 已选：{{ asiSummary || '还没有选' }}
                 <template v-if="asiMode === 'plus1x2'">（{{ asiPlus1.length }} / 2）</template>
+              </view>
+              <view v-if="asiMode === 'feat'" class="feature-block">
+                <view class="skill-grid">
+                  <view v-for="feat in availableFeats" :key="feat.id" class="skill-chip"
+                    :class="{ 'skill-chosen': selectedFeat?.id === feat.id }"
+                    @tap="pickFeat(feat.id)">
+                    <text>{{ feat.name }}</text>
+                  </view>
+                </view>
+                <view v-if="selectedFeat" class="feature-block">
+                  <view class="bg-section-title">{{ selectedFeat.name }}</view>
+                  <view class="option-hint">{{ selectedFeat.description }}</view>
+                  <view v-if="featCatalogLoading" class="muted option-hint">正在读取专长法术…</view>
+                  <view v-else-if="featCatalogError" class="load-error" @tap="loadFeatSpells">法术加载失败，点此重试</view>
+                  <view v-for="group in featChoiceGroups" :key="group.key" class="feature-group">
+                    <view class="bg-section-title">{{ group.title }} · 选 {{ group.count }} 项</view>
+                    <view class="skill-grid">
+                      <view v-for="option in group.options" :key="option.value" class="skill-chip"
+                        :class="{ 'skill-chosen': featSelection.choices[group.key]?.includes(option.value) }"
+                        @tap="pickFeatOption(group.key, option.value)">
+                        {{ option.label }}
+                      </view>
+                    </view>
+                  </view>
+                </view>
               </view>
             </view>
 
@@ -141,11 +162,6 @@
           </template>
 
           <template v-else>
-            <view v-if="attributeRolling" class="muted attr-rolling">正在投掷…</view>
-            <view v-else-if="attributeError" class="load-error" @tap="rollAttributeValues">
-              <text class="muted">投掷失败，点这里重试</text>
-            </view>
-
             <view class="attr-grid">
               <view
                 v-for="row in attributeRows"
@@ -167,6 +183,10 @@
                   />
                 </view>
               </view>
+            </view>
+
+            <view v-if="attributeError" class="load-error" @tap="rollAttributeValues">
+              <text class="muted">投掷失败，点这里重试</text>
             </view>
 
             <!-- 半精灵这类「任选两项 +1」 -->
@@ -297,6 +317,15 @@ const {
   hpMode,
   hpPending,
   isAsiLevel,
+  featSelection,
+  availableFeats,
+  selectedFeat,
+  featChoiceGroups,
+  featCatalogLoading,
+  featCatalogError,
+  pickFeat,
+  pickFeatOption,
+  loadFeatSpells,
   isUpgrade,
   nextHitPoints,
   openAttributeSheet,

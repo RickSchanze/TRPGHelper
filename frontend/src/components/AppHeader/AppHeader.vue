@@ -9,7 +9,7 @@
       <view class="nav">
         <text class="nav-item" :class="{ 'nav-active': current === 'index' }" @tap="goIndex">卡库</text>
         <text class="nav-item" :class="{ 'nav-active': current === 'mine' }" @tap="goMine">我的</text>
-        <text class="nav-create" @tap="goCreate">＋ 车新卡</text>
+        <text class="nav-create" @tap="openCreateWizard">＋ 车新卡</text>
       </view>
     </view>
   </view>
@@ -18,7 +18,7 @@
 <script setup lang="ts">
 defineProps<{ current?: 'index' | 'mine' | 'create' | 'detail' }>()
 
-import { clearDraft } from '../../stores/createDraft'
+import { openCreateWizard } from '../../stores/createDraft'
 
 function goIndex(): void {
   uni.switchTab({ url: '/pages/index/index' })
@@ -28,11 +28,6 @@ function goMine(): void {
   uni.switchTab({ url: '/pages/mine/mine' })
 }
 
-function goCreate(): void {
-  // 每次点「车新卡」都从空白开始；同一次会话里靠本机草稿继续保留
-  clearDraft()
-  uni.navigateTo({ url: '/pages/create/create' })
-}
 </script>
 
 <style lang="scss">

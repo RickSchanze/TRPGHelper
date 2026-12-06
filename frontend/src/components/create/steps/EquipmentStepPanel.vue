@@ -5,7 +5,7 @@
           <!-- 升级模式：装备不改，只把原卡上的装备和战斗数值摊出来对照 -->
           <template v-if="isUpgrade">
             <view class="upgrade-hint muted">
-              升级不改装备：下面是这张卡原来记录的装备与战斗数值，升级后会原样保留。
+              下方显示原卡的装备和当前战斗数值。保存升级后，卡面会显示更新后的数值。
             </view>
             <view v-if="upgradeEquipment.length" class="equip-kit">
               <view
@@ -75,7 +75,7 @@
                   @tap="pickWeapon(weapon.id)"
                 >
                   <text>{{ weapon.name }}</text>
-                  <text class="skill-ability muted">{{ weapon.damage }}</text>
+                  <text class="equip-weapon-detail" @tap.stop="showWeapon(weapon)">详情</text>
                 </view>
               </view>
               <view class="equip-stats">
@@ -104,6 +104,9 @@
 
 <script setup lang="ts">
 import { computed, inject } from 'vue'
+import type { WeaponOption } from '../../../api/types'
+import { openKeyword } from '../../../stores/keywords'
+import { equipmentWeapon, weaponKeyword } from '../../../utils/dndEquipment'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 
 // 状态与处理函数都来自 create.vue（provide/inject），这里只做展示
@@ -136,4 +139,15 @@ const upgradeEquipment = computed<Array<{ name: string; quantity?: number; note?
 
 /** 升级时展示原卡的战斗数值，方便和升级后的计算对照。 */
 const upgradeCombat = computed(() => upgradeCard?.value?.sheet?.combat ?? null)
+
+function showWeapon(option: WeaponOption): void {
+  const weapon = equipmentWeapon({ name: option.name, quantity: 1, note: option.damage + ' ' + option.damageType }, [option])
+  if (!weapon) return
+  const key = `起始装备 · ${option.id}`
+  openKeyword(key, weaponKeyword(weapon, key, option.name))
+}
 </script>
+
+<style lang="scss" scoped>
+.equip-weapon-detail { color: $trpg-accent-deep; text-decoration: underline; }
+</style>

@@ -10,7 +10,7 @@
             @tap="toggleHouseRule"
           >
             <view class="house-rule-body">
-              <view class="house-rule-title">种族加值：任意两项 +2 / +1</view>
+              <view class="house-rule-title">房规 · 种族加值任选两项 +2 / +1</view>
               <view class="house-rule-hint muted">
                 开启后不采用各族的固定属性加值，所有种族都改为自选两项属性分别 +2 / +1。
               </view>

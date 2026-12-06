@@ -11,18 +11,18 @@
    "school": "变化",
    "castingTime": "1 个动作",
    "range": "30 尺",
-   "components": "语言、姿势",
-   "duration": "瞬间",
+   "components": "言语、姿势",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "在 30 尺内制造一处[自然]小现象：预报所在地未来 24 小时的天[气]、让花朵绽放或种子破壳、制造落叶与微风这类 5 尺内的无害效果、瞬间点亮或熄灭蜡烛与火把。一次施放只产生一种效应。"
+   "description": "在 30 尺内制造一处[自然]小现象：预报所在地未来 24 小时的天气、让花朵绽放或种子破壳、制造落叶与微风这类 5 尺内的无害效果、瞬间点亮或熄灭蜡烛与火把。一次施放只产生一种效应。"
   },
   {
    "name": "神导术",
    "school": "预言",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势",
+   "range": "触碰",
+   "components": "言语、姿势",
    "duration": "专注，至多 1 分钟",
    "ritual": false,
    "concentration": true,
@@ -32,31 +32,31 @@
    "name": "修复术",
    "school": "变化",
    "castingTime": "1 分钟",
-   "range": "触及",
-   "components": "语言、姿势、材料（两块天然磁石）",
-   "duration": "瞬间",
+   "range": "触碰",
+   "components": "言语、姿势、材料（两块天然磁石）",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "用 1 分钟修复触碰物件上任意方向不超过 1 尺的一处断裂或裂缝，例如断开的链条、裂成两半的钥匙或漏水的皮袋，修好后不留痕迹。它能修好魔法物品或[构装]的物理损伤，但不会恢复其上的魔法。"
+   "description": "用 1 分钟修复触碰物件上任意方向不超过 1 尺的一处断裂或裂缝，例如断开的链条、裂成两半的钥匙或漏水的皮袋，修好后不留痕迹。它能修好魔法物品或[构装生物]的物理损伤，但不会恢复其上的魔法。"
   },
   {
    "name": "毒气喷涌",
    "school": "咒法",
    "castingTime": "1 个动作",
    "range": "10 尺",
-   "components": "语言、姿势",
-   "duration": "瞬间",
+   "components": "言语、姿势",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "10 尺内一个你能看见的生物作[体质][豁免]，失败受 1d12 点[毒素伤害]。射程很近，但它是德鲁伊[戏法]里单发伤害最高的一项；5 级升为 2d12、11 级 3d12、17 级 4d12，不消耗[法术位]。"
+   "description": "10 尺内一个你能看见的生物进行[体质][豁免]，失败受 1d12 点[毒素伤害]。射程很近，但它是德鲁伊[戏法]里单发伤害最高的一项；5 级升为 2d12、11 级 3d12、17 级 4d12，不消耗[法术位]。"
   },
   {
    "name": "燃火术",
    "school": "咒法",
    "castingTime": "1 个动作",
    "range": "自身",
-   "components": "语言、姿势",
-   "duration": "10 分钟",
+   "components": "言语、姿势",
+   "duration": "10分钟",
    "ritual": false,
    "concentration": false,
    "description": "手中燃起不会伤到自己的火焰，持续 10 分钟，提供 10 尺明亮光照与其外 10 尺微光。可用[动作]把火焰掷向 30 尺内目标作远程[法术攻击]，命中受 1d8 点[火焰伤害]并结束法术；5 级起伤害逐级提升。"
@@ -65,8 +65,8 @@
    "name": "抵抗术",
    "school": "防护",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势、材料（一件微型斗篷）",
+   "range": "触碰",
+   "components": "言语、姿势、材料（一个微型钟表）",
    "duration": "专注，至多 1 分钟",
    "ritual": false,
    "concentration": true,
@@ -76,9 +76,9 @@
    "name": "橡棍术",
    "school": "变化",
    "castingTime": "1 个附赠动作",
-   "range": "触及",
-   "components": "语言、姿势、材料（一些槲寄生、一片三叶草叶，以及一根短棒或长棍）",
-   "duration": "1 分钟",
+   "range": "触碰",
+   "components": "言语、姿势、材料（一些槲寄生、一片三叶草叶子、以及一根短棒club或长棍quarterstaff）",
+   "duration": "一分钟",
    "ritual": false,
    "concentration": false,
    "description": "[附赠动作]触碰手中一根短棒或长棍，持续 1 分钟：用它近战攻击时可用[感知]代替[力量]作攻击与伤害掷骰，伤害骰变为 d8，原本非魔法的武器同时变为魔法武器。再次施放或松手即结束。"
@@ -88,8 +88,8 @@
    "school": "变化",
    "castingTime": "1 个动作",
    "range": "30 尺",
-   "components": "语言、姿势、材料（一根来自带刺植物的茎干）",
-   "duration": "瞬间",
+   "components": "言语、姿势、材料（一根来自带刺植物的茎干）",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
    "description": "对 30 尺内一个生物作近战[法术攻击]，命中受 1d6 点穿刺伤害；若目标[体型]为大型或更小，可把它朝你拉近至多 10 尺，用来把敌人拽离队友或拖进[困难地形]。5 级起伤害每级提升 1d6。"
@@ -98,10 +98,10 @@
  "spells1": [
   {
    "name": "化兽为友",
-   "school": "附魔",
+   "school": "惑控",
    "castingTime": "1 个动作",
    "range": "30 尺",
-   "components": "语言、姿势、材料（一点食物）",
+   "components": "言语、姿势、材料（一点食物）",
    "duration": "24 小时",
    "ritual": false,
    "concentration": false,
@@ -109,22 +109,22 @@
   },
   {
    "name": "魅惑类人",
-   "school": "附魔",
+   "school": "惑控",
    "castingTime": "1 个动作",
    "range": "30 尺",
-   "components": "语言、姿势",
+   "components": "言语、姿势",
    "duration": "1 小时",
    "ritual": false,
    "concentration": false,
-   "description": "30 尺内一个[类人]生物作[感知][豁免]，失败在 1 小时内被你[魅惑]，视你为友善的熟人。若你或同伴正在与它战斗，它豁免有优势；你或同伴伤害它即终止，法术结束后它会发觉曾被[施法]。[升环]每高一环多一个目标。"
+   "description": "30 尺内一个[类人]生物进行[感知][豁免]，失败在 1 小时内被你[魅惑]，视你为友善的熟人。若你或同伴正在与它战斗，它豁免有优势；你或同伴伤害它即终止，法术结束后它会发觉曾被[施法]。[升环]每高一环多一个目标。"
   },
   {
    "name": "造水/枯水术",
    "school": "变化",
    "castingTime": "1 个动作",
    "range": "30 尺",
-   "components": "语言、姿势、材料（造水用一滴水，毁水用一点沙）",
-   "duration": "瞬间",
+   "components": "言语、姿势、材料（造水为一滴水、枯水为一点谷物或沙子）",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
    "description": "30 尺内在打开的容器里造出 10 加仑清水，或让 30 尺立方区域降雨并浇灭无遮盖的火苗；也可反过来让容器中 10 加仑水枯竭，或驱散 30 尺立方的浓雾。[升环]每高一环多 10 加仑，或边长多 5 尺。"
@@ -133,63 +133,63 @@
    "name": "疗伤术",
    "school": "塑能",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势",
-   "duration": "瞬间",
+   "range": "触碰",
+   "components": "言语、姿势",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "触碰一个生物，回复 1d8 加[施法]属性调整值的[生命值]，对[亡灵]与[构装]无效。[升环]每高一环多回复 1d8。必须贴身施放，但不需要[专注]，救完人还能立刻继续行动。"
+   "description": "触碰一个生物，回复 1d8 加[施法]属性调整值的[生命值]，对[亡灵]与[构装生物]无效。[升环]每高一环多回复 1d8。必须贴身施放，但不需要[专注]，救完人还能立刻继续行动。"
   },
   {
    "name": "侦测魔法",
    "school": "预言",
    "castingTime": "1 个动作",
    "range": "自身",
-   "components": "语言、姿势",
+   "components": "言语、姿势",
    "duration": "专注，至多 10 分钟",
    "ritual": true,
    "concentration": true,
-   "description": "[仪式]可施。[专注]至多 10 分钟，[感知] 30 尺内的魔法存在；再用一个[动作]，可看到你能看见的魔法生物或物件周围微弱的灵光，并分辨其所属学派。1 尺石、1 寸金属或薄铅会阻挡感知。"
+   "description": "可以作为仪式法术使用。[专注]至多 10 分钟，[感知] 30 尺内的魔法存在；再用一个[动作]，可看到你能看见的魔法生物或物件周围微弱的灵光，并分辨其所属学派。1 尺石、1 寸金属或薄铅会阻挡感知。"
   },
   {
    "name": "侦测毒性和疾病",
    "school": "预言",
    "castingTime": "1 个动作",
    "range": "自身",
-   "components": "语言、姿势、材料（一片红豆杉叶）",
+   "components": "言语、姿势、材料（一片红豆杉叶）",
    "duration": "专注，至多 10 分钟",
    "ritual": true,
    "concentration": true,
-   "description": "[仪式]可施。[专注]至多 10 分钟，定位 30 尺内的毒素、有毒生物与疾病，并判断其具体类别。1 尺石、1 寸金属或薄铅会阻挡[感知]；它只指出位置与种类，不能解毒或治病。"
+   "description": "可以作为仪式法术使用。[专注]至多 10 分钟，定位 30 尺内的毒素、有毒生物与疾病，并判断其具体类别。1 尺石、1 寸金属或薄铅会阻挡[感知]；它只指出位置与种类，不能解毒或治病。"
   },
   {
    "name": "纠缠术",
    "school": "咒法",
    "castingTime": "1 个动作",
    "range": "90 尺",
-   "components": "语言、姿势",
+   "components": "言语、姿势",
    "duration": "专注，至多 1 分钟",
    "ritual": false,
    "concentration": true,
-   "description": "90 尺内以一点为源，长满藤蔓的 20 尺方形区域成为[困难地形]，[专注]至多 1 分钟。区域内生物作[力量]豁免，失败被[束缚]，可用[动作]作力量检定对抗你的法术豁免 DC 挣脱。[升环]每高一环边长多 5 尺。"
+   "description": "90 尺内以一点为源，长满藤蔓的 20 尺方形区域成为[困难地形]，[专注]至多 1 分钟。区域内生物进行[力量]豁免，失败被[束缚]，可用[动作]作力量检定对抗你的法术豁免 DC 挣脱。[升环]每高一环边长多 5 尺。"
   },
   {
    "name": "妖火",
    "school": "塑能",
    "castingTime": "1 个动作",
    "range": "60 尺",
-   "components": "语言",
+   "components": "言语",
    "duration": "专注，至多 1 分钟",
    "ritual": false,
    "concentration": true,
-   "description": "60 尺内 20 尺立方区域中的物件与生物被光照勾勒，[专注]至多 1 分钟。区域内的生物作[敏捷][豁免]，失败者无法从[隐形]中获益，任何能看见它的攻击者对其攻击检定有优势。[升环]每高一环边长多 5 尺。"
+   "description": "60 尺内 20 尺立方区域中的物件与生物被光照勾勒，[专注]至多 1 分钟。区域内的生物进行[敏捷][豁免]，失败者无法从[隐形]中获益，任何能看见它的攻击者对其攻击检定有优势。[升环]每高一环边长多 5 尺。"
   },
   {
    "name": "云雾术",
    "school": "咒法",
    "castingTime": "1 个动作",
    "range": "120 尺",
-   "components": "语言、姿势",
+   "components": "言语、姿势",
    "duration": "专注，至多 1 小时",
    "ritual": false,
    "concentration": true,
@@ -199,9 +199,9 @@
    "name": "神莓术",
    "school": "变化",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势、材料（一枝槲寄生）",
-   "duration": "瞬间",
+   "range": "触碰",
+   "components": "言语、姿势、材料（一枝槲寄生）",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
    "description": "手中出现至多 10 颗浆果，24 小时内有效。生物用一个[动作]吃下一颗，回复 1 点[生命值]，一颗就能满足一整天营养。浆果在施放 24 小时后失效，治疗量不随[升环]提高，适合战后慢慢补血。"
@@ -211,18 +211,18 @@
    "school": "塑能",
    "castingTime": "1 个附赠动作",
    "range": "60 尺",
-   "components": "语言",
-   "duration": "瞬间",
+   "components": "言语",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "[附赠动作]，60 尺内一个你能看见的生物回复 1d4 加施法属性调整值的[生命值]，对[亡灵]与[构装]无效。[升环]每高一环多 1d4。附赠动作让它能与[戏法]或攻击同回合使用，适合救起倒地的队友。"
+   "description": "[附赠动作]，60 尺内一个你能看见的生物回复 1d4 加施法属性调整值的[生命值]，对[亡灵]与[构装生物]无效。[升环]每高一环多 1d4。附赠动作让它能与[戏法]或攻击同回合使用，适合救起倒地的队友。"
   },
   {
    "name": "跳跃术",
    "school": "变化",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势、材料（一只蚱蜢的后腿）",
+   "range": "触碰",
+   "components": "言语、姿势、材料（一只蚱蜢的后腿）",
    "duration": "1 分钟",
    "ritual": false,
    "concentration": false,
@@ -232,8 +232,8 @@
    "name": "大步奔行",
    "school": "变化",
    "castingTime": "1 个动作",
-   "range": "触及",
-   "components": "语言、姿势、材料（一撮泥土）",
+   "range": "触碰",
+   "components": "言语、姿势、材料（一撮泥土）",
    "duration": "1 小时",
    "ritual": false,
    "concentration": false,
@@ -244,33 +244,33 @@
    "school": "变化",
    "castingTime": "1 个动作",
    "range": "10 尺",
-   "components": "语言、姿势",
-   "duration": "瞬间",
+   "components": "言语、姿势",
+   "duration": "立即",
    "ritual": true,
    "concentration": false,
-   "description": "[仪式]可施。净化 10 尺内以一点为中心、半径 5 尺球形区域中的非魔法饮食品，驱除其中的毒素与疾病，立即生效。对魔法物品、生物或已被诅咒的食物无效，也不能用更高环位增强。"
+   "description": "可以作为仪式法术使用。净化 10 尺内以一点为中心、半径 5 尺球形区域中的非魔法饮食品，驱除其中的毒素与疾病，立即生效。对魔法物品、生物或已被诅咒的食物无效，也不能用更高环阶的法术位增强。"
   },
   {
    "name": "动物交谈",
    "school": "预言",
    "castingTime": "1 个动作",
    "range": "自身",
-   "components": "语言、姿势",
+   "components": "言语、姿势",
    "duration": "10 分钟",
    "ritual": true,
    "concentration": false,
-   "description": "[仪式]可施，持续 10 分钟，能听懂[野兽]的叫声并与它对话。野兽[智力]有限，但至少能告诉你周围地形与它前一日[察觉]到的生物；也可以请它帮点小忙，是否答应由 DM 判定。"
+   "description": "可以作为仪式法术使用，持续 10 分钟，能听懂[野兽]的叫声并与它对话。野兽[智力]有限，但至少能告诉你周围地形与它前一日[察觉]到的生物；也可以请它帮点小忙，是否答应由 DM 判定。"
   },
   {
    "name": "雷鸣波",
    "school": "塑能",
    "castingTime": "1 个动作",
    "range": "自身（15 尺立方）",
-   "components": "语言、姿势",
-   "duration": "瞬间",
+   "components": "言语、姿势",
+   "duration": "立即",
    "ritual": false,
    "concentration": false,
-   "description": "以你为源点的 15 尺立方内，每个生物作[体质][豁免]：失败受 2d8 点[雷鸣伤害]并被推离 10 尺，成功伤害减半且不被推开。未被固定的物件同样被推离 10 尺，巨响 300 尺内可闻。[升环]每高一环多 1d8。"
+   "description": "以你为源点的 15 尺立方内，每个生物进行[体质][豁免]：失败受 2d8 点[雷鸣伤害]并被推离 10 尺，成功伤害减半且不被推开。未被固定的物件同样被推离 10 尺，巨响 300 尺内可闻。[升环]每高一环多 1d8。"
   }
  ]
 }

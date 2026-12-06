@@ -248,7 +248,8 @@ public sealed class GeneratorCatalogService(AppDbContext db)
     public async Task<IReadOnlyList<SpellOptionDto>> SpellsAsync(
         string? systemCode,
         string? classId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyCollection<string>? names = null)
     {
         var system = await ResolveSystemAsync(systemCode, cancellationToken);
         if (system is null)
@@ -261,6 +262,16 @@ public sealed class GeneratorCatalogService(AppDbContext db)
         {
             var code = classId.Trim().ToLowerInvariant();
             entries = entries.Where(entry => entry.Category == code).ToList();
+        }
+
+        if (names is { Count: > 0 })
+        {
+            var requested = names.Select(name => name.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return entries.Where(entry => requested.Contains(entry.Value))
+                .Select(ToSpellOption)
+                .GroupBy(spell => spell.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(group => group.FirstOrDefault(spell => spell.CastingTime.Length > 0) ?? group.First())
+                .ToList();
         }
 
         return entries.Select(ToSpellOption).ToList();

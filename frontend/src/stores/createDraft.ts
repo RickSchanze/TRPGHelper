@@ -16,7 +16,7 @@ export interface CustomBackground {
 }
 
 export interface CreateDraft {
-  version: 17
+  version: 18
   /** 当前步骤序号，从 1 开始；步骤数量由后端的车卡流程配置决定。 */
   step: number
   systemCode: string | null
@@ -331,4 +331,21 @@ export function clearDraft(): void {
   } catch {
     // ignore
   }
+}
+
+/** 从卡库或页眉进入车卡，已有进度时由玩家决定是否继续。 */
+export function openCreateWizard(): void {
+  const open = () => uni.navigateTo({ url: '/pages/create/create' })
+  if (!loadDraft()?.systemCode) {
+    open()
+    return
+  }
+
+  uni.showActionSheet({
+    itemList: ['继续草稿', '放弃草稿并重新车卡'],
+    success: ({ tapIndex }) => {
+      if (tapIndex === 1) clearDraft()
+      open()
+    },
+  })
 }

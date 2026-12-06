@@ -273,10 +273,19 @@ public static class CharacterEndpoints
         ClaimsPrincipal principal,
         CancellationToken cancellationToken)
     {
+        // 同一张原卡只允许提交一次升级；比较和写入使用同一 SQLite 事务。
+        await using var transaction = request.ExpectedUpdatedAt.HasValue
+            ? await db.Database.BeginTransactionAsync(cancellationToken)
+            : null;
         var card = await LoadOwnedAsync(db, id, principal.GetUserId(), cancellationToken);
         if (card is null)
         {
             return Results.NotFound();
+        }
+
+        if (request.ExpectedUpdatedAt is { } expected && expected.UtcDateTime != card.UpdatedAt)
+        {
+            return Results.Conflict(new { message = "角色卡已更新，请重新打开后再升级。" });
         }
 
         var errors = new Dictionary<string, string[]>();
@@ -472,6 +481,7 @@ public static class CharacterEndpoints
         });
 
         await db.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         var logs = await LoadLogsAsync(db, card.Id, cancellationToken);
         return Results.Ok(Mappings.ToDetail(card, logs));
     }

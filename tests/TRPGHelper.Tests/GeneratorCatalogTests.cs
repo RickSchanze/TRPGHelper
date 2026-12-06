@@ -388,6 +388,13 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
                 ExtraJson = """
                     {"level":1,"school":"塑能","castingTime":"1 个动作","range":"120 尺","components":"语言, 姿势","duration":"瞬间","description":"三枚力场飞弹，每枚 1d4 + 1 力场伤害。","ritual":false,"concentration":false}
                     """,
+            },
+            new GeneratorEntry
+            {
+                SystemCode = "dnd5e",
+                Kind = GeneratorKind.Spell,
+                Category = "sorcerer",
+                Value = "火焰箭",
             });
         await _db.SaveChangesAsync();
 
@@ -405,5 +412,10 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
 
         // 别的职业没有法术时不串号
         Assert.Empty(await catalog.SpellsAsync("dnd5e", "cleric", CancellationToken.None));
+
+        var namedSpells = await catalog.SpellsAsync("dnd5e", null, CancellationToken.None, ["火焰箭"]);
+        var namedSpell = Assert.Single(namedSpells);
+        Assert.Equal("火焰箭", namedSpell.Name);
+        Assert.Equal("1 个动作", namedSpell.CastingTime);
     }
 }

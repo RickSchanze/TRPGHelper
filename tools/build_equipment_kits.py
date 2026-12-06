@@ -104,7 +104,7 @@ KITS: list[dict[str, object]] = [
     {
         "kitId": "druid-spear",
         "classId": "druid",
-        "name": "短矛德鲁伊",
+        "name": "持矛德鲁伊",
         "armorId": "leather",
         "shield": True,
         "weaponIds": ["spear", "javelin"],
@@ -145,7 +145,7 @@ KITS: list[dict[str, object]] = [
     {
         "kitId": "barbarian-spear",
         "classId": "barbarian",
-        "name": "长矛狂战",
+        "name": "持矛狂战",
         "armorId": "",
         "shield": False,
         "weaponIds": ["spear", "handaxe", "javelin"],
@@ -225,7 +225,7 @@ KITS: list[dict[str, object]] = [
     {
         "kitId": "sorcerer-spear",
         "classId": "sorcerer",
-        "name": "长矛术士",
+        "name": "持矛术士",
         "armorId": "",
         "shield": False,
         "weaponIds": ["spear", "dagger"],

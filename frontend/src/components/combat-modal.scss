@@ -1,0 +1,226 @@
+.cast-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 26rpx;
+  box-sizing: border-box;
+  background: rgba(36, 30, 23, .6);
+}
+
+.cast-panel {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 580px;
+  max-height: 88vh;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid $trpg-line;
+  border-radius: 24rpx;
+  color: $trpg-ink;
+  background: #fffdf7;
+  box-shadow: 0 24px 60px rgba(37, 24, 12, .24);
+}
+
+.cast-heading, .cast-row, .cast-roll-row, .cast-overview {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+
+.cast-heading {
+  flex: none;
+  align-items: center;
+  padding: 16rpx 30rpx;
+  border-bottom: 1px solid $trpg-line;
+}
+
+.cast-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20rpx 30rpx 30rpx;
+}
+
+.cast-title {
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.cast-meta, .cast-field, .cast-calculation {
+  color: $trpg-muted;
+  font-size: 23rpx;
+}
+
+.cast-close, .cast-pill, .cast-roll {
+  margin: 0;
+  border: 1px solid $trpg-line;
+  box-sizing: border-box;
+  color: $trpg-accent-deep;
+  background: transparent;
+}
+
+.cast-close {
+  flex: none;
+  min-width: 64rpx;
+  padding: 0 14rpx;
+  border-radius: 50%;
+  font-size: 38rpx;
+  line-height: 1.6;
+}
+
+.cast-close::after, .cast-pill::after, .cast-roll::after { border: 0; }
+
+.cast-overview {
+  align-items: center;
+  padding: 18rpx 24rpx;
+  border-radius: 14rpx;
+  background: #f4eadc;
+}
+
+.cast-result-range {
+  color: #824824;
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cast-details {
+  margin: 16rpx 0 14rpx;
+  padding-top: 16rpx;
+  border-top: 1px solid $trpg-line;
+}
+.cast-row { padding: 6rpx 0; font-size: 25rpx; }
+.cast-row .cast-field { flex: 0 0 auto; }
+.cast-row text:last-child { text-align: right; }
+
+.cast-block, .cast-control, .cast-description {
+  margin-top: 16rpx;
+  padding-top: 16rpx;
+  border-top: 1px solid $trpg-line;
+}
+
+.cast-block-title { font-size: 28rpx; font-weight: 650; }
+.cast-pills { display: flex; flex-wrap: wrap; gap: 6rpx; margin: 8rpx 0; }
+.cast-pill, .cast-roll { padding: 0 16rpx; border-radius: 999rpx; font-size: 24rpx; line-height: 1.9; }
+.cast-pill-on { background: #eee0cb; border-color: $trpg-accent; }
+.cast-roll { flex: none; color: #fffdf7; background: $trpg-accent-deep; }
+.cast-roll[disabled] { opacity: .45; }
+
+.cast-roll-row { align-items: center; margin: 8rpx 0; }
+
+.cast-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48rpx;
+  box-sizing: border-box;
+  padding: 0 12rpx;
+  border: 1px solid $trpg-line;
+  border-radius: 8rpx;
+  font-size: 24rpx;
+}
+
+.cast-roll-result {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 10rpx 14rpx;
+  border-radius: 8rpx;
+  background: #f1ece1;
+}
+
+.cast-condition, .cast-description, .cast-error {
+  margin-top: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.5;
+}
+
+.cast-error { color: #a63c2e; }
+
+@media (min-width: 900px) {
+  .cast-heading { padding: 16px 24px; }
+  .cast-body { padding: 16px 24px 24px; }
+  .cast-title { font-size: 28px; }
+  .cast-meta, .cast-field, .cast-calculation { font-size: 13px; }
+  .cast-result-range { font-size: 38px; }
+  .cast-control, .cast-block, .cast-description { margin-top: 12px; padding-top: 12px; }
+  .cast-close { min-width: 35px; padding: 0 8px; font-size: 21px; }
+  .cast-block-title { font-size: 16px; }
+  .cast-pill, .cast-roll { padding: 2px 12px; font-size: 13px; }
+  .cast-condition, .cast-description, .cast-error, .cast-row, .cast-input { font-size: 14px; }
+  .cast-input { height: 32px; }
+}
+
+@media (max-width: 600px) {
+  .cast-mask {
+    padding: calc(var(--window-top, 0px) + 12px) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .cast-panel {
+    max-height: 100%;
+    border-radius: 16px;
+  }
+
+  .cast-heading {
+    gap: 12px;
+    padding: 8px 16px;
+  }
+
+  .cast-title { font-size: 22px; line-height: 1.25; }
+
+  .cast-close {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 24px;
+    line-height: 42px;
+  }
+
+  .cast-body {
+    padding: 12px 16px 20px;
+    scrollbar-width: none;
+  }
+
+  .cast-body::-webkit-scrollbar { display: none; }
+
+  .cast-overview {
+    gap: 12px;
+    padding: 12px;
+    font-size: 14px;
+  }
+
+  .cast-result-range { font-size: 30px; }
+  .cast-meta, .cast-field, .cast-calculation { font-size: 13px; line-height: 1.45; }
+  .cast-block-title { font-size: 16px; line-height: 1.4; }
+  .cast-block, .cast-control, .cast-description { margin-top: 12px; padding-top: 12px; }
+  .cast-pills { gap: 6px; margin: 8px 0; }
+  .cast-pill, .cast-roll { min-height: 44px; padding: 0 12px; font-size: 14px; line-height: 42px; }
+  .cast-input { height: 44px; padding: 0 8px; font-size: 14px; }
+  .cast-roll-row { gap: 8px; }
+
+  .cast-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 16px;
+    margin: 12px 0;
+    padding-top: 12px;
+  }
+
+  .cast-row {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 3px;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .cast-row-wide { grid-column: 1 / -1; }
+  .cast-row text:last-child { text-align: left; }
+  .cast-condition, .cast-description, .cast-error { font-size: 15px; line-height: 1.65; }
+}

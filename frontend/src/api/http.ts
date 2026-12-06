@@ -27,7 +27,7 @@ function extractMessage(data: unknown): string {
     return ''
   }
 
-  const body = data as { detail?: string; title?: string; errors?: Record<string, string[]> }
+  const body = data as { detail?: string; message?: string; title?: string; errors?: Record<string, string[]> }
   if (body.errors) {
     const first = Object.values(body.errors)[0]
     if (first && first.length > 0) {
@@ -35,7 +35,7 @@ function extractMessage(data: unknown): string {
     }
   }
 
-  return body.detail || body.title || ''
+  return body.detail || body.message || body.title || ''
 }
 
 export function request<T>(options: RequestOptions): Promise<T> {

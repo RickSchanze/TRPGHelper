@@ -1,6 +1,6 @@
 <template>
-  <view v-if="visible" class="cd-mask" @tap="close">
-    <view class="cd-card" @tap.stop>
+  <view v-if="motion.shown" class="cd-mask popup-mask" :class="{ 'popup-leaving': motion.leaving }" @tap="close">
+    <view class="cd-card popup-panel" @tap.stop>
       <view class="cd-cover">
         <image
           v-if="coverUrl && !coverFailed"
@@ -57,7 +57,7 @@
           </view>
         </view>
 
-        <view class="cd-note muted">子职（武术范型 / 游侠范型 / 宗派 / 结社 / 神圣誓约）暂未接入。</view>
+        <view class="cd-note muted">子职特性可在「选择子职」步骤查看。</view>
       </scroll-view>
     </view>
   </view>
@@ -67,6 +67,7 @@
 import { computed, ref, watch } from 'vue'
 import { request } from '../../api/http'
 import { resolveMediaUrl } from '../../utils/media'
+import { usePopupMotion } from '../../utils/popupMotion'
 import { ensureKeywords } from '../../stores/keywords'
 import KeywordText from '../KeywordText/KeywordText.vue'
 import type { ClassLevels, ClassOption } from '../../api/types'
@@ -78,6 +79,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
+const motion = usePopupMotion(() => props.visible)
 
 const loading = ref(false)
 const error = ref(false)
@@ -161,7 +163,6 @@ watch(
   box-sizing: border-box;
   padding: 20px;
   background: rgba(30, 23, 18, 0.55);
-  animation: cd-fade 0.16s ease-out;
 }
 
 .cd-card {
@@ -176,7 +177,6 @@ watch(
   border-radius: 18px;
   background: #fffdf8;
   box-shadow: 0 24px 60px rgba(30, 23, 18, 0.35);
-  animation: cd-in 0.24s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 .cd-cover {
@@ -305,28 +305,6 @@ watch(
   margin-top: 14px;
   font-size: 12px;
   text-align: center;
-}
-
-@keyframes cd-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes cd-fade {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
 }
 
 @media (max-width: 900px) {

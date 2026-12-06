@@ -56,9 +56,9 @@ public static class GeneratorEndpoints
                 Results.Ok(await catalog.SkillsAsync(systemCode, cancellationToken)))
             .WithSummary("技能列表（18 项，带关联属性）");
 
-        group.MapGet("/spells", async (string? systemCode, string? classId, GeneratorCatalogService catalog, CancellationToken cancellationToken) =>
-                Results.Ok(await catalog.SpellsAsync(systemCode, classId, cancellationToken)))
-            .WithSummary("法术列表（按职业过滤，level 0 是戏法）");
+        group.MapGet("/spells", async (string? systemCode, string? classId, string[]? name, GeneratorCatalogService catalog, CancellationToken cancellationToken) =>
+                Results.Ok(await catalog.SpellsAsync(systemCode, classId, cancellationToken, name)))
+            .WithSummary("法术列表（可按职业或名称过滤，level 0 是戏法）");
 
         group.MapGet("/languages", async (string? systemCode, GeneratorCatalogService catalog, CancellationToken cancellationToken) =>
                 Results.Ok(await catalog.LanguagesAsync(systemCode, cancellationToken)))

@@ -91,6 +91,21 @@ def write_spells_workbook(data: list[dict], check: bool) -> int:
                 "是" if spell.get("concentration") else "否",
             ])
 
+    # 升级候选按职业法术表开放，已有详述按同名法术复用。
+    details = {spell["name"]: spell for klass in data for _, spell in klass["spells"]}
+    with open(os.path.join(SPELL_DIR, "expanded.json"), encoding="utf-8") as source:
+        details.update({spell["name"]: spell for spell in json.load(source)["spells"]})
+    with open(os.path.join(ROOT, "tools", "levelled_spell_lists.json"), encoding="utf-8") as source:
+        for entry in json.load(source):
+            spell = {**entry, **details.get(entry["name"], {})}
+            for class_id in entry["classes"]:
+                rows.append([
+                    "dnd5e", class_id, entry["name"], entry["level"], entry["school"],
+                    spell.get("castingTime", ""), spell.get("range", ""), spell.get("components", ""),
+                    spell.get("duration", ""), spell.get("description", ""),
+                    "是" if spell.get("ritual") else "否", "是" if spell.get("concentration") else "否",
+                ])
+
     if check:
         return len(rows)
 
@@ -137,7 +152,7 @@ def update_class_columns(data: list[dict], check: bool) -> int:
         values = {
             "cantripsKnown": klass["cantripKnown"],
             "spellsKnown": klass["spellsKnown"],
-            "preparedStat": klass["preparedStat"],
+            "preparedStat": klass["preparedStat"] or None,
         }
         for name, value in values.items():
             cell = sheet.cell(row=row, column=index_of[name])

@@ -731,7 +731,6 @@
   display: flex;
   align-items: flex-end;
   background: rgba(30, 23, 18, 0.5);
-  animation: align-fade 0.16s ease-out;
 }
 
 .align-sheet {
@@ -744,7 +743,6 @@
   overflow-y: auto;
   border-radius: 26rpx 26rpx 0 0;
   background: #fffdf8;
-  animation: align-rise 0.22s ease-out;
 }
 
 .align-sheet-head {
@@ -849,28 +847,6 @@
   color: $trpg-accent;
 }
 
-@keyframes align-fade {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes align-rise {
-  from {
-    opacity: 0.6;
-    transform: translateY(40rpx);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* ---------------- 决定属性：六项属性卡 + 来源弹窗 ---------------- */
 
 .attr-head {
@@ -887,16 +863,24 @@
 
 .attr-roll {
   flex: none;
+  min-width: 160rpx;
   height: 64rpx;
   padding: 0 28rpx;
   margin-left: auto;
   margin-right: 0;
   font-size: 24rpx;
   line-height: 64rpx;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.attr-rolling {
-  padding: 10rpx 0;
+.btn.attr-roll,
+.btn.attr-roll[disabled] {
+  opacity: 1;
+}
+
+.btn.attr-roll[disabled] {
+  background: $trpg-accent;
+  color: #fffaf0;
 }
 
 .attr-grid {
@@ -1132,7 +1116,6 @@
   display: flex;
   align-items: flex-end;
   background: rgba(30, 23, 18, 0.5);
-  animation: align-fade 0.16s ease-out;
 }
 
 .attr-sheet {
@@ -1145,7 +1128,6 @@
   overflow-y: auto;
   border-radius: 26rpx 26rpx 0 0;
   background: #fffdf8;
-  animation: align-rise 0.22s ease-out;
 }
 
 .attr-sheet-head {
@@ -1401,11 +1383,46 @@
   background: rgba(122, 92, 62, 0.07);
 }
 
-.spell-head {
+.spell-title-row {
   display: flex;
-  flex-direction: column;
-  gap: 4rpx;
-  margin-bottom: 6rpx;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.choice-details {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 14rpx;
+  border: 1px solid currentColor;
+  border-radius: 8rpx;
+  background: transparent;
+  color: inherit;
+  font-size: 20rpx;
+  line-height: 1.9;
+  cursor: pointer;
+}
+
+.choice-details::after {
+  border: 0;
+}
+
+.choice-details:active {
+  opacity: 0.65;
+}
+
+.spell-title-row .choice-details {
+  color: $trpg-accent-deep;
+}
+
+.spell-card,
+.feature-option {
+  cursor: pointer;
+}
+
+.spell-card .spell-desc {
+  display: block;
+  margin-top: 6rpx;
 }
 
 .spell-name {
@@ -2061,6 +2078,7 @@
   }
 
   .attr-roll {
+    min-width: 88px;
     height: 36px;
     padding: 0 18px;
     font-size: 13px;

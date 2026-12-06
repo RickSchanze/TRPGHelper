@@ -37,7 +37,7 @@
       </view>
     </view>
 
-    <view class="fab" @tap="goCreate">＋ 车新卡</view>
+    <view class="fab" @tap="openCreateWizard">＋ 车新卡</view>
 
     <KeywordModal />
   </view>
@@ -48,7 +48,7 @@ import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import type { CharacterStats, CharacterSummary, PagedResult } from '../../api/types'
-import { clearDraft } from '../../stores/createDraft'
+import { openCreateWizard } from '../../stores/createDraft'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
@@ -90,12 +90,6 @@ function metaText(card: CharacterSummary): string {
 
 function openDetail(id: string): void {
   uni.navigateTo({ url: `/pages/detail/detail?id=${id}` })
-}
-
-function goCreate(): void {
-  // 点「车新卡」= 开一次新的车卡会话：清掉上一次的草稿，避免带着上次的职业/子职进来
-  clearDraft()
-  uni.navigateTo({ url: '/pages/create/create' })
 }
 
 onShow(() => {
