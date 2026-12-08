@@ -4,6 +4,39 @@ import type { Weapon } from './dndEquipment'
 
 export type WeaponAbility = 'STR' | 'DEX'
 export type WeaponUse = 'melee' | 'two-handed' | 'thrown' | 'ranged'
+export type WeaponGrip = 'single' | 'dual' | 'bonus'
+
+export function preferredWeaponAbility(weapon: Weapon, strength?: number, dexterity?: number): WeaponAbility {
+  if (weapon.properties?.includes('灵巧')) return (dexterity ?? -Infinity) > (strength ?? -Infinity) ? 'DEX' : 'STR'
+  return weapon.defaultAbility ?? (weapon.ranged ? 'DEX' : 'STR')
+}
+
+export function singleHandedMeleeWeapon(weapon: Weapon, use: WeaponUse): boolean {
+  return !weapon.ranged && use !== 'two-handed' && !weapon.properties?.includes('双手')
+}
+
+export function rageDamageBonus(level: number): number {
+  return level >= 16 ? 4 : level >= 9 ? 3 : 2
+}
+
+// 2014《玩家手册》：双持的限制只作用于附赠攻击的属性项。
+export function weaponDamageModifiers(weapon: Weapon, use: WeaponUse, grip: WeaponGrip, ability: WeaponAbility,
+  modifier: number | undefined, choices: Record<string, string>, magic = 0, rage = 0) {
+  if (modifier === undefined) return
+  const styles = [choices.fightingStyle, choices.additionalFightingStyle]
+  const twoWeaponStyle = grip === 'bonus' && styles.includes('双武器战斗')
+  const omitAbility = grip === 'bonus' && !twoWeaponStyle && modifier > 0
+  const bonuses = [{
+    label: omitAbility ? '双持附赠攻击（略去正属性调整值）' : abilityLabels[ability] + '调整值' + (twoWeaponStyle ? '（双武器战斗）' : ''),
+    value: omitAbility ? 0 : modifier,
+  }]
+  if (magic) bonuses.push({ label: '魔法武器', value: magic })
+  if (grip === 'single' && singleHandedMeleeWeapon(weapon, use) && styles.includes('对决')) {
+    bonuses.push({ label: '对决', value: 2 })
+  }
+  if (rage) bonuses.push({ label: '狂暴', value: rage })
+  return { bonuses, total: bonuses.reduce((sum, bonus) => sum + bonus.value, 0) }
+}
 
 const militaryTraining = ['简易武器', '军用武器']
 const rogueTraining = ['简易武器', '手弩', '长剑', '刺剑', '短剑']
@@ -38,6 +71,7 @@ export function weaponProficient(card: Pick<CharacterDetail, 'className' | 'race
 
 export function weaponUses(weapon: Weapon): WeaponUse[] {
   if (weapon.ranged) return ['ranged']
+  if (weapon.name === '骑枪') return ['two-handed', 'melee']
   const uses: WeaponUse[] = ['melee']
   if (weapon.versatile) uses.push('two-handed')
   if (weapon.properties?.includes('投掷')) uses.push('thrown')
@@ -54,7 +88,7 @@ export function weaponAttack(card: CharacterDetail, item: SheetEquipmentItem, we
   const magic = Number(item.name.match(/^\+([123])\s|\+([123])\s*$/)?.slice(1).find(Boolean) ?? 0)
   const ranged = use === 'ranged' || use === 'thrown'
   const reach = weapon.properties?.includes('触及') ? 10 : 5
-  const damage = (use === 'two-handed' ? weapon.versatile : weapon.damage)?.trim()
+  const damage = (use === 'two-handed' ? weapon.versatile ?? weapon.damage : weapon.damage)?.trim()
   return {
     ability: abilityLabels[ability],
     modifier,

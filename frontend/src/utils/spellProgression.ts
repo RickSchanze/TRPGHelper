@@ -15,6 +15,11 @@ const fullCasterSlots: number[][] = [
   [4, 3, 3, 3, 3, 1, 1, 1, 1], [4, 3, 3, 3, 3, 2, 1, 1, 1], [4, 3, 3, 3, 3, 2, 2, 1, 1],
 ]
 
+/** 2014 版术士在 2 级获得魔力泉涌，此后术法点上限等于术士等级。 */
+export function sorceryPointMaximum(level: number): number {
+  return level >= 2 ? level : 0
+}
+
 export function spellSlotsForClass(classId: string, subclass: string, level: number): readonly number[] {
   if (!Number.isInteger(level) || level < 1 || level > 20) return []
   if (classId === 'warlock') {

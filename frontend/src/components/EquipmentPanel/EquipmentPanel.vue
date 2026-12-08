@@ -21,23 +21,17 @@
 import { computed } from 'vue'
 import type { EquipmentResponse, SheetEquipmentItem } from '../../api/types'
 import { findKeyword, openKeyword } from '../../stores/keywords'
-import { armorDetails, equipmentArmor, equipmentWeapon, type Weapon } from '../../utils/dndEquipment'
+import { armorDetails, equipmentArmor, equipmentSlot, equipmentSlots, equipmentWeapon, type Weapon } from '../../utils/dndEquipment'
 import QuantityLabel from '../QuantityLabel/QuantityLabel.vue'
 
 const props = defineProps<{ items: SheetEquipmentItem[]; catalog?: EquipmentResponse }>()
 const emit = defineEmits<{ attack: [item: SheetEquipmentItem, weapon: Weapon] }>()
 
-const slots = ['主手', '副手', '护甲', '头部', '颈部', '披风', '服装', '护腕', '手套', '腰带', '鞋靴', '戒指']
-
 const entries = computed(() => props.items.map((item, index) => {
   const name = item.name.trim()
   const weapon = equipmentWeapon(item, props.catalog?.weapons)
   const armor = equipmentArmor(name, props.catalog?.armor)
-  const category = item.note?.trim()
-  const recorded = category?.replace(/^已装备\s*[·：:]\s*/, '').split(/[·：:]/, 1)[0].trim()
-  const slot = slots.find(label => label === recorded)
-    || (armor?.type === '盾牌' && /^AC\s*\+\s*\d/i.test(category ?? '') ? '副手' : undefined)
-    || (armor && category === armor.type ? '护甲' : undefined)
+  const slot = equipmentSlot(item, armor)
   const clickable = Boolean(weapon || armor || item.note || findKeyword(name))
   return { item, index, weapon, armor, slot, clickable }
 }))
@@ -50,7 +44,7 @@ interface EquipmentTile {
 }
 
 const groups = computed<{ label: string; tiles: EquipmentTile[] }[]>(() => {
-  const equipped = slots.flatMap<EquipmentTile>(slot => {
+  const equipped = equipmentSlots.flatMap<EquipmentTile>(slot => {
     const matches = entries.value.filter(entry => entry.slot === slot)
     return matches.length ? matches.map(entry => ({ key: entry.index, slot, entry })) : [{ key: slot, slot }]
   })

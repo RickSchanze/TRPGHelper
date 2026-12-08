@@ -1,7 +1,7 @@
 import type { CharacterDetail } from '../api/types'
 import { careerChoices, splitCareerPicks } from './careerChoices'
 import { abilityNames, readFeats } from './feats'
-import { spellRankLabel, spellSlotsForClass } from './spellProgression'
+import { sorceryPointMaximum, spellRankLabel, spellSlotsForClass } from './spellProgression'
 
 export interface CardResource {
   key: string
@@ -49,6 +49,7 @@ const descriptions = {
   'wholeness-of-body': '用动作给自己恢复等于武僧等级三倍的生命值。完成长休后恢复使用次数。',
   'divine-sense': '用动作感知 60 尺内未处于全身掩护中的天族、邪魔或亡灵，也能感知被祝圣或亵渎的地点或物件。完成长休后恢复。',
   'lay-on-hands': '圣武士可用动作触碰生物，从圣疗池分配点数恢复其生命值，也可花费 5 点治愈一种疾病或解除一种毒素。完成长休后补满。',
+  'cleansing-touch': '用动作触碰自己或一位自愿的生物，结束其身上的一个法术。次数等于魅力调整值，至少一次，长休后恢复。',
   'undying-sentinel': '当伤害会令你降至 0 点生命值，却没有使你当场死亡时，可改为保留 1 点生命值。完成长休后恢复使用次数。',
   'holy-nimbus': '用动作放出神圣光环，伤害在光中开始回合的敌人，并强化你对邪魔和亡灵法术的豁免。完成长休后恢复使用次数。',
   'elder-champion': '用动作变身一分钟，在每个自己回合开始时恢复生命值，并可加快圣武士法术的施放。完成长休后恢复使用次数。',
@@ -57,7 +58,7 @@ const descriptions = {
   'sneak-attack': '满足优势或有盟友在目标身旁等条件时，用灵巧武器或远程武器命中可附加偷袭伤害。每个回合最多一次，包括其他生物的回合。',
   'spell-thief': '用反应尝试抵消一道对你施放或将你纳入范围的法术。施法者豁免失败时，该法术对你失效，符合条件的法术还可被你暂时学会。完成长休后恢复。',
   'stroke-of-luck': '把一次射程内的攻击失手改为命中，或把一次失败的属性检定的 d20 结果视作 20。完成短休或长休后恢复。',
-  'sorcery-points': '术士可消耗术法点发动超魔法或创造法术位，也能消耗法术位换回术法点。完成长休后恢复。',
+  'sorcery-points': '2 级起，术士可以用附赠动作在术法点和法术位之间转换。3 级习得超魔法后，也可用术法点强化法术。完成长休后恢复全部术法点。',
   'tides-of-chaos': '让自己的一次攻击检定、属性检定或豁免获得优势。完成长休后恢复，DM 也可借一次狂野魔法浪涌提前恢复它。',
   'fey-presence': '用动作展现妖精的威仪，让附近未通过感知豁免的生物被魅惑或陷入恐慌。完成短休或长休后恢复使用次数。',
   'misty-escape': '受到伤害时，可以用反应隐形，并传送到 60 尺内可见的空位。完成短休或长休后恢复使用次数。',
@@ -84,6 +85,7 @@ interface FeatureResource {
   level: number
   subclass?: string
   uses?: (level: number, modifier: (ability: string) => number | undefined) => number | null | undefined
+  dice?: (level: number) => string
 }
 
 function abilityUses(modifier: number | undefined, minimum: number, extra = 0) {
@@ -96,7 +98,8 @@ const features: Record<string, FeatureResource[]> = {
     { key: 'rage', label: '狂暴', level: 1, uses: level => level === 20 ? null : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2 },
   ],
   bard: [
-    { key: 'bardic-inspiration', label: '诗人激励', level: 1, uses: (_, mod) => abilityUses(mod('CHA'), 1) },
+    { key: 'bardic-inspiration', label: '诗人激励', level: 1, uses: (_, mod) => abilityUses(mod('CHA'), 1),
+      dice: level => level >= 15 ? 'd12' : level >= 10 ? 'd10' : level >= 5 ? 'd8' : 'd6' },
   ],
   cleric: [
     { key: 'channel-divinity', label: '引导神力', level: 2, uses: level => level >= 18 ? 3 : level >= 6 ? 2 : 1 },
@@ -114,7 +117,8 @@ const features: Record<string, FeatureResource[]> = {
     { key: 'second-wind', label: '回气', level: 1 },
     { key: 'action-surge', label: '动作如潮', level: 2, uses: level => level >= 17 ? 2 : 1 },
     { key: 'indomitable', label: '不屈', level: 9, uses: level => level >= 17 ? 3 : level >= 13 ? 2 : 1 },
-    { key: 'superiority-dice', label: '卓越骰', subclass: '战斗大师', level: 3, uses: level => level >= 15 ? 6 : level >= 7 ? 5 : 4 },
+    { key: 'superiority-dice', label: '卓越骰', subclass: '战斗大师', level: 3, uses: level => level >= 15 ? 6 : level >= 7 ? 5 : 4,
+      dice: level => level >= 18 ? 'd12' : level >= 10 ? 'd10' : 'd8' },
   ],
   monk: [
     { key: 'ki', label: '气', level: 2, uses: level => level },
@@ -124,6 +128,7 @@ const features: Record<string, FeatureResource[]> = {
     { key: 'divine-sense', label: '神圣感知', level: 1, uses: (_, mod) => abilityUses(mod('CHA'), 0, 1) },
     { key: 'lay-on-hands', label: '圣疗', level: 1, uses: level => level * 5 },
     { key: 'channel-divinity', label: '引导神力', level: 3 },
+    { key: 'cleansing-touch', label: '净化之触', level: 14, uses: (_, mod) => abilityUses(mod('CHA'), 1) },
     { key: 'undying-sentinel', label: '不灭哨卫', subclass: '古贤之誓', level: 15 },
     { key: 'holy-nimbus', label: '至圣光轮', subclass: '奉献之誓', level: 20 },
     { key: 'elder-champion', label: '上古斗士', subclass: '古贤之誓', level: 20 },
@@ -133,12 +138,12 @@ const features: Record<string, FeatureResource[]> = {
     { key: 'foe-slayer', label: '屠灭众敌', level: 20 },
   ],
   rogue: [
-    { key: 'sneak-attack', label: '偷袭', level: 1 },
+    { key: 'sneak-attack', label: '偷袭', level: 1, dice: level => `${Math.ceil(level / 2)}d6` },
     { key: 'spell-thief', label: '法术窃贼', subclass: '诡术师', level: 17 },
     { key: 'stroke-of-luck', label: '幸运一击', level: 20 },
   ],
   sorcerer: [
-    { key: 'sorcery-points', label: '术法点', level: 2, uses: level => level },
+    { key: 'sorcery-points', label: '术法点', level: 2, uses: sorceryPointMaximum },
     { key: 'tides-of-chaos', label: '混乱之潮', subclass: '狂野魔法', level: 1 },
   ],
   warlock: [
@@ -208,7 +213,8 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     if (maximum === undefined) continue
     const description = descriptions[feature.key] + (feature.key === 'bardic-inspiration'
       ? (level >= 5 ? '完成短休或长休后恢复。' : '完成长休后恢复。') : '')
-    add(feature.key, feature.label, maximum, description)
+    const label = feature.dice ? `${feature.label} ${feature.dice(level)}` : feature.label
+    add(feature.key, label, maximum, description)
   }
 
   if (classId === 'warlock') {
@@ -262,4 +268,22 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     }
   }
   return resources
+}
+
+/** 比较资源上限；玩家手动记录的剩余量与升级预览无关。 */
+export function resourceGains(before: CharacterDetail, after: CharacterDetail) {
+  const previous = new Map(cardResources(before, false).map(resource => [resource.key, resource]))
+  return cardResources(after, false).flatMap(resource => {
+    const old = previous.get(resource.key)
+    if (old?.label === resource.label && old.maximum === resource.maximum) return []
+    const maximum = resource.maximum ?? '不限'
+    let text = old ? `${resource.label}上限 ${old.maximum ?? '不限'} → ${maximum}` : `获得${resource.label}（上限 ${maximum}）`
+    if (old && old.label !== resource.label) {
+      text = `${old.label}（${old.maximum ?? '不限'}） → ${resource.label}（${maximum}）`
+    }
+    if (!old && resource.key === 'sorcery-points') {
+      text = `习得魔力泉涌，获得 ${maximum} 点术法点。可用附赠动作在术法点和法术位之间转换，长休后恢复全部术法点。`
+    }
+    return [{ key: resource.key, label: resource.label, description: resource.description, text }]
+  })
 }

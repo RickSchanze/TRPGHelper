@@ -217,6 +217,11 @@ public static class CharacterEndpoints
             }
         }
 
+        if (StartingAttributeError(system.Code, level, sheet) is { } attributeError)
+        {
+            return attributeError;
+        }
+
         var now = DateTime.UtcNow;
         var card = new CharacterCard
         {
@@ -472,6 +477,12 @@ public static class CharacterEndpoints
             changed = true;
         }
 
+        if ((request.Sheet is not null || request.Level is not null) &&
+            StartingAttributeError(card.System.Code, card.Level, card.Sheet) is { } attributeError)
+        {
+            return attributeError;
+        }
+
         if (!changed)
         {
             return Results.Ok(Mappings.ToDetail(card, await LoadLogsAsync(db, card.Id, cancellationToken)));
@@ -615,6 +626,13 @@ public static class CharacterEndpoints
             .OrderByDescending(log => log.CreatedAt)
             .Take(100)
             .ToListAsync(cancellationToken);
+
+    private static IResult? StartingAttributeError(string systemCode, int level, CharacterSheet sheet)
+    {
+        if (systemCode != "dnd5e" || level != 1) return null;
+        var overLimit = sheet.Attributes.FirstOrDefault(attribute => attribute.Value > 20);
+        return overLimit is null ? null : Validation("sheet.attributes", $"一级角色的{overLimit.Label}计入加值后不能超过 20。");
+    }
 
     private static Dictionary<string, string[]> ValidateName(string? name)
     {

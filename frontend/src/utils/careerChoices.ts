@@ -103,6 +103,7 @@ const disciplines: ChoiceOption[] = [
 ]
 
 export const careerChoices: ChoiceRule[] = [
+  { id: 'enemyLanguage', label: '宿敌语言', classId: 'ranger', picks: { 1: 1, 6: 1, 14: 1 }, source: 'languages' },
   hunter('hunterPrey', '猎物', 3, [
     ['巨像屠夫', '用武器命中生命值低于上限的生物时，额外造成 1d8 伤害。每回合最多一次。'],
     ['巨人杀手', '看得见的敌人若为大型或更大，在你 5 尺内攻击你后，你可用反应攻击它。'],

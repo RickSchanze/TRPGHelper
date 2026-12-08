@@ -178,7 +178,7 @@
       :card="card"
       :item="selectedWeapon.item"
       :weapon="selectedWeapon.weapon"
-      :shield-equipped="shieldEquipped"
+      :catalog="equipmentCatalog"
       @close="selectedWeapon = null"
     />
     <KeywordModal />
@@ -198,7 +198,7 @@ import { findKeyword, openKeyword } from '../../stores/keywords'
 import { actionSpellNames, cardActionGroups, catalogSpellName, type CardAction } from '../../utils/cardActions'
 import { cardResources } from '../../utils/cardResources'
 import { careerChoiceLabel, splitCareerPicks } from '../../utils/careerChoices'
-import { equipmentArmor, type Weapon } from '../../utils/dndEquipment'
+import type { Weapon } from '../../utils/dndEquipment'
 import { feats, featTitle, readFeats } from '../../utils/feats'
 import { formatDateTime } from '../../utils/format'
 import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
@@ -217,8 +217,6 @@ const card = ref<CharacterDetail | null>(null)
 const cardId = ref('')
 const equipmentCatalog = ref<EquipmentResponse>()
 const selectedWeapon = ref<{ item: SheetEquipmentItem; weapon: Weapon } | null>(null)
-const shieldEquipped = computed(() => card.value?.sheet.equipment.some(item =>
-  equipmentArmor(item.name, equipmentCatalog.value?.armor)?.type === '盾牌' && /^AC\s*\+\s*\d/i.test(item.note ?? '')) ?? false)
 
 function openWeapon(item: SheetEquipmentItem, weapon: Weapon): void {
   selectedWeapon.value = { item, weapon }

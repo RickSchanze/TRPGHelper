@@ -162,12 +162,13 @@
           </template>
 
           <template v-else>
+            <view v-if="limitStartingScores" class="attr-choice-hint muted">一级每项初始属性最高 18（4d6 取最高三骰），计入种族和亚种加值后最高 20。</view>
             <view class="attr-grid">
               <view
                 v-for="row in attributeRows"
                 :key="row.key"
                 class="attr-card"
-                :class="{ 'attr-card-ready': row.base > 0 }"
+                :class="{ 'attr-card-ready': row.base > 0 && !row.limitError }"
               >
                 <view class="attr-card-head">
                   <KeywordText class="attr-name" :text="'[' + row.label + ']'" />
@@ -182,6 +183,7 @@
                     @input="setAttributeValue(row.key, $event.detail.value)"
                   />
                 </view>
+                <text v-if="row.limitError" class="attr-limit-error" role="alert">{{ row.limitError }}</text>
               </view>
             </view>
 
@@ -301,6 +303,7 @@ const {
   attributeError,
   attributeRolling,
   attributeRows,
+  limitStartingScores,
   attributeSnapshot,
   chosenRaceChoices,
   currentHitPoints,

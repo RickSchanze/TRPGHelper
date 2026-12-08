@@ -36,7 +36,7 @@
             <view class="cast-field">攻击方式</view>
             <view class="cast-pills">
               <button v-for="option in uses" :key="option" class="cast-pill"
-                :class="{ 'cast-pill-on': use === option }" :disabled="busy" @tap="use = option">{{ useLabels[option] }}</button>
+                :class="{ 'cast-pill-on': use === option }" :disabled="busy" @tap="use = option">{{ weapon.name === '骑枪' && option === 'melee' ? '骑乘单手' : useLabels[option] }}</button>
             </view>
           </template>
           <template v-if="finesseAbilities.length > 1">
@@ -47,6 +47,15 @@
                 @tap="ability = option">{{ option === 'STR' ? '力量' : '敏捷' }}</button>
             </view>
           </template>
+        </view>
+
+        <view v-if="grips.length > 1" class="cast-control">
+          <view class="cast-field">本次持握与攻击</view>
+          <view class="cast-pills">
+            <button v-for="option in grips" :key="option" class="cast-pill"
+              :class="{ 'cast-pill-on': grip === option }" :disabled="busy" @tap="selectedGrip = option">{{ gripLabels[option] }}</button>
+          </view>
+          <view v-if="grip === 'bonus'" class="cast-meta">{{ dualWielder ? '须先以另一把单手近战武器执行攻击动作。' : '须先以另一把轻型近战武器执行攻击动作。' }}</view>
         </view>
 
         <view class="cast-block">
@@ -80,9 +89,12 @@
             <view>
               <view class="cast-block-title">{{ weapon.damageType }}伤害</view>
               <view class="cast-calculation">{{ damage.expression }}{{ outcome.critical ? ' · 重击' : '' }}</view>
+              <view class="cast-meta">{{ damageSources }}</view>
             </view>
             <button class="cast-roll" :disabled="busy || outcome.miss || outOfRange" @tap="rollDamage">掷伤害</button>
           </view>
+          <button v-if="canRage" class="cast-pill" :class="{ 'cast-pill-on': raging }"
+            :disabled="busy" @tap="raging = !raging">狂暴伤害 {{ raging ? '已计入' : '未计入' }}（+{{ rageBonus }}）</button>
           <view v-if="damageRoll" class="cast-roll-result">
             <text>{{ Math.max(0, damageRoll.total) }} · {{ weapon.damageType }}伤害</text>
             <text class="cast-meta">{{ damageRoll.detail }}</text>
@@ -101,14 +113,16 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import type { CharacterDetail, SheetEquipmentItem } from '../../api/types'
+import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem } from '../../api/types'
 import { attackOutcome, rollCombatDice, rollModes, signedBonus, type CombatRoll, type RollMode } from '../../utils/combatRoll'
-import { specialWeaponRules, type Weapon } from '../../utils/dndEquipment'
+import { dualWieldEligible, equipmentArmor, equipmentSlot, equipmentWeapon, specialWeaponRules, type Weapon } from '../../utils/dndEquipment'
+import { readFeats } from '../../utils/feats'
 import { usePopupMotion } from '../../utils/popupMotion'
-import { weaponAbilityModifier, weaponAttack, weaponDamage, weaponRollMode, weaponUses, type WeaponAbility, type WeaponUse } from '../../utils/weaponAttack'
+import { preferredWeaponAbility, rageDamageBonus, singleHandedMeleeWeapon, weaponAbilityModifier, weaponAttack, weaponDamage, weaponDamageModifiers,
+  weaponRollMode, weaponUses, type WeaponAbility, type WeaponGrip, type WeaponUse } from '../../utils/weaponAttack'
 import KeywordText from '../KeywordText/KeywordText.vue'
 
-const props = defineProps<{ card: CharacterDetail; item: SheetEquipmentItem; weapon: Weapon; shieldEquipped: boolean }>()
+const props = defineProps<{ card: CharacterDetail; item: SheetEquipmentItem; weapon: Weapon; catalog?: EquipmentResponse }>()
 const emit = defineEmits<{ close: [] }>()
 const open = ref(true)
 const motion = usePopupMotion(() => open.value, () => emit('close'))
@@ -121,12 +135,33 @@ const modifierFor = (ability: WeaponAbility) => weaponAbilityModifier(props.card
 const finesseAbilities = computed(() => finesse.value
   ? (['STR', 'DEX'] as const).filter(option => modifierFor(option) !== undefined)
   : [])
-const strength = modifierFor('STR') ?? -Infinity
-const dexterity = modifierFor('DEX') ?? -Infinity
-const ability = ref<WeaponAbility>(finesse.value
-  ? dexterity > strength ? 'DEX' : 'STR'
-  : props.weapon.defaultAbility ?? (props.weapon.ranged ? 'DEX' : 'STR'))
+const ability = ref<WeaponAbility>(preferredWeaponAbility(props.weapon, modifierFor('STR'), modifierFor('DEX')))
 const use = ref<WeaponUse>(uses.value[0])
+const gripLabels: Record<WeaponGrip, string> = { single: '只持一把武器', dual: '双持普通攻击', bonus: '双持附赠攻击' }
+const choices = computed(() => props.card.sheet.featureChoices ?? {})
+const dualWielder = computed(() => readFeats(choices.value).some(feat => feat.id === 'dual-wielder'))
+const equipment = computed(() => props.card.sheet.equipment.map(item => {
+  const armor = equipmentArmor(item.name, props.catalog?.armor)
+  return { item, armor, slot: equipmentSlot(item, armor), weapon: equipmentWeapon(item, props.catalog?.weapons) }
+}))
+const shieldEquipped = computed(() => equipment.value.some(entry => entry.slot === '副手' && entry.armor?.type === '盾牌'))
+const grips = computed<WeaponGrip[]>(() => {
+  if (shieldEquipped.value || !singleHandedMeleeWeapon(props.weapon, use.value)) return ['single']
+  const options: WeaponGrip[] = ['single']
+  const others = equipment.value.filter(entry => entry.weapon && (entry.item !== props.item || entry.item.quantity >= 2))
+  const bonusAllowed = dualWieldEligible(props.weapon, dualWielder.value) &&
+    others.some(entry => entry.weapon && dualWieldEligible(entry.weapon, dualWielder.value))
+  if (bonusAllowed || (others.length && [choices.value.fightingStyle, choices.value.additionalFightingStyle].includes('对决'))) options.push('dual')
+  if (bonusAllowed) options.push('bonus')
+  return options
+})
+const equippedOffhand = equipment.value.some(entry => entry.slot === '副手' && entry.weapon)
+const selectedGrip = ref<WeaponGrip>(equippedOffhand ? 'dual' : 'single')
+const grip = computed(() => grips.value.includes(selectedGrip.value) ? selectedGrip.value : 'single')
+const raging = ref(false)
+const rageBonus = computed(() => rageDamageBonus(props.card.level))
+const canRage = computed(() => props.card.className === '野蛮人' && ability.value === 'STR' &&
+  (use.value === 'melee' || use.value === 'two-handed') && !equipment.value.some(entry => entry.slot === '护甲' && entry.armor?.type === '重甲'))
 const mode = ref<RollMode>('normal')
 const targetAc = ref('')
 const targetDistance = ref('')
@@ -136,10 +171,12 @@ const busy = ref(false)
 const error = ref('')
 const attack = computed(() => weaponAttack(props.card, props.item, props.weapon, use.value, ability.value))
 const outcome = computed(() => attackOutcome(hit.value, targetAc.value))
-const damage = computed(() => weaponDamage(attack.value.damage,
-  attack.value.modifier === undefined ? undefined : attack.value.modifier + attack.value.magic,
-  outcome.value.critical))
-const needsFreeHand = computed(() => props.shieldEquipped && (properties.value.includes('双手') || use.value === 'two-handed'))
+const modifiers = computed(() => weaponDamageModifiers(props.weapon, use.value, grip.value, ability.value,
+  attack.value.modifier, choices.value, attack.value.magic, canRage.value && raging.value ? rageBonus.value : 0))
+const damage = computed(() => weaponDamage(attack.value.damage, modifiers.value?.total, outcome.value.critical))
+const damageSources = computed(() => [`武器基础 ${attack.value.damage}`,
+  ...(modifiers.value?.bonuses ?? []).map(bonus => `${bonus.label} ${signedBonus(bonus.value)}`)].join(' · '))
+const needsFreeHand = computed(() => shieldEquipped.value && (properties.value.includes('双手') || use.value === 'two-handed'))
 const distance = computed(() => /^\d+$/.test(targetDistance.value) ? Number(targetDistance.value) : undefined)
 const outOfRange = computed(() => distance.value !== undefined && distance.value > (attack.value.reach ?? attack.value.range?.[1] ?? Infinity))
 const longRange = computed(() => distance.value !== undefined && attack.value.range && distance.value > attack.value.range[0])
@@ -169,6 +206,7 @@ watch([ability, use, mode, targetDistance], () => {
   damageRoll.value = undefined
 })
 watch(targetAc, () => { damageRoll.value = undefined })
+watch([grip, raging], () => { damageRoll.value = undefined })
 
 function close(): void {
   open.value = false

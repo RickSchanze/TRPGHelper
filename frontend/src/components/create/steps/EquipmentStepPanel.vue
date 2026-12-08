@@ -95,6 +95,10 @@
                   <text class="equip-stat-value">{{ signed(combatSummary.attackBonus) }}</text>
                   <text class="muted">{{ combatSummary.weaponName }}攻击</text>
                 </view>
+                <view v-if="combatSummary.damage" class="equip-stat">
+                  <text class="equip-stat-value">{{ combatSummary.damage }}</text>
+                  <text class="muted">主手伤害</text>
+                </view>
               </view>
             </template>
           </template>

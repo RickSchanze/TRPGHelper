@@ -158,6 +158,20 @@ export function equipmentArmor(name: string, catalog: ArmorOption[] = []): Armor
   if (option) return { ...option, names: [name], type: option.type === '盾' ? '盾牌' : option.type }
 }
 
+export const equipmentSlots = ['主手', '副手', '护甲', '头部', '颈部', '披风', '服装', '护腕', '手套', '腰带', '鞋靴', '戒指']
+
+export function equipmentSlot(item: SheetEquipmentItem, armor?: ArmorRule): string | undefined {
+  const note = item.note?.trim()
+  const recorded = note?.replace(/^已装备\s*[·：:]\s*/, '').split(/[·：:]/, 1)[0].trim()
+  return equipmentSlots.find(slot => slot === recorded)
+    ?? (armor?.type === '盾牌' && /^AC\s*\+\s*\d/i.test(note ?? '') ? '副手' : undefined)
+    ?? (armor && note === armor.type ? '护甲' : undefined)
+}
+
+export function dualWieldEligible(weapon: Weapon, dualWielder: boolean): boolean {
+  return !weapon.ranged && !weapon.properties?.includes('双手') && (dualWielder || !!weapon.properties?.includes('轻型'))
+}
+
 export function armorDetails(piece: ArmorRule): string[] {
   if (piece.type === '盾牌') return [`AC +${piece.baseAc}`, '占用一只手。装备和卸下盾牌各需要一个动作。']
   const dexterity = piece.type === '轻甲' ? ' + 敏捷调整值' : piece.type === '中甲' ? ' + 敏捷调整值（最高 +2）' : ''

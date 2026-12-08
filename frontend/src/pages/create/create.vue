@@ -13,6 +13,12 @@
         <text class="upgrade-badge">升级模式</text>
         <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
       </view>
+      <view v-if="upgradeFeatureTitles.length" class="upgrade-banner-text">本级特性 · {{ upgradeFeatureTitles.join('、') }}</view>
+      <button v-for="gain in upgradeResourceGains" :key="gain.key" class="upgrade-resource-link"
+        @tap="openKeyword('升级资源 · ' + gain.key, { key: gain.key, title: gain.label, summary: gain.text, content: gain.description })">
+        {{ gain.text }}
+      </button>
+      <view v-if="upgradeChoiceLabels.length" class="upgrade-banner-text">本级选择 · {{ upgradeChoiceLabels.join('、') }}</view>
     </view>
 
     <view v-if="isUpgrade && !started" class="panel" :role="upgradeLoadError ? 'alert' : 'status'">
@@ -407,7 +413,8 @@ import { equipmentWeapon } from '../../utils/dndEquipment'
 import { attributeSourceLines } from '../../utils/format'
 import { usePopupMotion } from '../../utils/popupMotion'
 import { spellProgression } from '../../utils/spellProgression'
-import { weaponProficient } from '../../utils/weaponAttack'
+import { resourceGains } from '../../utils/cardResources'
+import { preferredWeaponAbility, weaponDamage, weaponDamageModifiers, weaponProficient, weaponUses } from '../../utils/weaponAttack'
 import { clearDraft, emptyDraft, loadDraft, saveDraft, type CreateDraft } from '../../stores/createDraft'
 import { ensureKeywords, findKeyword, openKeyword } from '../../stores/keywords'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
@@ -447,6 +454,7 @@ interface AttributeRow {
   key: string
   label: string
   base: number
+  limitError: string
   final: number
   modifier: number
   formula: string
@@ -916,6 +924,7 @@ function pickAsi(key: string): void {
   asiPlus1.value = [...asiPlus1.value, key]
 }
 
+const limitStartingScores = computed(() => !isUpgrade.value && draft.value.systemCode === 'dnd5e')
 /** 六项属性：初始数值 + 种族 / 亚种 / 自选加值，每一项都带着来源 */
 const attributeRows = computed<AttributeRow[]>(() =>
   attributeTemplates.value.map((template) => {
@@ -1007,11 +1016,17 @@ const attributeRows = computed<AttributeRow[]>(() =>
     }
 
     const final = sources.reduce((sum, source) => sum + source.value, 0)
+    let limitError = ''
+    if (limitStartingScores.value) {
+      if (base > 18) limitError = '初始值最高为 18'
+      else if (final > 20) limitError = '计入加值后最高为 20'
+    }
 
     return {
       key: template.key,
       label: template.label,
       base,
+      limitError,
       final,
       modifier: Math.floor((final - 10) / 2),
       formula: sources
@@ -2235,7 +2250,7 @@ function signed(value: number): string {
 /** 六项都填了、需要自选的加值也选完了，才能进入下一步 */
 function attributesReady(): boolean {
   const rows = attributeRows.value
-  if (!rows.length || rows.some((row) => row.base <= 0)) {
+  if (!rows.length || rows.some((row) => row.base <= 0 || row.limitError)) {
     return false
   }
 
@@ -2713,6 +2728,9 @@ const previousCareerPicks = (id: string) => Object.entries(upgradeCard.value?.sh
 const currentCareerPicks = (id: string) => splitCareerPicks(draft.value.featureChoices[`${id}:${choiceLevel.value}`])
 const allExpertise = computed(() => [...careerPicks('bardExpertise'), ...careerPicks('rogueExpertise'), ...careerPicks('knowledgeSkills')])
 const oldExpertise = computed(() => [...previousCareerPicks('bardExpertise'), ...previousCareerPicks('rogueExpertise'), ...previousCareerPicks('knowledgeSkills')])
+const noEnemyLanguage = '没有可学的新语言'
+const gainedLanguages = computed(() => [...currentCareerPicks('knowledgeLanguages'),
+  ...currentCareerPicks('enemyLanguage').filter(name => name !== noEnemyLanguage)])
 const bonusCareerSkills = computed(() => new Set([
   ...currentCareerPicks('loreSkills'), ...currentCareerPicks('natureSkill'), ...currentCareerPicks('knowledgeSkills'),
   ...(currentCareerPicks('invocations').includes('诱导话术') || careerSwapTo.value === '诱导话术' ? ['欺瞒', '游说'] : []),
@@ -2812,6 +2830,10 @@ const careerGroups = computed<FeatureGroup[]>(() => {
     if (rule.source === 'skills') options = skillCatalog.value.filter(row => !skills.has(row.name)).map(row => choiceOption(row.name))
     if (rule.source === 'tools') options = featTools.slice(0, 17).filter(name => !card?.sheet.proficiencies?.tools.includes(name)).map(name => choiceOption(name))
     if (rule.source === 'languages') options = languageCatalog.value.filter(row => !oldLanguages.includes(row.name)).map(row => choiceOption(row.name))
+    if (rule.id === 'enemyLanguage') {
+      options = options.map(option => choiceOption(option.name, '选择一种这次所选宿敌会说的语言。'))
+      options.push(choiceOption(noEnemyLanguage, '宿敌不会说话，或你已会说它使用的语言。'))
+    }
     if (rule.source === 'druidCantrip') options = spellRows(druidCantrips.value)
     if (rule.source === 'illusionCantrip') {
       options = !originalSpellNames.value.has('次级幻象')
@@ -2828,7 +2850,7 @@ const careerGroups = computed<FeatureGroup[]>(() => {
       options = spellRows(spellCatalog.value.filter(row => row.level === ring && books.has(row.name)))
     }
     if (rule.id === 'natureSkill') options = options.filter(option => !skills.has(option.name))
-    options = options.filter(option => !alreadySelected.includes(option.name) && careerOptionAllowed(option) &&
+    options = options.filter(option => (!alreadySelected.includes(option.name) || option.name === noEnemyLanguage) && careerOptionAllowed(option) &&
       !(careerSwapRule.value?.id === rule.id && option.name === careerSwapTo.value))
     const count = Math.min(rule.picks[level], options.length)
     if (count) groups.push({ type, label: rule.label, count, options, selected })
@@ -2966,8 +2988,10 @@ const combatSummary = computed(() => {
   const proficient = weapon && weaponRule && weaponProficient({
     className: draft.value.className, raceName: draft.value.raceName, subraceName: draft.value.subraceName,
   }, weaponRule, weapon.name, classOption.value?.weaponProficiencies)
-  const weaponMod = weaponRule?.properties?.includes('灵巧') ? Math.max(modifierOf('STR'), dex)
-    : weaponRule ? modifierOf(weaponRule.defaultAbility ?? (weaponRule.ranged ? 'DEX' : 'STR')) : 0
+  const ability = weaponRule ? preferredWeaponAbility(weaponRule, modifierOf('STR'), dex) : 'STR'
+  const weaponMod = modifierOf(ability)
+  const damageModifiers = weaponRule && weaponDamageModifiers(weaponRule, weaponUses(weaponRule)[0], 'single',
+    ability, weaponMod, draft.value.featureChoices)
 
   const savingThrows: Record<string, number> = {}
   for (const name of (classOption.value?.savingThrows ?? '').split(',').map((item) => item.trim())) {
@@ -2986,7 +3010,7 @@ const combatSummary = computed(() => {
     passivePerception: 10 + wis + (proficientSkillNames.value.has('察觉') ? (allExpertise.value.includes('察觉') ? 4 : 2) : 0),
     savingThrows,
     attackBonus: weapon ? (proficient ? 2 : 0) + weaponMod + (weapon.ranged && draft.value.featureChoices.fightingStyle === '箭术' ? 2 : 0) : 0,
-    damage: weapon ? `${weapon.damage}${weaponMod >= 0 ? '+' : ''}${weaponMod}` : '',
+    damage: weaponDamage(weaponRule?.damage, damageModifiers?.total, false)?.expression,
     weaponName: weapon?.name ?? '',
   }
 })
@@ -3001,7 +3025,7 @@ const sheetSkills = computed(() =>
     })),
 )
 
-const sheetLanguages = computed(() => [...new Set([...grantedLanguages.value, ...draft.value.selectedLanguages, ...currentCareerPicks('knowledgeLanguages')])])
+const sheetLanguages = computed(() => [...new Set([...grantedLanguages.value, ...draft.value.selectedLanguages, ...gainedLanguages.value])])
 
 async function loadSkillCatalog(): Promise<void> {
   if (skillCatalog.value.length) {
@@ -3318,6 +3342,7 @@ function pickFeature(type: string, name: string): void {
   const choices = { ...draft.value.featureChoices }
   if (next.length) choices[type] = next.join('|')
   else delete choices[type]
+  if (type.startsWith('favoredEnemy') && !selected.includes(name)) delete choices[`enemyLanguage:${choiceLevel.value}`]
   if (type === 'pactBoon:3' && name !== '书之魔契') delete choices['tomeCantrips:3']
   if (type.startsWith('loreSkills:')) {
     const retained = currentCareerPicks('bardExpertise').filter(skill =>
@@ -3821,6 +3846,59 @@ function persistDraft(): void {
   saveDraft(draft.value)
 }
 
+const upgradedFeatureChoices = computed(() => {
+  const featureChoices = { ...draft.value.featureChoices }
+  const swap = careerSwapRule.value
+  if (swap && careerSwapFrom.value && careerSwapTo.value) {
+    if (careerSwapFrom.value === '远古奥秘之书') {
+      for (const key of Object.keys(featureChoices)) {
+        if (key.startsWith('bookRituals:')) delete featureChoices[key]
+      }
+    }
+    const slot = Object.keys(featureChoices).find(key =>
+      key.startsWith(swap.id + ':') && splitCareerPicks(featureChoices[key]).includes(careerSwapFrom.value))
+    if (slot) {
+      featureChoices[slot] = splitCareerPicks(featureChoices[slot])
+        .map(name => name === careerSwapFrom.value ? careerSwapTo.value : name).join('|')
+    }
+  }
+  if (selectedFeat.value) featureChoices[`feat:${upgradeTargetLevel.value}`] = JSON.stringify(featSelection.value)
+  return featureChoices
+})
+
+const upgradeResourceGains = computed(() => {
+  const card = upgradeCard.value
+  if (!card) return []
+  const after = {
+    ...card,
+    level: upgradeTargetLevel.value,
+    subclassName: draft.value.subclassName || card.subclassName,
+    sheet: {
+      ...card.sheet,
+      attributes: attributeRows.value.filter(row => row.base > 0)
+        .map(row => ({ key: row.key, label: row.label, value: row.final })),
+      featureChoices: upgradedFeatureChoices.value,
+      spells: [...(card.sheet.spells ?? []), ...bonusPicks.value.map(name => ({
+        name, level: spellAward.value?.level ?? 0, note: spellAward.value?.name,
+      }))],
+    },
+  }
+  return resourceGains(card, after)
+})
+
+const upgradeFeatureTitles = computed(() => (classLevels.value?.features ?? [])
+  .filter(feature => feature.level === upgradeTargetLevel.value && feature.title !== '法术位提升' &&
+    !upgradeResourceGains.value.some(gain => gain.label === feature.title))
+  .map(feature => feature.title))
+
+const upgradeChoiceLabels = computed(() => [
+  ...(upgradeGainsSubclass.value ? [draft.value.subclassName || '选择子职'] : []),
+  ...featureGroups.value.map(group => `${group.label}（选 ${group.count} 项）`),
+  ...(cantripLimit.value > 0 ? [`戏法（选 ${cantripLimit.value} 项）`] : []),
+  ...(spellLimit.value > 0 ? [`法术（选 ${spellLimit.value} 项）`] : []),
+  ...(spellAward.value ? [`${spellAward.value.name}（选 ${spellAward.value.count} 项）`] : []),
+])
+
 /** 升级模式的提交：保留原卡数据，只把等级 +1 和这次改动的数值写回去。 */
 async function finishUpgrade(): Promise<void> {
   const card = upgradeCard.value
@@ -3964,31 +4042,15 @@ async function finishUpgrade(): Promise<void> {
     for (const spell of careerGrants.value) {
       if (!spells.some(existing => existing.name === spell.name)) spells.push(spell)
     }
-    const featureChoices = { ...draft.value.featureChoices }
-    const swap = careerSwapRule.value
-    if (swap && careerSwapFrom.value && careerSwapTo.value) {
-      if (lostBook) {
-        for (const key of Object.keys(featureChoices)) {
-          if (key.startsWith('bookRituals:')) delete featureChoices[key]
-        }
-      }
-      const slot = Object.keys(featureChoices).find(key =>
-        key.startsWith(swap.id + ':') && splitCareerPicks(featureChoices[key]).includes(careerSwapFrom.value))
-      if (slot) {
-        featureChoices[slot] = splitCareerPicks(featureChoices[slot])
-          .map(name => name === careerSwapFrom.value ? careerSwapTo.value : name).join('|')
-      }
-    }
-    if (feat) featureChoices[`feat:${level}`] = JSON.stringify(featSelection.value)
     const proficiencies = card.sheet.proficiencies
     const merge = (items: string[] = [], extra: string[] = []) => [...new Set([...items, ...extra])]
     const oldPerception = card.sheet.skills.some(skill => skill.name === '察觉')
     const newPerception = skills.some(skill => skill.name === '察觉')
     const sheet = {
       ...card.sheet,
-      featureChoices,
+      featureChoices: upgradedFeatureChoices.value,
       languages: merge(card.sheet.languages, [
-        ...currentCareerPicks('knowledgeLanguages'), ...(feat?.id === 'linguist' ? featChoices.languages : []),
+        ...gainedLanguages.value, ...(feat?.id === 'linguist' ? featChoices.languages : []),
       ]),
       proficiencies: {
         armor: merge(proficiencies?.armor, feat?.armor),
@@ -4153,6 +4215,7 @@ provide('createWizard', {
   housePlus2,
   housePlus1,
   attributeRows,
+  limitStartingScores,
   hasFilledAttributes,
   attributeSnapshot,
   attributeSheetRow,

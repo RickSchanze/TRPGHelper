@@ -39,6 +39,20 @@
   line-height: 1.6;
 }
 
+.upgrade-resource-link {
+  display: block;
+  margin: 0;
+  padding: 4rpx 0;
+  background: transparent;
+  color: $trpg-accent-deep;
+  font-size: 24rpx;
+  line-height: 1.6;
+  text-align: left;
+  text-decoration: underline;
+}
+
+.upgrade-resource-link::after { border: 0; }
+
 .upgrade-hint {
   margin-top: 16rpx;
   font-size: 24rpx;
@@ -895,6 +909,11 @@
   border: 2rpx solid $trpg-line;
   border-radius: 16rpx;
   background: #fff;
+}
+
+.attr-limit-error {
+  color: #9d342a;
+  font-size: 12px;
 }
 
 .attr-card-ready {

@@ -1,6 +1,6 @@
 import type { CharacterDetail, SheetSpell, SpellOption } from '../api/types'
 import { splitCareerPicks } from './careerChoices'
-import { equipmentWeapon } from './dndEquipment'
+import { dualWieldEligible, equipmentWeapon } from './dndEquipment'
 import { readFeats } from './feats'
 import { spellLevelLabel } from './spellProgression'
 
@@ -93,6 +93,7 @@ const classActions: Record<string, ClassAction[]> = {
   圣武士: [
     { timing: 'action', level: 1, name: '神圣感知' },
     { timing: 'action', level: 1, name: '圣疗' },
+    { timing: 'action', level: 14, name: '净化之触' },
     { timing: 'bonus', level: 3, subclass: '复仇之誓', name: '仇敌誓言' },
     { timing: 'reaction', level: 15, subclass: '复仇之誓', name: '复仇之魂' },
   ],
@@ -153,8 +154,7 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
   const dualWielder = feats.has('dual-wielder')
   const offhandWeapons = (card.sheet.equipment ?? []).reduce((count, item) => {
     const weapon = equipmentWeapon(item)
-    if (!weapon || weapon.ranged || weapon.properties?.includes('双手')) return count
-    return dualWielder || weapon.properties?.includes('轻型') ? count + item.quantity : count
+    return weapon && dualWieldEligible(weapon, dualWielder) ? count + item.quantity : count
   }, 0)
   if (offhandWeapons >= 2) {
     groups.bonus.push({ name: '双武器战斗', description: '用单手近战武器执行攻击后，满足持握条件时可用附赠动作以另一把武器攻击。' })
