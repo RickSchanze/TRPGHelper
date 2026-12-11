@@ -75,7 +75,24 @@ export interface CreateDraft {
   updatedAt: string
 }
 
-const STORAGE_KEY = 'trpg_create_draft'
+const guestDraftKey = 'trpg_create_draft'
+
+function draftKey(): string {
+  const owner = uni.getStorageSync('trpg_draft_owner')
+  return owner ? guestDraftKey + ':' + owner : guestDraftKey
+}
+
+export function selectDraftOwner(userId: string): void {
+  const previousKey = draftKey()
+  uni.setStorageSync('trpg_draft_owner', userId)
+  if (previousKey === guestDraftKey) {
+    const guestDraft = uni.getStorageSync(guestDraftKey)
+    if (guestDraft && !uni.getStorageSync(draftKey())) {
+      uni.setStorageSync(draftKey(), guestDraft)
+    }
+    if (guestDraft) uni.removeStorageSync(guestDraftKey)
+  }
+}
 const DRAFT_VERSION = 18
 
 export function emptyDraft(): CreateDraft {
@@ -300,7 +317,7 @@ function normalize(raw: unknown): CreateDraft | null {
 
 export function loadDraft(): CreateDraft | null {
   try {
-    const raw = uni.getStorageSync(STORAGE_KEY)
+    const raw = uni.getStorageSync(draftKey())
     if (!raw) {
       return null
     }
@@ -314,7 +331,7 @@ export function loadDraft(): CreateDraft | null {
 export function saveDraft(draft: CreateDraft): void {
   try {
     uni.setStorageSync(
-      STORAGE_KEY,
+      draftKey(),
       JSON.stringify({
         ...draft,
         updatedAt: new Date().toISOString(),
@@ -327,7 +344,7 @@ export function saveDraft(draft: CreateDraft): void {
 
 export function clearDraft(): void {
   try {
-    uni.removeStorageSync(STORAGE_KEY)
+    uni.removeStorageSync(draftKey())
   } catch {
     // ignore
   }

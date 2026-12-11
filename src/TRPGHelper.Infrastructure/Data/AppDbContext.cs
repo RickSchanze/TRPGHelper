@@ -34,12 +34,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             builder.ToTable("Users");
             builder.HasKey(x => x.Id);
-            builder.Property(x => x.OpenId).HasMaxLength(64).IsRequired();
-            builder.Property(x => x.UnionId).HasMaxLength(64);
+            builder.Property(x => x.AccountName).HasMaxLength(32).UseCollation("NOCASE");
+            builder.HasIndex(x => x.AccountName).IsUnique();
             builder.Property(x => x.NickName).HasMaxLength(64).IsRequired();
             builder.Property(x => x.AvatarUrl).HasMaxLength(512);
             builder.Property(x => x.Role).HasMaxLength(16).HasDefaultValue(UserRoles.User).IsRequired();
-            builder.HasIndex(x => x.OpenId).IsUnique();
         });
 
         modelBuilder.Entity<GameSystem>(builder =>

@@ -7,14 +7,16 @@
     </view>
 
     <view class="panel">
-      <button class="btn" :disabled="loading" @tap="loginWithWeChat">微信一键登录</button>
-
-      <view class="divider"><text class="muted">或</text></view>
-
-      <input v-model="nickName" class="input" placeholder="给自己起个昵称" maxlength="32" />
-      <button class="btn btn-plain" :disabled="loading" @tap="loginWithDev">本地开发登录</button>
-
-      <view class="hint muted">开发登录只在 Development 环境可用（配置项 Auth:EnableDevLogin）。</view>
+      <view class="field-label">账号</view>
+      <input v-model="accountName" class="input" maxlength="32" placeholder="3–32 位英文字母、数字或下划线" />
+      <view class="field-label">密码</view>
+      <input v-model="password" class="input" password maxlength="128" confirm-type="done"
+        :placeholder="registering ? '设置 8–128 位密码' : '输入密码'" @confirm="submitAccount" />
+      <view v-if="error" class="error" role="alert">{{ error }}</view>
+      <button class="btn" :disabled="loading" @tap="submitAccount">{{ registering ? '注册并进入卡库' : '登录' }}</button>
+      <button class="btn btn-plain secondary" :disabled="loading" @tap="switchMode">
+        {{ registering ? '已有账号，去登录' : '注册新账号' }}
+      </button>
     </view>
   </view>
 </template>
@@ -25,47 +27,54 @@ import { request } from '../../api/http'
 import { applyLogin } from '../../stores/session'
 import type { LoginResponse } from '../../api/types'
 
-const nickName = ref('')
 const loading = ref(false)
+const registering = ref(false)
+const accountName = ref('')
+const password = ref('')
+const error = ref('')
+
+function switchMode(): void {
+  registering.value = !registering.value
+  password.value = ''
+  error.value = ''
+}
+
+function submitAccount(): void {
+  if (loading.value) return
+  const name = accountName.value.trim()
+  if (!name || !password.value) {
+    error.value = '请输入账号和密码。'
+    return
+  }
+  if (registering.value && !/^[A-Za-z0-9_]{3,32}$/.test(name)) {
+    error.value = '账号需为 3–32 位英文字母、数字或下划线。'
+    return
+  }
+  if (registering.value && (password.value.length < 8 || !password.value.trim())) {
+    error.value = '密码至少需要 8 个字符，且不能全为空格。'
+    return
+  }
+  void doLogin(registering.value ? '/api/auth/register' : '/api/auth/login', {
+    accountName: name,
+    password: password.value,
+  })
+}
 
 async function doLogin(url: string, data: Record<string, unknown>): Promise<void> {
+  if (loading.value) return
+  error.value = ''
   loading.value = true
   try {
-    const result = await request<LoginResponse>({ url, method: 'POST', data, auth: false })
+    const result = await request<LoginResponse>({ url, method: 'POST', data, auth: false, silent: true })
     applyLogin(result)
     uni.switchTab({ url: '/pages/index/index' })
-  } catch {
-    // 错误提示已由 request 统一弹出
+  } catch (cause) {
+    error.value = (cause as { message?: string })?.message || '暂时无法连接服务器，请重试。'
   } finally {
     loading.value = false
   }
 }
 
-function loginWithDev(): void {
-  void doLogin('/api/auth/dev-login', { nickName: nickName.value.trim() || undefined })
-}
-
-function loginWithWeChat(): void {
-  // #ifdef MP-WEIXIN
-  uni.login({
-    provider: 'weixin',
-    success: (result) => {
-      if (!result.code) {
-        uni.showToast({ title: '没有拿到微信 code', icon: 'none' })
-        return
-      }
-      void doLogin('/api/auth/wechat/login', { code: result.code })
-    },
-    fail: () => {
-      uni.showToast({ title: '微信登录失败', icon: 'none' })
-    },
-  })
-  // #endif
-
-  // #ifndef MP-WEIXIN
-  uni.showToast({ title: '微信登录请在微信小程序里使用', icon: 'none' })
-  // #endif
-}
 </script>
 
 <style lang="scss" scoped>
@@ -116,29 +125,17 @@ function loginWithWeChat(): void {
   background: #fff;
 }
 
-.divider {
-  display: flex;
-  align-items: center;
-  margin: 28rpx 0;
+.field-label {
+  margin-bottom: 8rpx;
 }
 
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 2rpx;
-  background: $trpg-line;
+.secondary {
+  margin-top: 20rpx;
 }
 
-.divider text {
-  margin: 0 20rpx;
-  font-size: 24rpx;
-}
-
-.hint {
-  margin-top: 24rpx;
-  font-size: 22rpx;
-  text-align: center;
+.error {
+  margin-bottom: 20rpx;
+  color: #963c2d;
 }
 
 @media (min-width: 900px) {
@@ -183,18 +180,5 @@ function loginWithWeChat(): void {
     margin-bottom: 16px;
   }
 
-  .hint {
-    font-size: 12px;
-    margin-top: 18px;
-  }
-
-  .divider {
-    margin: 20px 0;
-  }
-
-  .divider text {
-    font-size: 13px;
-    margin: 0 12px;
-  }
 }
 </style>

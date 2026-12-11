@@ -1,5 +1,6 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using TRPGHelper.Api.Contracts;
 using TRPGHelper.Api.Extensions;
 using TRPGHelper.Api.Services;
@@ -11,21 +12,14 @@ namespace TRPGHelper.Api.Endpoints;
 
 public static class AuthEndpoints
 {
-    private const string DevOpenId = "dev:local";
-
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var anonymous = app.MapGroup("/api/auth")
             .WithTags("Auth")
             .AllowAnonymous();
 
-        anonymous.MapPost("/wechat/login", LoginWithWeChatAsync)
-            .WithName("LoginWithWeChat")
-            .WithSummary("微信小程序登录（code2session 换 token）");
-
-        anonymous.MapPost("/dev-login", LoginAsDevAsync)
-            .WithName("DevLogin")
-            .WithSummary("本地开发登录（仅当 Auth:EnableDevLogin 开启时可用）");
+        anonymous.MapPost("/register", RegisterAccountAsync);
+        anonymous.MapPost("/login", LoginWithPasswordAsync);
 
         var authorized = app.MapGroup("/api/auth")
             .WithTags("Auth")
@@ -42,119 +36,68 @@ public static class AuthEndpoints
         return app;
     }
 
-    private static async Task<IResult> LoginWithWeChatAsync(
-        WeChatLoginRequest request,
+    private static async Task<IResult> RegisterAccountAsync(
+        AccountRequest request,
         AppDbContext db,
-        WeChatAuthClient weChat,
+        IPasswordHasher<User> hasher,
         JwtTokenService jwt,
-        IOptions<AdminOptions> adminOptions,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Code))
+        var name = request.AccountName?.Trim();
+        if (name is not { Length: >= 3 and <= 32 }
+            || !name.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
         {
-            return Results.ValidationProblem(new Dictionary<string, string[]>
-            {
-                ["code"] = ["缺少微信登录 code。"],
-            });
+            return Results.Problem("账号需为 3–32 位字母、数字或下划线。", statusCode: 400);
         }
 
-        WeChatSession session;
+        if (request.Password is not { Length: >= 8 and <= 128 } || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return Results.Problem("密码需为 8–128 个字符，且不能全为空格。", statusCode: 400);
+        }
+
+        var user = new User { AccountName = name, NickName = name };
+        user.PasswordHash = hasher.HashPassword(user, request.Password);
+        db.Users.Add(user);
         try
         {
-            session = await weChat.Code2SessionAsync(request.Code.Trim(), cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
         }
-        catch (WeChatNotConfiguredException ex)
+        catch (DbUpdateException ex) when (ex.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
         {
-            return Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-        catch (WeChatAuthException ex)
-        {
-            return Results.Problem(ex.Message, statusCode: StatusCodes.Status400BadRequest);
-        }
-        catch (HttpRequestException)
-        {
-            return Results.Problem("暂时连不上微信服务器，请稍后再试。", statusCode: StatusCodes.Status502BadGateway);
+            return Results.Problem("这个账号已被使用。", statusCode: 409);
         }
 
-        var now = DateTime.UtcNow;
-        var user = await db.Users.FirstOrDefaultAsync(u => u.OpenId == session.OpenId, cancellationToken);
-        if (user is null)
-        {
-            user = new User
-            {
-                OpenId = session.OpenId,
-                UnionId = session.UnionId,
-                NickName = NormalizeNickName(request.NickName) ?? "微信调查员",
-                AvatarUrl = request.AvatarUrl,
-                CreatedAt = now,
-                LastLoginAt = now,
-            };
-            db.Users.Add(user);
-        }
-        else
-        {
-            user.LastLoginAt = now;
-            if (!string.IsNullOrWhiteSpace(session.UnionId))
-            {
-                user.UnionId = session.UnionId;
-            }
-
-            var nickName = NormalizeNickName(request.NickName);
-            if (nickName is not null)
-            {
-                user.NickName = nickName;
-            }
-
-            if (!string.IsNullOrWhiteSpace(request.AvatarUrl))
-            {
-                user.AvatarUrl = request.AvatarUrl;
-            }
-        }
-
-        ApplyAdminBootstrap(user, adminOptions.Value, isDevLogin: false);
-        await db.SaveChangesAsync(cancellationToken);
         return await BuildLoginResponseAsync(user, db, jwt, cancellationToken);
     }
 
-    private static async Task<IResult> LoginAsDevAsync(
-        DevLoginRequest request,
+    private static async Task<IResult> LoginWithPasswordAsync(
+        AccountRequest request,
         AppDbContext db,
+        IPasswordHasher<User> hasher,
         JwtTokenService jwt,
-        IOptions<AuthOptions> authOptions,
-        IOptions<AdminOptions> adminOptions,
         CancellationToken cancellationToken)
     {
-        if (!authOptions.Value.EnableDevLogin)
+        var name = request.AccountName?.Trim();
+        if (name is not { Length: >= 3 and <= 32 } || request.Password is not { Length: >= 8 and <= 128 })
         {
-            return Results.Problem(
-                "开发登录未开启（Auth:EnableDevLogin）。生产环境请使用微信登录。",
-                statusCode: StatusCodes.Status403Forbidden);
+            return Results.Problem("账号或密码错误。", statusCode: 401);
         }
 
-        var now = DateTime.UtcNow;
-        var nickName = NormalizeNickName(request.NickName);
-        var user = await db.Users.FirstOrDefaultAsync(u => u.OpenId == DevOpenId, cancellationToken);
-        if (user is null)
+        var user = await db.Users.SingleOrDefaultAsync(u => u.AccountName == name, cancellationToken);
+        var result = user?.PasswordHash is string hash
+            ? hasher.VerifyHashedPassword(user, hash, request.Password)
+            : PasswordVerificationResult.Failed;
+        if (user is null || result == PasswordVerificationResult.Failed)
         {
-            user = new User
-            {
-                OpenId = DevOpenId,
-                NickName = nickName ?? "本地调查员",
-                CreatedAt = now,
-                LastLoginAt = now,
-            };
-            db.Users.Add(user);
-        }
-        else
-        {
-            user.LastLoginAt = now;
-            if (nickName is not null)
-            {
-                user.NickName = nickName;
-            }
+            return Results.Problem("账号或密码错误。", statusCode: 401);
         }
 
-        ApplyAdminBootstrap(user, adminOptions.Value, isDevLogin: true);
+        if (result == PasswordVerificationResult.SuccessRehashNeeded)
+        {
+            user.PasswordHash = hasher.HashPassword(user, request.Password);
+        }
+
+        user.LastLoginAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
         return await BuildLoginResponseAsync(user, db, jwt, cancellationToken);
     }
@@ -219,27 +162,6 @@ public static class AuthEndpoints
         var (total, highestLevel) = await UserStats.GetAsync(db, user.Id, cancellationToken);
         var (token, expiresAt) = jwt.CreateToken(user);
         return Results.Ok(new LoginResponse(token, expiresAt, Mappings.ToUserDto(user, total, highestLevel)));
-    }
-
-    /// <summary>
-    /// 首个管理员的开门方式：openid 白名单里的账号登录即提升为 admin；
-    /// 本地开发登录在 Admin:DevLoginIsAdmin 开启时也直接给管理员。
-    /// </summary>
-    private static void ApplyAdminBootstrap(User user, AdminOptions adminOptions, bool isDevLogin)
-    {
-        if (UserRoles.IsAdmin(user.Role))
-        {
-            return;
-        }
-
-        var whitelisted = (adminOptions.BootstrapOpenIds ?? []).Any(openId =>
-            !string.IsNullOrWhiteSpace(openId)
-            && string.Equals(openId.Trim(), user.OpenId, StringComparison.OrdinalIgnoreCase));
-
-        if (whitelisted || (isDevLogin && adminOptions.DevLoginIsAdmin))
-        {
-            user.Role = UserRoles.Admin;
-        }
     }
 
     private static string? NormalizeNickName(string? nickName)

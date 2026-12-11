@@ -8,12 +8,13 @@ Accept: application/json
 GET {{TRPGHelper.Api_HostAddress}}/api/systems
 Accept: application/json
 
-### 本地开发登录（Development，Auth:EnableDevLogin=true）
-POST {{TRPGHelper.Api_HostAddress}}/api/auth/dev-login
+### 使用已注册的账号登录
+POST {{TRPGHelper.Api_HostAddress}}/api/auth/login
 Content-Type: application/json
 
 {
-  "nickName": "调查员"
+  "accountName": "your_account",
+  "password": "your_password"
 }
 
 ### 用登录返回的 token 替换下面这行

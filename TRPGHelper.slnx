@@ -1,4 +1,9 @@
 <Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="Publish" />
+  </Configurations>
   <Folder Name="/src/">
     <Project Path="src/TRPGHelper.Api/TRPGHelper.Api.csproj" />
     <Project Path="src/TRPGHelper.Domain/TRPGHelper.Domain.csproj" />

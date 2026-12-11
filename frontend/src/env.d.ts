@@ -1,6 +1,7 @@
 /// <reference types="@dcloudio/types" />
 
 interface ImportMetaEnv {
+  readonly MODE: string
   /** 后端地址，默认 http://localhost:5080 */
   readonly VITE_API_BASE?: string
 }

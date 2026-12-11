@@ -607,7 +607,7 @@ onMounted(async () => {
                 </el-upload>
               </div>
               <span class="muted" style="font-size: 12px">
-                相对路径按前端地址解析（默认 http://localhost:5173）；上传后会变成 /uploads/... 的绝对地址。
+                相对路径按玩家网页地址解析；上传后会变成 /uploads/... 的绝对地址。
               </span>
             </el-form-item>
 

@@ -1,3 +1,4 @@
+import { selectDraftOwner } from './createDraft'
 import { reactive } from 'vue'
 import { clearToken, getToken, request, setToken } from '../api/http'
 import type { LoginResponse, UserDto } from '../api/types'
@@ -9,21 +10,26 @@ export function isLoggedIn(): boolean {
 }
 
 export function applyLogin(result: LoginResponse): void {
+  selectDraftOwner(result.user.id)
   setToken(result.token)
   session.user = result.user
 }
 
 export async function refreshMe(): Promise<UserDto | null> {
-  if (!getToken()) {
+  const token = getToken()
+  if (!token) {
     session.user = null
     return null
   }
 
   try {
-    session.user = await request<UserDto>({ url: '/api/auth/me', silent: true })
-    return session.user
+    const user = await request<UserDto>({ url: '/api/auth/me', silent: true })
+    if (getToken() !== token) return null
+    selectDraftOwner(user.id)
+    session.user = user
+    return user
   } catch {
-    session.user = null
+    if (getToken() === token) session.user = null
     return null
   }
 }

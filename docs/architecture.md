@@ -27,7 +27,7 @@ TRPGHelper/
 ├─ src/
 │  ├─ TRPGHelper.Api/             # Web API、端点、鉴权、启动初始化
 │  ├─ TRPGHelper.Domain/          # 实体、骰子引擎、卡规则
-│  └─ TRPGHelper.Infrastructure/  # EF Core、内容加载 / 同步 / 导出、JWT、微信登录
+│  └─ TRPGHelper.Infrastructure/  # EF Core、内容加载 / 同步 / 导出、JWT、账号密码登录
 ├─ tests/TRPGHelper.Tests/        # 单元测试（含从 data/ 加载内容的测试）
 ├─ frontend/                      # uni-app 玩家端
 ├─ admin/                         # 管理台
@@ -55,7 +55,7 @@ TRPGHelper/
 
 | 前缀 | 说明 |
 | --- | --- |
-| `/api/auth/*` | 微信 / 本地开发登录，`GET/PUT /me` |
+| `/api/auth/*` | 账号密码注册和登录，`GET/PUT /me` |
 | `/api/systems`、`/api/characters/*` | 规则系统、卡库、卡详情、状态流转、备注 |
 | `/api/generator/*` | 掷骰、属性生成、姓名 / 职业 / 种族 / 灵感（读内容库） |
 | `/api/creation-flow` | 车卡流程步骤 |
@@ -63,7 +63,7 @@ TRPGHelper/
 | `/api/classes/{classCode}/levels` | 职业 1-20 级成长 |
 | `/api/admin/*` | 管理台：概览、规则系统、素材、流程、关键词、等级成长、图片上传、内容导出（需要 `admin` 角色） |
 
-鉴权：JWT，`Users.Role` 为 `admin` 时才能访问 `/api/admin/*`；本地开发登录或 `Admin:BootstrapOpenIds` 白名单自动提权。
+鉴权：JWT，`Users.Role` 为 `admin` 时才能访问 `/api/admin/*`。管理员由服务器维护者授予角色。
 
 ## 关键词系统
 
@@ -88,5 +88,5 @@ TRPGHelper/
 ## 本地开发注意
 
 - 后端 `http://localhost:5080`、前端 H5 `http://localhost:5173`、管理台 `http://localhost:5174`。
-- 开发登录需要 `ASPNETCORE_ENVIRONMENT=Development` 且 `Auth:EnableDevLogin=true`；管理台登录还需要 `Admin:DevLoginIsAdmin=true`。
+- 服务器统一使用 Publish 配置构建，命令见仓库 README。
 - 本机三个端口只监听 IPv6（`localhost` 可用，`127.0.0.1` 不通）；事件日志不可写时需要 `Logging__EventLog__LogLevel__Default=None`；esbuild 临时目录异常时可以设置 `TEMP/TMP`。

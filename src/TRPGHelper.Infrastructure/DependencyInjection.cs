@@ -15,22 +15,12 @@ public static class DependencyInjection
         string contentRootPath)
     {
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-        services.Configure<WeChatOptions>(configuration.GetSection(WeChatOptions.SectionName));
-        services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
-        services.Configure<AdminOptions>(configuration.GetSection(AdminOptions.SectionName));
-
         var connectionString = ResolveConnectionString(
             configuration.GetConnectionString("Default"),
             contentRootPath,
             "trpghelper.db");
 
         services.AddDbContext<AppDbContext>(options => options.UseSqlite(connectionString));
-
-        services.AddHttpClient<WeChatAuthClient>(client =>
-        {
-            client.BaseAddress = new Uri("https://api.weixin.qq.com/");
-            client.Timeout = TimeSpan.FromSeconds(10);
-        });
 
         services.AddSingleton<JwtTokenService>();
 

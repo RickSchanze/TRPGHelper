@@ -97,7 +97,7 @@
       <template v-else>
         <!-- 开发者模式开关：H5 / App 才有，微信小程序里整块不编译 -->
         <!-- #ifndef MP-WEIXIN -->
-        <view class="dev-mode-row">
+        <view v-if="allowDevMode" class="dev-mode-row">
           <view
             class="dev-mode-toggle"
             :class="{ 'dev-mode-on': devMode }"
@@ -593,6 +593,7 @@ const upgradeGainsSubclass = computed(() => {
 })
 
 /** 开发者模式：让 1 级不需要子职的职业也能进「选择子职」步骤看效果（微信小程序里不提供这个开关）。 */
+const allowDevMode = import.meta.env.MODE !== 'publish'
 const DEV_MODE_KEY = 'trpghelper.create.devMode'
 const devMode = ref(false)
 const subclassStepHidden = computed(() => {
@@ -3545,6 +3546,7 @@ function pickSubclass(option: SubclassOption): void {
 
 /** 切换开发者模式：1 级不需要子职的职业也能进「选择子职」步骤看效果。微信小程序里没有这个开关。 */
 function toggleDevMode(): void {
+  if (!allowDevMode) return
   const kind = currentStep.value?.kind
   devMode.value = !devMode.value
   // #ifndef MP-WEIXIN
@@ -3572,6 +3574,7 @@ function realignStepToKind(kind?: string): void {
 
 /** 读回上次的开发者模式开关（微信小程序里这个开关不存在，也就不读）。 */
 function loadDevMode(): void {
+  if (!allowDevMode) return
   // #ifndef MP-WEIXIN
   try {
     devMode.value = uni.getStorageSync(DEV_MODE_KEY) === '1'

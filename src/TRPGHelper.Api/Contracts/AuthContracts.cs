@@ -10,9 +10,9 @@ public sealed record UserDto(
     int TotalCards,
     int HighestLevel);
 
-public sealed record WeChatLoginRequest(string Code, string? NickName, string? AvatarUrl);
 
-public sealed record DevLoginRequest(string? NickName);
+public sealed record AccountRequest(string? AccountName, string? Password);
+
 
 public sealed record LoginResponse(string Token, DateTimeOffset ExpiresAt, UserDto User);
 

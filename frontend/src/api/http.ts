@@ -1,4 +1,4 @@
-export const API_BASE_URL: string = import.meta.env.VITE_API_BASE || 'http://localhost:5080'
+export const API_BASE_URL: string = import.meta.env.MODE === 'publish' ? '' : (import.meta.env.VITE_API_BASE || 'http://localhost:5080')
 const TOKEN_KEY = 'trpg_token'
 
 export interface RequestOptions {
@@ -20,6 +20,7 @@ export function setToken(token: string): void {
 
 export function clearToken(): void {
   uni.removeStorageSync(TOKEN_KEY)
+  uni.removeStorageSync('trpg_draft_owner')
 }
 
 function extractMessage(data: unknown): string {
@@ -39,7 +40,7 @@ function extractMessage(data: unknown): string {
 }
 
 export function request<T>(options: RequestOptions): Promise<T> {
-  const useAuth = options.auth !== false
+  const token = options.auth === false ? '' : getToken()
 
   return new Promise<T>((resolve, reject) => {
     uni.request({
@@ -48,7 +49,7 @@ export function request<T>(options: RequestOptions): Promise<T> {
       data: options.data as Record<string, unknown> | undefined,
       header: {
         'Content-Type': 'application/json',
-        ...(useAuth && getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       success: (response) => {
         const status = response.statusCode ?? 0
@@ -58,7 +59,7 @@ export function request<T>(options: RequestOptions): Promise<T> {
           return
         }
 
-        if (status === 401) {
+        if (status === 401 && options.auth !== false && getToken() === token) {
           clearToken()
           uni.reLaunch({ url: '/pages/login/login' })
         }

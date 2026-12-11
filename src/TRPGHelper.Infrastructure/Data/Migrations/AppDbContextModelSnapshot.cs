@@ -414,6 +414,11 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AccountName")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(512)
                         .HasColumnType("TEXT");
@@ -429,9 +434,7 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("OpenId")
-                        .IsRequired()
-                        .HasMaxLength(64)
+                    b.Property<string>("PasswordHash")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Role")
@@ -441,13 +444,9 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("user");
 
-                    b.Property<string>("UnionId")
-                        .HasMaxLength(64)
-                        .HasColumnType("TEXT");
-
                     b.HasKey("Id");
 
-                    b.HasIndex("OpenId")
+                    b.HasIndex("AccountName")
                         .IsUnique();
 
                     b.ToTable("Users", (string)null);

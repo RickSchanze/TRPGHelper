@@ -6,6 +6,7 @@
   "scripts": {
     "dev:h5": "uni",
     "build:h5": "uni build",
+    "publish": "uni build --mode publish",
     "dev:mp-weixin": "uni -p mp-weixin",
     "build:mp-weixin": "uni build -p mp-weixin"
   },

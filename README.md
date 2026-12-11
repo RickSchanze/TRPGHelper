@@ -18,7 +18,7 @@ TRPGHelper/
 ├─ src/
 │  ├─ TRPGHelper.Api/             # Web API 入口（端点、DTO、鉴权、Swagger/Scalar）
 │  ├─ TRPGHelper.Domain/          # 实体、骰子引擎、卡规则、属性生成
-│  └─ TRPGHelper.Infrastructure/  # EF Core DbContext、迁移、JWT、微信登录客户端
+│  └─ TRPGHelper.Infrastructure/  # EF Core DbContext、迁移、JWT、账号密码认证
 ├─ tests/TRPGHelper.Tests/        # 骰子 / 状态流转 / 属性生成 / 素材库的单元测试
 ├─ frontend/                      # uni-app 前端（微信小程序 + H5）
 ├─ admin/                         # 后台管理台（Vue 3 + Element Plus）
@@ -82,22 +82,32 @@ npm run build      # 产物在 admin/dist
 
 职业卡支持**关键词标记**：描述 / 特性 / 主属性 / 生命骰里用 `[方括号]` 包起来的部分，前端渲染成「斜体 + 粗体 + 下划线」。有词条的关键词可以点击，弹出解释（解释正文里还能继续嵌关键词，弹窗是栈式，有「关闭」和「关闭全部」）；没有词条的关键词原样显示 `[关键词]`。词条在管理台「关键词」页签维护，接口是 `GET /api/keywords`。
 
-管理员鉴权复用现有 JWT（`User.Role`，`admin` 角色才放行 `/api/admin/*`）：
+管理台使用同一套账号密码，只有 `Users.Role` 为 `admin` 的账号能访问管理接口。首次设置管理员时，先在玩家页注册自己的账号，再由服务器维护者在实际使用的 SQLite 数据库中运行以下 SQL，替换示例账号名后重新登录管理台。
 
-- 本地开发：`appsettings.Development.json` 里 `Admin:DevLoginIsAdmin = true`，管理台点「本地开发登录」直接进。
-- 线上：在 `Admin:BootstrapOpenIds` 里填管理员的微信 openid，该账号登录后自动成为 admin。
-- 其他账号仍可正常用小程序登录，只是拿不到 admin 角色。
+```sql
+UPDATE Users SET Role = 'admin' WHERE AccountName = 'your_account';
+```
 
 内容以仓库 `data/*.xlsx` 为准：启动时同步进 SQLite（规则系统 / 素材 / 流程 / 关键词 / 职业成长），玩家数据（用户、卡）不受影响。在管理台改完内容要点「概览 → 导出内容到 data/」写回文件，否则下次启动会被 xlsx 覆盖。
 
 ### 4. 登录
 
-- 本地开发：登录页点「本地开发登录」（需要 `ASPNETCORE_ENVIRONMENT=Development`，即默认 `dotnet run` 的环境，`appsettings.Development.json` 里 `Auth:EnableDevLogin = true`）。
-- 微信小程序：在 `src/TRPGHelper.Api/appsettings.json` 填入
-  ```json
-  "WeChat": { "AppId": "你的小程序 AppId", "AppSecret": "你的 AppSecret" }
-  ```
-  并在 `frontend/src/manifest.json` 的 `mp-weixin.appid` 填入同一个小程序 AppId。
+- 网页和小程序均可用账号密码注册或登录。账号为 3–32 位英文字母、数字或下划线，忽略大小写。密码为 8–128 个字符。注册成功后自动进入个人卡库。
+- 公开部署时让网页和 API 都使用 HTTPS。启动新版本后 EF Core 自动迁移原 SQLite 数据库。
+
+### 5. 服务器 Publish 构建
+
+在仓库根目录执行以下命令。构建机需要项目指定的 .NET SDK、Node.js 和 npm。
+
+```bash
+npm --prefix frontend ci
+npm --prefix admin ci
+dotnet publish src/TRPGHelper.Api -c Publish -o artifacts/server
+```
+
+产物包含 API、`data/` 规则素材、`wwwroot/` 玩家网页和 `wwwroot/admin/` 管理台。两个网页均从当前站点请求 API，因此同一份产物可以部署到 IP 或域名。Publish 固定使用 Production 环境，JWT 密钥由服务器的 `Jwt__Key` 提供，至少 32 个字符。
+
+在发布目录中启动 `dotnet TRPGHelper.Api.dll`。Nginx 可将整个站点代理给该服务；若沿用已有 Nginx 静态网站目录，部署时同步 `wwwroot/` 的内容至网站根目录，保留现有的 API、健康检查和上传路径反代。保留 `App_Data/` 中的玩家数据；配置过 `Content__DataPath` 的服务会从该配置指定的位置读取素材。管理台入口为 `/admin/`。
 
 ## 配置说明
 
@@ -106,21 +116,17 @@ npm run build      # 产物在 admin/dist
 | `ConnectionStrings:Default` | SQLite 连接串，相对路径按内容根目录解析 |
 | `Jwt:Key` | 至少 32 字符，生产环境务必替换 |
 | `Jwt:AccessTokenMinutes` | 登录有效期，默认 7 天 |
-| `WeChat:AppId` / `WeChat:AppSecret` | 微信小程序登录（code2session） |
-| `Auth:EnableDevLogin` | 是否允许本地开发登录，生产环境请设为 false |
-| `Admin:DevLoginIsAdmin` | 本地开发登录是否直接给 admin 角色（默认在 Development 下开启） |
-| `Admin:BootstrapOpenIds` | 自动提升为管理员的微信 openid 白名单 |
 | `Content:DataPath` | 内容目录 `data/` 的路径；留空自动从仓库根目录查找 |
 | `Cors:AllowedOrigins` | 允许的浏览器来源；为空表示允许任意来源（开发环境已含 5173 / 5174） |
 
-前端后端地址通过 `VITE_API_BASE` 覆盖，默认 `http://localhost:5080`（见 `frontend/.env.example`）。
+开发时后端地址通过 `VITE_API_BASE` 覆盖，默认 `http://localhost:5080`（见 `frontend/.env.example`）。
 
 ## 已有接口
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/auth/wechat/login` | 微信 code2session 登录 |
-| POST | `/api/auth/dev-login` | 本地开发登录 |
+| POST | `/api/auth/register` | 注册账号并登录 |
+| POST | `/api/auth/login` | 账号密码登录 |
 | GET / PUT | `/api/auth/me` | 当前用户 / 更新昵称头像 |
 | GET | `/api/systems` | 规则系统与属性模板 |
 | GET | `/api/characters` | 卡库列表（status / systemCode / keyword / favorite / sort / 分页） |

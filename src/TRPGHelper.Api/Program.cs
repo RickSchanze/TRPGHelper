@@ -9,8 +9,13 @@ using TRPGHelper.Domain.Entities;
 using TRPGHelper.Infrastructure;
 using TRPGHelper.Infrastructure.Data;
 
+#if PUBLISH
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions { Args = args, EnvironmentName = Environments.Production });
+#else
 var builder = WebApplication.CreateBuilder(args);
+#endif
 
+builder.Services.AddScoped<Microsoft.AspNetCore.Identity.IPasswordHasher<User>, Microsoft.AspNetCore.Identity.PasswordHasher<User>>();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.ContentRootPath);
@@ -54,13 +59,18 @@ app.UseStaticFiles(new StaticFileOptions
     RequestPath = "/uploads",
 });
 
+if (Directory.Exists(app.Environment.WebRootPath))
+{
+    app.UseFileServer();
+}
+
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapOpenApi();
 if (app.Environment.IsDevelopment())
 {
+    app.MapOpenApi();
     app.MapScalarApiReference();
 }
 
@@ -72,7 +82,7 @@ app.MapGet("/api", () => Results.Ok(new
     name = "TRPGHelper API",
     description = "电子卡器：记录、留存、辅助车卡",
     version = "1.0.0",
-    docs = "/scalar/v1",
+    docs = app.Environment.IsDevelopment() ? "/scalar/v1" : null,
 }));
 
 app.MapAuthEndpoints();

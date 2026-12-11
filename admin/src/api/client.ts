@@ -5,7 +5,7 @@ const tokenKey = 'trpg_admin_token'
 const userKey = 'trpg_admin_user'
 
 export const http = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE || '',
+  baseURL: import.meta.env.MODE === 'publish' ? '' : (import.meta.env.VITE_API_BASE || ''),
   timeout: 20000,
 })
 
@@ -77,7 +77,7 @@ export function errorMessage(error: unknown): string {
  * 管理台自己跑在 5174 上取不到，预览时按前端地址拼一下。
  * 绝对地址（http/https/data）原样返回。
  */
-const frontendBase = ((import.meta.env.VITE_FRONTEND_BASE as string | undefined) || 'http://localhost:5173').replace(/\/$/, '')
+const frontendBase = import.meta.env.MODE === 'publish' ? '' : ((import.meta.env.VITE_FRONTEND_BASE as string | undefined) || 'http://localhost:5173').replace(/\/$/, '')
 
 export function resolveAssetUrl(url?: string | null): string {
   const value = (url ?? '').trim()

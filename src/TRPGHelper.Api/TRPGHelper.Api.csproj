@@ -21,4 +21,30 @@
     <ProjectReference Include="..\TRPGHelper.Infrastructure\TRPGHelper.Infrastructure.csproj" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(Configuration)' == 'Publish'">
+    <DefineConstants>$(DefineConstants);PUBLISH</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Publish'">
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <Content Include="../../data/*.xlsx" Link="data/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="PublishWebClients" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Publish'">
+    <Exec WorkingDirectory="../../frontend" Command="npm run publish" />
+    <Exec WorkingDirectory="../../admin" Command="npm run publish" />
+    <ItemGroup>
+      <PlayerFile Include="../../frontend/dist/build/h5/**/*" />
+      <AdminFile Include="../../admin/dist/**/*" />
+      <ResolvedFileToPublish Include="@(PlayerFile)">
+        <RelativePath>wwwroot/%(PlayerFile.RecursiveDir)%(PlayerFile.Filename)%(PlayerFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="@(AdminFile)">
+        <RelativePath>wwwroot/admin/%(AdminFile.RecursiveDir)%(AdminFile.Filename)%(AdminFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>

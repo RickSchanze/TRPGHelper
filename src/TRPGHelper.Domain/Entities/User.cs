@@ -1,15 +1,15 @@
 namespace TRPGHelper.Domain.Entities;
 
 /// <summary>
-/// 玩家。目前以微信小程序的 openid 作为唯一身份，开发环境也支持免微信登录。
+/// 玩家及其登录凭据。角色卡按玩家 Id 归属。
 /// </summary>
 public class User
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
-    public string OpenId { get; set; } = string.Empty;
+    public string? AccountName { get; set; }
 
-    public string? UnionId { get; set; }
+    public string? PasswordHash { get; set; }
 
     public string NickName { get; set; } = "调查员";
 

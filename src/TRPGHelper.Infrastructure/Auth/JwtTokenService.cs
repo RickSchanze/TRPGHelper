@@ -23,7 +23,6 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.NickName),
-            new("openid", user.OpenId),
             new(ClaimTypes.Role, string.IsNullOrWhiteSpace(user.Role) ? UserRoles.User : user.Role),
         };
 
