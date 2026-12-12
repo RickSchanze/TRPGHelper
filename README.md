@@ -109,6 +109,33 @@ dotnet publish src/TRPGHelper.Api -c Publish -o artifacts/server
 
 在发布目录中启动 `dotnet TRPGHelper.Api.dll`。Nginx 可将整个站点代理给该服务；若沿用已有 Nginx 静态网站目录，部署时同步 `wwwroot/` 的内容至网站根目录，保留现有的 API、健康检查和上传路径反代。保留 `App_Data/` 中的玩家数据；配置过 `Content__DataPath` 的服务会从该配置指定的位置读取素材。管理台入口为 `/admin/`。
 
+### 6. OpenCloudOS 自动更新
+
+已有部署可安装 systemd 定时器。它每次检查结束两分钟后再次从 GitHub 拉取 `main`，按提交号判断是否需要执行测试、Publish 构建和上线。服务器主动访问 GitHub、npm 和 NuGet（出站 TCP 443）；健康检查走本机 5080。安装前确认 `/opt/dotnet/dotnet`、系统安装的 Node/npm 和现有 `trpghelper.service` 可用。
+
+在服务器 root 终端执行一次：
+
+```bash
+cd ~/TRPGHelper &&
+git pull --ff-only origin main &&
+dnf install -y rsync &&
+bash deploy/install.sh
+```
+
+安装时会立即部署一次。构建账号 `trpgbuild` 在 `/var/lib/trpghelper-build` 使用独立检出目录。安装脚本只在本机设置服务，仓库可以匿名读取，无需 GitHub Secret。能够改动 `main` 的人可以发布新版本。
+
+脚本按现有布局更新 API（`/opt/trpghelper/api`）、Nginx 网站目录（`/var/www/trpghelper`）和规则素材（`/opt/trpghelper/content`）。规则 Excel 以仓库为准；如在管理台编辑过素材，应先导出并提交到仓库。构建期间旧站继续服务。切换前短暂停止 API，备份这三个目录到 `/var/lib/trpghelper-deploy/previous`（保留最近一次）。更新保留 `App_Data` 和服务器上的 JWT 配置。启动或健康检查失败时尝试恢复备份，失败详情记入 journal。
+
+```bash
+systemctl list-timers trpghelper-update.timer    # 下次检查
+journalctl -u trpghelper-update.service -n 60 --no-pager
+cat /var/lib/trpghelper-deploy/deployed         # 成功上线的提交
+systemctl start trpghelper-update.service       # 立即检查
+systemctl disable --now trpghelper-update.timer # 停止后续自动部署
+```
+
+以后若改动 `deploy/` 下的部署脚本或单元文件，重新执行安装命令更新服务器上的副本。
+
 ## 配置说明
 
 | 配置 | 说明 |

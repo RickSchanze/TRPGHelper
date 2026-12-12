@@ -1,0 +1,10 @@
+[Unit]
+Description=Check GitHub for TRPGHelper updates
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+Unit=trpghelper-update.service
+
+[Install]
+WantedBy=timers.target

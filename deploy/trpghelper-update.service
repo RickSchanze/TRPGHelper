@@ -1,0 +1,9 @@
+[Unit]
+Description=Build and deploy TRPGHelper main
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/trpghelper/update.sh
+TimeoutStartSec=1h
