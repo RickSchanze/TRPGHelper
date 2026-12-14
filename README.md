@@ -128,7 +128,9 @@ dnf install -y rsync &&
 bash deploy/install.sh
 ```
 
-安装时会立即部署一次。构建账号 `trpgbuild` 在 `/var/lib/trpghelper-build` 使用独立检出目录。安装脚本只在本机设置服务，仓库可以匿名读取，无需 GitHub Secret。能够改动 `main` 的人可以发布新版本。
+安装时会立即检查更新。终端显示部署日志，等待期间每 10 秒打印一次耗时和当前阶段。成功后显示服务器记录的提交号，失败时显示最近 30 行服务日志。若已退出安装窗口，可用 `journalctl -fu trpghelper-update.service` 继续查看进度。
+
+构建账号 `trpgbuild` 在 `/var/lib/trpghelper-build` 使用独立检出目录。安装脚本只在本机设置服务，仓库可以匿名读取，无需 GitHub Secret。能够改动 `main` 的人可以发布新版本。
 
 脚本按现有布局更新 API（`/opt/trpghelper/api`）、Nginx 网站目录（`/var/www/trpghelper`）和规则素材（`/opt/trpghelper/content`）。规则 Excel 以仓库为准；如在管理台编辑过素材，应先导出并提交到仓库。构建期间旧站继续服务。切换前短暂停止 API，备份这三个目录到 `/var/lib/trpghelper-deploy/previous`（保留最近一次）。更新保留 `App_Data` 和服务器上的 JWT 配置。启动或健康检查失败时尝试恢复备份，失败详情记入 journal。
 
