@@ -3,9 +3,11 @@
     <AppHeader current="create" />
 
     <view class="hero">
-      <view class="hero-en">{{ isUpgrade ? 'LEVEL UP' : 'WHO ARE YOU' }}</view>
-      <view class="hero-zh">{{ isUpgrade ? '升级' : '你是谁' }}</view>
+      <view class="hero-en">{{ isUpgrade ? '角色升级' : '前世记忆' }}</view>
+      <view class="hero-zh">{{ isUpgrade ? upgradeCard?.name : '创建角色' }}</view>
     </view>
+
+    <view v-if="saveFailed" class="load-error">本机空间不足，草稿保存失败。请先保留本页。</view>
 
     <!-- 升级模式：同一套车卡流程，数据从原卡来，最后存回原卡 -->
     <view v-if="started && upgradeCard" class="upgrade-banner">
@@ -21,15 +23,21 @@
       <view v-if="upgradeChoiceLabels.length" class="upgrade-banner-text">本级选择 · {{ upgradeChoiceLabels.join('、') }}</view>
     </view>
 
-    <view v-if="isUpgrade && !started" class="panel" :role="upgradeLoadError ? 'alert' : 'status'">
+    <view v-if="isUpgrade && !started && !systemsError" class="panel" :role="upgradeLoadError ? 'alert' : 'status'">
       <text class="muted">{{ upgradeLoadError || '正在加载升级流程…' }}</text>
+      <button v-if="upgradeLoadError" class="btn btn-plain" @tap="init">重试</button>
     </view>
 
     <!-- 前置条件：选择规则书。它不算车卡流程里的步骤。 -->
+    <view v-else-if="!ready" class="panel">
+      <view v-if="systemsError" class="load-error" @tap="init">规则书加载失败，点此重试</view>
+      <text v-else class="muted">正在读取规则书和草稿…</text>
+    </view>
     <view v-else-if="!started" class="panel">
       <view class="panel-title">选择规则书</view>
       <view class="muted rulebook-hint">规则书决定属性模板和素材范围，选完才进入车卡流程，它本身不算一步。</view>
 
+      <view v-if="!systems.length" class="load-error" @tap="init">暂时没有规则书，点此刷新</view>
       <view class="system-grid">
         <view
           v-for="system in systems"
@@ -74,7 +82,7 @@
           :disabled="!draft.systemCode || flowLoading"
           @tap="startFlow"
         >
-          {{ flowLoading ? '正在加载流程…' : '开始车卡' }}
+          {{ flowLoading ? '正在加载流程…' : flowError ? '加载失败，重新尝试' : '开始车卡' }}
         </button>
       </view>
     </view>
@@ -85,13 +93,13 @@
         <text class="muted">正在加载车卡流程…</text>
       </view>
 
-      <view v-else-if="flowError" class="panel load-error" @tap="loadFlow">
+      <view v-else-if="flowError" class="panel load-error" @tap="retryFlow">
         <text class="muted">流程加载失败，点这里重试</text>
       </view>
 
       <view v-else-if="!steps.length" class="panel">
         <view class="panel-title">这个规则书还没配置车卡流程</view>
-        <text class="muted">去管理台的「车卡流程」里加一步（比如「选择职业」），再回来刷新。</text>
+        <button class="btn btn-plain" @tap="prev">返回选择规则书</button>
       </view>
 
       <template v-else>
@@ -110,42 +118,16 @@
         </view>
         <!-- #endif -->
 
-        <view
-          class="stepper-viewport"
-          @touchstart="onStepperTouchStart"
-          @touchmove="onStepperTouchMove"
-          @touchend="onStepperTouchEnd"
-          @touchcancel="onStepperTouchEnd"
-        >
-          <view
-            class="stepper"
-            :style="{
-              transform: `translateX(-${stepperOffset}px)`,
-              transition: stepperDragging ? 'none' : 'transform 0.25s ease',
-            }"
-          >
-            <view
-              v-for="(item, index) in visibleSteps"
-              :key="item.id"
-              class="step"
-              :class="{
-                'step-active': step === index + 1,
-                'step-done': isStepDone(index),
-                'step-clickable': isStepDone(index) || step > index + 1,
-              }"
-              @tap="jumpToStep(index)"
-            >
-              <view class="step-dot">{{ isStepDone(index) && step !== index + 1 ? '✓' : index + 1 }}</view>
-              <KeywordText class="step-label" :text="item.title" />
-            </view>
-          </view>
-        </view>
+        <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
         <ClassStepPanel v-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
         <RaceStepPanel v-else-if="isRaceStep" />
         <SubraceStepPanel v-else-if="isSubraceStep" />
+        <view v-else-if="(isBackgroundStep || isSkillsStep) && backgroundError" class="panel load-error" @tap="ensureBackgroundData">
+          背景、语言或技能加载失败，点此重试
+        </view>
         <BackgroundStepPanel v-else-if="isBackgroundStep" />
         <AttributesStepPanel v-else-if="isAttributesStep" />
         <SkillsStepPanel v-else-if="isSkillsStep" />
@@ -156,19 +138,13 @@
           <view class="panel-title">
             <KeywordText :text="currentStep?.title" />
           </view>
-          <text class="muted">这一步的面板还在开发中，先往下走。</text>
+          <text class="muted">当前版本不支持此步骤，请检查规则书配置。</text>
           <text class="placeholder-kind muted">步骤类型：{{ currentStep?.kind }}</text>
         </view>
       </template>
     </template>
 
-    <!-- 右侧索引：滑动时展开，停下后缩成一条细线，不挡着读卡片 -->
-    <view
-      v-if="railOptions.length > 1"
-      class="class-rail"
-      :class="{ 'rail-idle': !railOpen }"
-      @tap="wakeRail"
-    >
+    <view v-if="flowActive && railOptions.length > 1" class="class-rail">
       <view
         v-for="(item, index) in railOptions"
         :key="item.code"
@@ -181,13 +157,18 @@
       </view>
     </view>
 
-    <!-- 流程操作固定在右下角：种族 / 亚种这类长列表不用滚到底，每一步都有 -->
+
     <view v-if="flowActive" class="wizard-dock">
+      <view class="step-counter">
+        <picker v-if="railOptions.length > 1" class="rail-picker" :range="railOptions" range-key="name"
+          :value="activeRailIndex" @change="scrollToRail(Number($event.detail.value))">目录 ▾</picker>
+        <text>{{ step }} / {{ visibleSteps.length }}</text>
+      </view>
       <button
         class="btn btn-plain"
         hover-class="btn-pressed"
         hover-stay-time="80"
-        :disabled="finishing"
+        :disabled="finishing || submitted"
         @tap="prev"
       >
         上一步
@@ -380,8 +361,12 @@
 
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch } from 'vue'
-import { onHide, onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
-import { request } from '../../api/http'
+import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
+import { getToken, request } from '../../api/http'
+import WizardProgress from '../../components/create/WizardProgress.vue'
+import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
+import { useWizardNavigation } from './useWizardNavigation'
+import { useDraftPersistence } from './useDraftPersistence'
 import type {
   AbilityScoresResponse,
   AlignmentOption,
@@ -389,15 +374,10 @@ import type {
   CharacterDetail,
   ClassOption,
   ClassLevels,
-  CreationFlow,
-  CreationStep,
   EquipmentKit,
-  EquipmentResponse,
   FeatureOption,
   GameSystem,
-  LanguageOption,
   RaceOption,
-  SkillOption,
   SpellOption,
   SubclassOption,
   SubraceOption,
@@ -415,7 +395,7 @@ import { usePopupMotion } from '../../utils/popupMotion'
 import { spellProgression } from '../../utils/spellProgression'
 import { resourceGains } from '../../utils/cardResources'
 import { preferredWeaponAbility, weaponDamage, weaponDamageModifiers, weaponProficient, weaponUses } from '../../utils/weaponAttack'
-import { clearDraft, emptyDraft, loadDraft, saveDraft, type CreateDraft } from '../../stores/createDraft'
+import { emptyDraft, loadDraft, type CreateDraft } from '../../stores/createDraft'
 import { ensureKeywords, findKeyword, openKeyword } from '../../stores/keywords'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
@@ -484,14 +464,21 @@ const upgradeCard = ref<CharacterDetail | null>(null)
 const upgradeLoadError = ref('')
 const isUpgrade = computed(() => Boolean(upgradeId.value))
 const systems = ref<GameSystem[]>([])
-const steps = ref<CreationStep[]>([])
-const classes = ref<ClassOption[]>([])
-const subclasses = ref<SubclassOption[]>([])
-const races = ref<RaceOption[]>([])
-const subraces = ref<SubraceOption[]>([])
-/** 阵营（九宫格）：不跟随职业 / 种族，单独一份 */
-const alignments = ref<AlignmentOption[]>([])
-const alignmentsLoaded = ref(false)
+const systemsError = ref(false)
+const catalogs = useCreationCatalogs(draft)
+const { steps, backgroundError, backgroundReady, ensureBackgroundData } = catalogs
+const { load: loadFlow, loading: flowLoading, error: flowError } = catalogs.flow
+const { data: classes, load: loadClasses, loading: classesLoading, error: classesError } = catalogs.classes
+const { data: subclasses, loading: subclassesLoading, error: subclassesError } = catalogs.subclasses
+const { data: races, loading: racesLoading, error: racesError } = catalogs.races
+const { data: subraces, loading: subracesLoading, error: subracesError } = catalogs.subraces
+const { data: alignments, loaded: alignmentsLoaded, loading: alignmentsLoading, error: alignmentsError } = catalogs.alignments
+const { data: equipmentCatalog, load: ensureEquipmentData, error: equipmentError } = catalogs.equipment
+const { data: skillCatalog } = catalogs.skills
+const { data: languageCatalog } = catalogs.languages
+const { data: backgroundCatalog } = catalogs.backgrounds
+const { data: featureCatalog, load: loadFeatureCatalog } = catalogs.features
+const featureCatalogClass = computed(() => catalogs.features.loaded.value ? draft.value.classCode : null)
 const alignmentSheetVisible = ref(false)
 const alignmentSheetMotion = usePopupMotion(() => alignmentSheetVisible.value)
 /** 决定属性：生成中标记、属性来源弹窗 */
@@ -504,21 +491,6 @@ const attributeSheetMotion = usePopupMotion(() => attributeSheetVisible.value)
 const statSheetVisible = ref(false)
 const statSheetKey = ref<string | null>(null)
 const statSheetMotion = usePopupMotion(() => statSheetVisible.value)
-/** 子职 / 亚种列表是按哪个职业 / 种族加载的，用来判断「没有内容」是不是真的 */
-const subclassCatalogCode = ref<string | null>(null)
-const subraceCatalogCode = ref<string | null>(null)
-const flowLoading = ref(false)
-const flowError = ref(false)
-const classesLoading = ref(false)
-const classesError = ref(false)
-const subclassesLoading = ref(false)
-const subclassesError = ref(false)
-const racesLoading = ref(false)
-const racesError = ref(false)
-const subracesLoading = ref(false)
-const subracesError = ref(false)
-const alignmentsLoading = ref(false)
-const alignmentsError = ref(false)
 const ready = ref(false)
 const started = ref(false)
 const finishing = ref(false)
@@ -530,31 +502,12 @@ const failedAlignmentIcons = ref<Record<string, boolean>>({})
 const activeRailIndex = ref(0)
 const railTops = ref<number[]>([])
 const jumping = ref(false)
-/** 右侧索引是否展开：滑动时展开，停下滑动后缩成一条细线，不挡着读卡片 */
-const railOpen = ref(false)
-const RAIL_IDLE_MS = 1000
-let railIdleTimer: ReturnType<typeof setTimeout> | null = null
-let railWakeMutedUntil = 0
 const detailVisible = ref(false)
 const detailClass = ref<ClassOption | null>(null)
-
-/** 顶部步骤条：最多露出 3 个，横向拖动查看前后的步骤 */
-const stepperWidth = ref(0)
-const stepperOffset = ref(0)
-const stepperDragging = ref(false)
-const stepperStepWidth = computed(() => (stepperWidth.value > 0 ? stepperWidth.value / 3 : 0))
-const stepperMaxStart = computed(() => Math.max(0, visibleSteps.value.length - 3))
-let stepperStartX = 0
-let stepperBaseOffset = 0
-let stepperMoved = false
-let stepperTapLock = false
-let stepperMeasureRetries = 0
 
 let jumpTimer: ReturnType<typeof setTimeout> | null = null
 let scrollTimer: ReturnType<typeof setTimeout> | null = null
 
-const step = computed(() => draft.value.step)
-const currentStep = computed<CreationStep | null>(() => visibleSteps.value[draft.value.step - 1] ?? null)
 const isClassStep = computed(() => currentStep.value?.kind === 'class')
 const isSubclassStep = computed(() => currentStep.value?.kind === 'subclass')
 /**
@@ -624,6 +577,14 @@ const visibleSteps = computed(() =>
     return true
   }),
 )
+const { persistDraft, saveFailed, completeDraft } = useDraftPersistence(
+  draft, () => ready.value && !isUpgrade.value && !submitted.value,
+)
+const { step, currentStep, completed, canNext, isLastStep, restoreStep, jumpToStep, next, prev } =
+  useWizardNavigation({
+    draft, steps: visibleSteps, ready, started, upgrade: isUpgrade,
+    busy: () => finishing.value || submitted.value, isDone: isStepDone, persist: persistDraft, finish,
+  })
 const isRaceStep = computed(() => currentStep.value?.kind === 'race')
 const isSubraceStep = computed(() => currentStep.value?.kind === 'subrace')
 const isBackgroundStep = computed(() => currentStep.value?.kind === 'background')
@@ -783,7 +744,7 @@ function pickFeat(id: string): void {
   if (!featOptions.value.some(item => item.id === id && !item.disabledReason)) return
   if (featSelection.value.id === id) return
   const feat = feats.find(item => item.id === id)
-  const choices = feat?.abilities?.length === 1 ? { ability: [...feat.abilities] } : {}
+  const choices: Record<string, string[]> = feat?.abilities?.length === 1 ? { ability: [...feat.abilities] } : {}
   featSelection.value = { id, choices }
 }
 
@@ -1290,6 +1251,7 @@ const railOptions = computed(() => {
 
   return []
 })
+watch(railOptions, () => { void nextTick(measureRail) })
 const railSelectedCode = computed(() => {
   if (isClassStep.value) {
     return draft.value.classCode
@@ -1308,16 +1270,14 @@ const railSelectedCode = computed(() => {
 const railSelector = computed(() =>
   isClassStep.value ? '.class-card' : isRaceStep.value ? '.race-card' : '.subrace-card',
 )
-const isLastStep = computed(
-  () => visibleSteps.value.length > 0 && draft.value.step >= visibleSteps.value.length,
-)
-/** 车卡流程里才显示右下角那组「上一步 / 下一步」 */
-const flowActive = computed(() => started.value && visibleSteps.value.length > 0)
+/** 只有流程就绪后才显示底部操作栏。 */
+const flowActive = computed(() => ready.value && started.value && visibleSteps.value.length > 0)
 const nextLabel = computed(() => {
   if (!isLastStep.value) {
     return '下一步'
   }
 
+  if (!getToken()) return '登录并保存'
   if (isUpgrade.value) {
     return finishing.value ? '保存中…' : '保存升级'
   }
@@ -1330,144 +1290,75 @@ function isStepDone(index: number): boolean {
   switch (item.kind) {
     case 'class': return Boolean(classOption.value)
     case 'subclass':
-      return !subclassesError.value && subclassCatalogCode.value === draft.value.classCode &&
+      return !subclassesLoading.value && !subclassesError.value && catalogs.subclasses.loaded.value &&
         (!subclasses.value.length || (!subclassRequired.value && !upgradeGainsSubclass.value) || Boolean(draft.value.subclassCode))
     case 'race': return !racesError.value && !racesLoading.value && Boolean(raceOption.value)
     case 'subrace':
-      return !subracesError.value && subraceCatalogCode.value === draft.value.raceCode &&
+      return !subracesLoading.value && !subracesError.value && catalogs.subraces.loaded.value &&
         (!subraces.value.length || Boolean(subraceOption.value))
     case 'background':
-      return alignmentsLoaded.value && (!alignments.value.length || Boolean(draft.value.alignmentCode)) &&
+      return backgroundReady.value && alignmentsLoaded.value &&
+        (!alignments.value.length || alignments.value.some(item => item.code === draft.value.alignmentCode)) &&
+        draft.value.characterName.trim().length <= 40 &&
+        (draft.value.age == null || (draft.value.age >= 0 && draft.value.age <= 9999)) &&
         Boolean(backgroundOption.value) && (draft.value.backgroundCode !== CUSTOM_BACKGROUND_CODE || Boolean(draft.value.customBackground.name.trim()))
     case 'attributes': return isUpgrade.value ? asiReady.value && hpReady.value : attributesReady()
-    case 'skills': return ((isUpgrade.value || skillsReady.value) && featuresReady.value && featureCatalogClass.value === draft.value.classCode) && spellsReady.value
+    case 'skills':
+      return Boolean(classOption.value) && backgroundReady.value && catalogs.features.loaded.value &&
+        !spellsLoading.value && !spellsError.value && (isUpgrade.value || skillsReady.value) &&
+        featuresReady.value && spellsReady.value
     case 'equipment': return isUpgrade.value || equipmentReady.value
-    default: return true
+    default: return false
   }
 }
-const canNext = computed(() => !finishing.value && !submitted.value && isStepDone(step.value - 1))
-
-let saveTimer: ReturnType<typeof setTimeout> | null = null
-
-function scheduleSave(): void {
-  if (!ready.value) {
-    return
-  }
-
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-  }
-
-  saveTimer = setTimeout(() => {
-    persistDraft()
-  }, 250)
-}
-
-watch(draft, scheduleSave, { deep: true })
-
-watch(
-  () => draft.value.step,
-  (value) => {
-    const item = visibleSteps.value[value - 1]
-    // 换步骤后旧的卡片位置全部作废
-    railTops.value = []
-    activeRailIndex.value = 0
-    // 九宫格只在当前步骤里开，切步骤就收起来
-    alignmentSheetVisible.value = false
-    attributeSheetVisible.value = false
-    statSheetVisible.value = false
-    // 步骤条跟着当前步骤走，保证它落在一屏三个里
-    syncStepperToStep()
-
-    if (item?.kind === 'subclass') {
-      void loadSubclasses()
-    }
-
-    if (item?.kind === 'class') {
-      // 从子职步骤退回时卡片会重新挂载，重新量一次顶部位置
-      void nextTick(() => setTimeout(measureRail, 60))
-    }
-
-    if (item?.kind === 'race') {
-      void loadRaces()
-    }
-
-    if (item?.kind === 'subrace') {
-      void loadSubraces()
-    }
-
-    if (item?.kind === 'background') {
-      void loadAlignments()
-    }
-
-    if (item?.kind === 'attributes') {
-      void ensureAttributeContext()
-      // 属性页底部的 AC 要算上职业起始护甲，先把装备包加载好
-      void ensureEquipmentData()
-    }
-
-    if (item?.kind === 'background') {
+// 同一个入口负责首次进入、恢复草稿、升级和前后切换。
+watch(() => ready.value && started.value ? currentStep.value?.kind : undefined, kind => {
+  if (!kind) return
+  railTops.value = []
+  activeRailIndex.value = 0
+  alignmentSheetVisible.value = false
+  attributeSheetVisible.value = false
+  statSheetVisible.value = false
+  void nextTick(measureRail)
+  switch (kind) {
+    case 'subclass':
+      if (!catalogs.subclasses.loaded.value) void loadSubclasses()
+      break
+    case 'race':
+      if (!races.value.length) void loadRaces()
+      break
+    case 'subrace':
+      if (!catalogs.subraces.loaded.value) void loadSubraces()
+      break
+    case 'background':
+      if (!alignmentsLoaded.value) void loadAlignments()
       void ensureBackgroundData()
-    }
-
-    if (item?.kind === 'skills') {
+      break
+    case 'attributes':
+      void ensureAttributeContext()
+      if (!isUpgrade.value) void ensureEquipmentData()
+      break
+    case 'skills':
       void ensureSkillsData()
-      void ensureSpellsData()
-    }
-
-    if (item?.kind === 'equipment') {
-      void ensureEquipmentData()
-    }
-  },
-)
-
-// 步骤条只有进入流程后才渲染，等它出现再量一次宽度（切开发者模式会改变步骤数量，也要重量）
-watch(
-  [started, () => steps.value.length, () => visibleSteps.value.length],
-  () => {
-    void nextTick(() => measureStepper())
-  },
-)
-
-onHide(() => {
-  if (ready.value) {
-    persistDraft()
+      break
+    case 'equipment':
+      if (!isUpgrade.value) void ensureEquipmentData()
+      break
   }
 })
+
 onUnload(() => {
-  if (saveTimer) clearTimeout(saveTimer)
-  if (ready.value) {
-    persistDraft()
-  }
-
-  if (railIdleTimer) {
-    clearTimeout(railIdleTimer)
-    railIdleTimer = null
-  }
-
-  // #ifdef H5
-  window.removeEventListener('resize', measureStepper)
-  document.removeEventListener('mousedown', onStepperMouseDown)
-  // #endif
+  if (jumpTimer) clearTimeout(jumpTimer)
+  if (scrollTimer) clearTimeout(scrollTimer)
 })
 
 onLoad((options?: Record<string, string>) => {
   upgradeId.value = options?.upgrade ?? ''
   if (isUpgrade.value) uni.setNavigationBarTitle({ title: '升级' })
   void init()
-  // #ifdef H5
-  window.addEventListener('resize', measureStepper)
-  document.addEventListener('mousedown', onStepperMouseDown)
-  // #endif
 })
 
 onPageScroll((event) => {
-  // 一滚就展开右侧索引，停下再慢慢收回去。
-  // 切换步骤时页面自己会滚到顶部，那种程序化滚动不算「玩家在滑动」，别把它闪出来
-  if (Date.now() >= railWakeMutedUntil) {
-    wakeRail()
-  }
-
   // 跳转动画期间不跟着滚动事件改高亮，避免来回闪
   if (jumping.value || railTops.value.length === 0) {
     return
@@ -1489,23 +1380,6 @@ onPageScroll((event) => {
   }, 60)
 })
 
-/** 一滑动就把右侧索引张开，闲置一会儿再让它收回去 */
-function wakeRail(): void {
-  railOpen.value = true
-  if (railIdleTimer) {
-    clearTimeout(railIdleTimer)
-  }
-  railIdleTimer = setTimeout(() => {
-    railIdleTimer = null
-    railOpen.value = false
-  }, RAIL_IDLE_MS)
-}
-
-/** 程序化滚动（切步骤 / 点索引跳转）期间不唤醒索引，避免闪一下 */
-function muteRailWake(ms: number): void {
-  railWakeMutedUntil = Date.now() + ms
-}
-
 function measureRail(): void {
   const selector = railSelector.value
   if (!railOptions.value.length) {
@@ -1515,143 +1389,12 @@ function measureRail(): void {
 
   const query = uni.createSelectorQuery()
   query.selectAll(selector).boundingClientRect()
-  query.selectViewport().scrollOffset()
+  query.selectViewport().scrollOffset(() => {})
   query.exec((result) => {
     const rects = (result?.[0] ?? []) as Array<{ top: number }>
     const scrollTop = (result?.[1]?.scrollTop ?? 0) as number
     railTops.value = rects.map((rect) => rect.top + scrollTop)
   })
-}
-
-/* ---------------- 顶部步骤条：3 个一屏 + 左右拖动 ---------------- */
-
-function measureStepper(): void {
-  const query = uni.createSelectorQuery()
-  query.select('.stepper-viewport').boundingClientRect()
-  query.exec((result) => {
-    const rect = (result?.[0] ?? null) as { width?: number } | null
-    const width = rect?.width ?? 0
-
-    if (width > 0) {
-      stepperWidth.value = width
-      stepperMeasureRetries = 0
-      syncStepperToStep()
-      return
-    }
-
-    // 刚切到流程页时元素可能还没排版，重试几次
-    if (stepperMeasureRetries < 6) {
-      stepperMeasureRetries += 1
-      setTimeout(measureStepper, 120)
-    }
-  })
-}
-
-/** 当前步骤尽量落在可见的三个里（中间位置优先） */
-function syncStepperToStep(): void {
-  const width = stepperStepWidth.value
-  if (!width) {
-    return
-  }
-
-  const start = Math.min(Math.max(draft.value.step - 2, 0), stepperMaxStart.value)
-  stepperOffset.value = start * width
-}
-
-function pointerX(event: { touches?: Array<{ clientX?: number }>; changedTouches?: Array<{ clientX?: number }>; clientX?: number }): number {
-  const touch = event?.touches?.[0] ?? event?.changedTouches?.[0]
-  return touch?.clientX ?? event?.clientX ?? 0
-}
-
-function stepperDragStart(x: number): void {
-  if (!stepperStepWidth.value) {
-    measureStepper()
-  }
-
-  stepperDragging.value = true
-  stepperMoved = false
-  stepperStartX = x
-  stepperBaseOffset = stepperOffset.value
-}
-
-function stepperDragMove(x: number): void {
-  const width = stepperStepWidth.value
-  if (!stepperDragging.value || !width) {
-    return
-  }
-
-  const delta = x - stepperStartX
-  if (Math.abs(delta) > 6) {
-    stepperMoved = true
-  }
-
-  stepperOffset.value = Math.min(
-    Math.max(stepperBaseOffset - delta, 0),
-    stepperMaxStart.value * width,
-  )
-}
-
-function stepperDragEnd(): void {
-  if (!stepperDragging.value) {
-    return
-  }
-
-  stepperDragging.value = false
-  const width = stepperStepWidth.value
-  if (!width) {
-    return
-  }
-
-  const start = Math.min(
-    Math.max(Math.round(stepperOffset.value / width), 0),
-    stepperMaxStart.value,
-  )
-  stepperOffset.value = start * width
-
-  // 拖动结束后的那次 tap 不要误触步骤跳转
-  if (stepperMoved) {
-    stepperTapLock = true
-    setTimeout(() => {
-      stepperTapLock = false
-    }, 260)
-  }
-}
-
-function onStepperTouchStart(event: { touches?: Array<{ clientX?: number }> }): void {
-  stepperDragStart(pointerX(event))
-}
-
-function onStepperTouchMove(event: { touches?: Array<{ clientX?: number }> }): void {
-  stepperDragMove(pointerX(event))
-}
-
-function onStepperTouchEnd(event: { changedTouches?: Array<{ clientX?: number }> }): void {
-  stepperDragMove(pointerX(event))
-  stepperDragEnd()
-}
-
-/** H5 桌面端用鼠标拖动；监听挂在 document 上，避免 uni view 的事件绑定差异 */
-function onStepperMouseDown(event: MouseEvent): void {
-  if (event.button !== 0) {
-    return
-  }
-
-  const viewport = document.querySelector('.stepper-viewport')
-  const target = event.target
-  if (!viewport || !(target instanceof Node) || !viewport.contains(target)) {
-    return
-  }
-
-  stepperDragStart(event.clientX)
-  const move = (ev: MouseEvent) => stepperDragMove(ev.clientX)
-  const up = () => {
-    window.removeEventListener('mousemove', move)
-    window.removeEventListener('mouseup', up)
-    stepperDragEnd()
-  }
-
-  window.addEventListener('mousemove', move)
-  window.addEventListener('mouseup', up)
 }
 
 function scrollToRail(index: number): void {
@@ -1669,7 +1412,7 @@ function scrollToRail(index: number): void {
   // 每次点击都现量一次，避免图片加载 / 步骤切换后缓存的位置过期
   const query = uni.createSelectorQuery()
   query.selectAll(railSelector.value).boundingClientRect()
-  query.selectViewport().scrollOffset()
+  query.selectViewport().scrollOffset(() => {})
   query.exec((result) => {
     const rects = (result?.[0] ?? []) as Array<{ top: number }>
     const scrollTop = (result?.[1]?.scrollTop ?? 0) as number
@@ -1680,7 +1423,6 @@ function scrollToRail(index: number): void {
     }
 
     const isDesktop = uni.getSystemInfoSync().windowWidth >= 900
-    muteRailWake(500)
     uni.pageScrollTo({
       scrollTop: Math.max(0, rect.top + scrollTop - (isDesktop ? 96 : 24)),
       duration: 300,
@@ -1688,11 +1430,18 @@ function scrollToRail(index: number): void {
   })
 }
 
+async function restoreCatalogs() {
+  await Promise.all([
+    loadSubclasses(), loadAlignments(), ensureAttributeContext(), ensureSkillsData(), ensureEquipmentData(),
+  ])
+}
+
 async function init(): Promise<void> {
   loadDevMode()
 
   // 升级模式：不读本地草稿，直接从原卡把数据填进来，流程与排版照旧
   if (upgradeId.value) {
+    upgradeLoadError.value = ''
     await initUpgrade()
     return
   }
@@ -1703,73 +1452,34 @@ async function init(): Promise<void> {
   }
 
   await loadSystems()
+  if (systemsError.value) return
 
-  if (draft.value.systemCode && draft.value.systemCode !== 'dnd5e') {
+  if (draft.value.systemCode && !systems.value.some(item => item.code === draft.value.systemCode && item.available)) {
     draft.value.systemCode = null
     draft.value.classCode = null
     draft.value.className = ''
   }
 
   if (draft.value.systemCode) {
-    await loadFlow()
-    await loadClasses()
-    started.value = true
+    await Promise.all([loadFlow(), loadClasses()])
+    started.value = !draft.value.atRulebook
 
-    if (visibleSteps.value.length === 0) {
-      draft.value.step = 1
-    } else {
-      draft.value.step = Math.min(Math.max(1, draft.value.step), visibleSteps.value.length)
-    }
+    if (visibleSteps.value.length) restoreStep(draft.value.stepId, draft.value.stepKind)
   } else {
     draft.value.step = 1
   }
 
-  if (restored && draft.value.systemCode && draft.value.classCode) {
-    await Promise.all([loadSubclasses(), loadAlignments(), ensureAttributeContext()])
-    await Promise.all([ensureSkillsData(), loadSpells(), loadEquipmentCatalog()])
+  if (restored && draft.value.systemCode && draft.value.classCode && started.value && !flowError.value) {
+    await restoreCatalogs()
   }
 
   // 这一步不展示子职（1 级不需要选）时，把可能残留的预选清掉，免得卡面带着一个用不上的子职
-  if (subclassStepHidden.value) {
+  if (!classesError.value && subclassStepHidden.value) {
     draft.value.subclassCode = null
     draft.value.subclassName = ''
   }
 
   ready.value = true
-  void nextTick(() => measureStepper())
-
-  if (currentStep.value?.kind === 'subclass') {
-    void loadSubclasses()
-  }
-
-  if (currentStep.value?.kind === 'race') {
-    void loadRaces()
-  }
-
-  if (currentStep.value?.kind === 'subrace') {
-    void loadSubraces()
-  }
-
-  if (currentStep.value?.kind === 'background') {
-    void loadAlignments()
-  }
-
-  if (currentStep.value?.kind === 'attributes') {
-    void ensureAttributeContext()
-  }
-
-  if (currentStep.value?.kind === 'background') {
-    void ensureBackgroundData()
-  }
-
-  if (currentStep.value?.kind === 'skills') {
-    void ensureSkillsData()
-    void ensureSpellsData()
-  }
-
-  if (currentStep.value?.kind === 'equipment') {
-    void ensureEquipmentData()
-  }
 }
 
 /**
@@ -1778,6 +1488,7 @@ async function init(): Promise<void> {
  */
 async function initUpgrade(): Promise<void> {
   await loadSystems()
+  if (systemsError.value) return
 
   const card = await request<CharacterDetail>({ url: `/api/characters/${upgradeId.value}` }).catch(() => null)
   if (!card) {
@@ -1791,7 +1502,12 @@ async function initUpgrade(): Promise<void> {
   }
 
   upgradeCard.value = card
-  draft.value = await buildDraftFromCard(card)
+  try {
+    draft.value = await buildDraftFromCard(card)
+  } catch (err) {
+    upgradeLoadError.value = err instanceof Error ? err.message : '升级资料读取失败'
+    return
+  }
 
   // 属性值提升的等级按职业表来（战士 6/14、游荡者 10 级也有）
   asiMode.value = 'plus2'
@@ -1799,46 +1515,19 @@ async function initUpgrade(): Promise<void> {
   asiPlus1.value = []
   hpMode.value = 'fixed'
   hpDieInput.value = ''
-  await loadClassLevels()
-  await Promise.all([loadSkillCatalog(), loadLanguageCatalog()])
-
-  await loadFlow()
-  await loadClasses()
+  await Promise.all([loadClassLevels(), loadFlow()])
+  if (!classLevels.value || flowError.value) {
+    upgradeLoadError.value = '职业等级或升级流程加载失败'
+    return
+  }
 
   // 升级时可能直接落在「决定属性」：先把种族 / 亚种加值准备好，
   // 否则属性页会先按「没有加值」算一遍，保存时把种族加值丢掉。
-  await Promise.all([ensureAttributeContext(), ensureSkillsData(), ensureSpellsData()])
+  await Promise.all([ensureAttributeContext(), ensureSkillsData()])
 
   started.value = true
   draft.value.step = 1
   ready.value = true
-  void nextTick(() => measureStepper())
-
-  if (currentStep.value?.kind === 'subclass') {
-    void loadSubclasses()
-  }
-
-  if (currentStep.value?.kind === 'race') {
-    void loadRaces()
-  }
-
-  if (currentStep.value?.kind === 'background') {
-    void loadAlignments()
-    void ensureBackgroundData()
-  }
-
-  if (currentStep.value?.kind === 'attributes') {
-    void ensureAttributeContext()
-  }
-
-  if (currentStep.value?.kind === 'skills') {
-    void ensureSkillsData()
-    void ensureSpellsData()
-  }
-
-  if (currentStep.value?.kind === 'equipment') {
-    void ensureEquipmentData()
-  }
 }
 
 function leaveUnavailableUpgrade(message: string): void {
@@ -1888,45 +1577,36 @@ async function buildDraftFromCard(card: CharacterDetail): Promise<CreateDraft> {
   next.bond = card.sheet.personality?.bond ?? ''
   next.flaw = card.sheet.personality?.flaw ?? ''
 
-  const [classes, races, alignments, backgrounds] = await Promise.all([
-    request<ClassOption[]>({ url: `/api/generator/classes?systemCode=${systemCode}`, auth: false }).catch(() => []),
-    request<RaceOption[]>({ url: `/api/generator/races?systemCode=${systemCode}`, auth: false }).catch(() => []),
-    request<AlignmentOption[]>({ url: `/api/generator/alignments?systemCode=${systemCode}`, auth: false }).catch(() => []),
-    request<BackgroundDetail[]>({ url: `/api/generator/backgrounds?systemCode=${systemCode}`, auth: false }).catch(() => []),
-  ])
+  draft.value.systemCode = systemCode
+  await Promise.all([loadClasses(), loadAlignments(), ensureBackgroundData()])
+  if (classesError.value || racesError.value || alignmentsError.value || !backgroundReady.value) {
+    throw new Error('升级资料读取失败')
+  }
 
-  const klass = classes.find((item) => item.name === (card.className === '邪术师' ? '魔契师' : card.className)) ?? null
+  const klass = classes.value.find((item) => item.name === (card.className === '邪术师' ? '魔契师' : card.className)) ?? null
   next.classCode = klass?.code ?? null
   next.className = card.className ?? ''
 
-  const subclassList = klass
-    ? await request<SubclassOption[]>({
-        url: `/api/generator/subclasses?systemCode=${systemCode}&classId=${klass.code}`,
-        auth: false,
-      }).catch(() => [])
-    : []
-  const subclass = subclassList.find((item) => item.name === card.subclassName) ?? null
+  const race = races.value.find(item => item.name === card.raceName)
+  if (!klass || (card.raceName && !race)) throw new Error('原卡职业或种族不在当前规则书中')
+  draft.value.classCode = next.classCode
+  draft.value.raceCode = race?.code ?? null
+  await Promise.all([catalogs.subclasses.load(), catalogs.subraces.load()])
+  if (subclassesError.value || subracesError.value) throw new Error('子职或亚种读取失败')
+  const subclass = subclasses.value.find((item) => item.name === card.subclassName) ?? null
   next.subclassCode = subclass?.code ?? null
   next.subclassName = card.subclassName ?? ''
   if (klass && subclass) {
     next.classStates[klass.code] = { subclassCode: subclass.code, subclassName: subclass.name }
   }
 
-  const race = races.find((item) => item.name === card.raceName) ?? null
   next.raceCode = race?.code ?? null
   next.raceName = card.raceName ?? ''
-
-  const subraceList = race
-    ? await request<SubraceOption[]>({
-        url: `/api/generator/subraces?systemCode=${systemCode}&raceId=${race.code}`,
-        auth: false,
-      }).catch(() => [])
-    : []
-  const subrace = subraceList.find((item) => item.name === card.subraceName) ?? null
+  const subrace = subraces.value.find((item) => item.name === card.subraceName) ?? null
   next.subraceCode = subrace?.code ?? null
   next.subraceName = card.subraceName ?? ''
 
-  const background = backgrounds.find((item) => item.name === card.sheet.backgroundName) ?? null
+  const background = backgroundCatalog.value.find((item) => item.name === card.sheet.backgroundName) ?? null
   if (background) {
     next.backgroundCode = background.id
     next.backgroundName = background.name
@@ -1945,7 +1625,7 @@ async function buildDraftFromCard(card: CharacterDetail): Promise<CreateDraft> {
     }
   }
 
-  const alignment = alignments.find((item) => item.name === card.alignmentName) ?? null
+  const alignment = alignments.value.find((item) => item.name === card.alignmentName) ?? null
   next.alignmentCode = alignment?.code ?? null
   next.alignmentName = card.alignmentName ?? ''
 
@@ -1959,55 +1639,11 @@ async function buildDraftFromCard(card: CharacterDetail): Promise<CreateDraft> {
 }
 
 async function loadSystems(): Promise<void> {
+  systemsError.value = false
   try {
     systems.value = await request<GameSystem[]>({ url: '/api/systems', auth: false })
   } catch {
-    // 错误提示已统一处理
-  }
-}
-
-async function loadFlow(): Promise<void> {
-  if (!draft.value.systemCode) {
-    steps.value = []
-    return
-  }
-
-  flowLoading.value = true
-  flowError.value = false
-
-  try {
-    const flow = await request<CreationFlow>({
-      url: `/api/creation-flow?systemCode=${draft.value.systemCode}`,
-      auth: false,
-    })
-    steps.value = flow.steps ?? []
-    await nextTick()
-    measureStepper()
-  } catch {
-    flowError.value = true
-    steps.value = []
-  } finally {
-    flowLoading.value = false
-  }
-}
-
-async function loadClasses(): Promise<void> {
-  classesLoading.value = true
-  classesError.value = false
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    classes.value = await request<ClassOption[]>({
-      url: `/api/generator/classes?systemCode=${code}`,
-      auth: false,
-    })
-
-    await nextTick()
-    setTimeout(measureRail, 250)
-  } catch {
-    classesError.value = true
-  } finally {
-    classesLoading.value = false
+    systemsError.value = true
   }
 }
 
@@ -2022,44 +1658,13 @@ function subclassCover(option: SubclassOption): string {
 }
 
 async function loadSubclasses(): Promise<void> {
-  if (!draft.value.classCode) {
-    subclasses.value = []
-    subclassCatalogCode.value = null
-    return
+  await catalogs.subclasses.load()
+  if (!catalogs.subclasses.loaded.value) return
+  if (draft.value.subclassCode && !subclasses.value.some(item => item.code === draft.value.subclassCode)) {
+    draft.value.subclassCode = null
+    draft.value.subclassName = ''
   }
-
-  const loadedFor = draft.value.classCode
-  subclassesLoading.value = true
-  subclassesError.value = false
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    const list = await request<SubclassOption[]>({
-      url: `/api/generator/subclasses?systemCode=${code}&classId=${encodeURIComponent(loadedFor)}`,
-      auth: false,
-    })
-    if (loadedFor !== draft.value.classCode) return
-    subclasses.value = list
-    subclassCatalogCode.value = loadedFor
-
-    // 恢复的选择如果已经不在内容里，就清掉，避免下一步卡住
-    if (
-      draft.value.subclassCode &&
-      !subclasses.value.some((item) => item.code === draft.value.subclassCode)
-    ) {
-      draft.value.subclassCode = null
-      draft.value.subclassName = ''
-    }
-
-    syncClassState()
-  } catch {
-    if (loadedFor !== draft.value.classCode) return
-    subclassesError.value = true
-    subclasses.value = []
-    subclassCatalogCode.value = null
-  } finally {
-    if (loadedFor === draft.value.classCode) subclassesLoading.value = false
-  }
+  syncClassState()
 }
 
 /** 把当前职业的子职选择存进该职业自己的位置，来回切职业时不丢。 */
@@ -2076,33 +1681,10 @@ function syncClassState(): void {
 }
 
 async function loadRaces(): Promise<void> {
-  if (racesLoading.value) {
-    return
-  }
-
-  racesLoading.value = true
-  racesError.value = false
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    races.value = await request<RaceOption[]>({
-      url: `/api/generator/races?systemCode=${code}`,
-      auth: false,
-    })
-
-    // 恢复的选择如果已经不在内容里，就清掉，避免下一步卡住
-    if (draft.value.raceCode && !races.value.some((item) => item.code === draft.value.raceCode)) {
-      draft.value.raceCode = null
-      draft.value.raceName = ''
-    }
-
-    await nextTick()
-    setTimeout(measureRail, 250)
-  } catch {
-    racesError.value = true
-    races.value = []
-  } finally {
-    racesLoading.value = false
+  await catalogs.races.load()
+  if (catalogs.races.loaded.value && draft.value.raceCode && !raceOption.value) {
+    draft.value.raceCode = draft.value.subraceCode = null
+    draft.value.raceName = draft.value.subraceName = ''
   }
 }
 
@@ -2114,8 +1696,6 @@ function pickRace(option: RaceOption): void {
     draft.value.subraceCode = null
     draft.value.subraceName = ''
     draft.value.attributeChoices = { ...draft.value.attributeChoices, race: [] }
-    subraces.value = []
-    subraceCatalogCode.value = null
   }
 
   draft.value.raceCode = option.code
@@ -2123,44 +1703,10 @@ function pickRace(option: RaceOption): void {
 }
 
 async function loadSubraces(): Promise<void> {
-  if (!draft.value.raceCode) {
-    subraces.value = []
-    subraceCatalogCode.value = null
-    return
-  }
-
-  const loadedFor = draft.value.raceCode
-  subracesLoading.value = true
-  subracesError.value = false
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    const list = await request<SubraceOption[]>({
-      url: `/api/generator/subraces?systemCode=${code}&raceId=${encodeURIComponent(loadedFor)}`,
-      auth: false,
-    })
-    if (loadedFor !== draft.value.raceCode) return
-    subraces.value = list
-    subraceCatalogCode.value = loadedFor
-
-    // 恢复的选择如果已经不在内容里，就清掉，避免下一步卡住
-    if (
-      draft.value.subraceCode &&
-      !subraces.value.some((item) => item.code === draft.value.subraceCode)
-    ) {
-      draft.value.subraceCode = null
-      draft.value.subraceName = ''
-    }
-
-    await nextTick()
-    setTimeout(measureRail, 250)
-  } catch {
-    if (loadedFor !== draft.value.raceCode) return
-    subracesError.value = true
-    subraces.value = []
-    subraceCatalogCode.value = null
-  } finally {
-    if (loadedFor === draft.value.raceCode) subracesLoading.value = false
+  await catalogs.subraces.load()
+  if (catalogs.subraces.loaded.value && draft.value.subraceCode && !subraceOption.value) {
+    draft.value.subraceCode = null
+    draft.value.subraceName = ''
   }
 }
 
@@ -2172,35 +1718,11 @@ function pickSubrace(option: SubraceOption): void {
 /* ---------------- 决定背景：阵营九宫格 ---------------- */
 
 async function loadAlignments(): Promise<void> {
-  if (alignmentsLoading.value) {
-    return
-  }
-
-  alignmentsLoading.value = true
-  alignmentsError.value = false
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    alignments.value = await request<AlignmentOption[]>({
-      url: `/api/generator/alignments?systemCode=${code}`,
-      auth: false,
-    })
-    alignmentsLoaded.value = true
-
-    // 恢复的选择如果已经不在内容里，就清掉，避免下一步卡住
-    if (
-      draft.value.alignmentCode &&
-      !alignments.value.some((item) => item.code === draft.value.alignmentCode)
-    ) {
-      draft.value.alignmentCode = null
-      draft.value.alignmentName = ''
-    }
-  } catch {
-    alignmentsError.value = true
-    alignments.value = []
-    alignmentsLoaded.value = false
-  } finally {
-    alignmentsLoading.value = false
+  await catalogs.alignments.load()
+  if (alignmentsLoaded.value && draft.value.alignmentCode &&
+    !alignments.value.some(item => item.code === draft.value.alignmentCode)) {
+    draft.value.alignmentCode = null
+    draft.value.alignmentName = ''
   }
 }
 
@@ -2328,7 +1850,7 @@ async function ensureAttributeContext(): Promise<void> {
     await loadRaces()
   }
 
-  if (draft.value.raceCode && !subraces.value.length) {
+  if (draft.value.raceCode && !catalogs.subraces.loaded.value) {
     await loadSubraces()
   }
 }
@@ -2409,18 +1931,6 @@ const FEATURE_LABELS: Record<string, string> = {
   naturalExplorer: '自然探索者',
 }
 
-const skillCatalog = ref<SkillOption[]>([])
-/** 法术目录：整份拉下来，按 level 分组（0 是戏法） */
-const spellCatalog = ref<SpellOption[]>([])
-const spellsLoading = ref(false)
-const spellsError = ref(false)
-/** 法术目录是按哪个职业加载的，换职业要重拉 */
-const spellCatalogCode = ref<string | null>(null)
-const languageCatalog = ref<LanguageOption[]>([])
-const backgroundCatalog = ref<BackgroundDetail[]>([])
-const featureCatalogClass = ref<string | null>(null)
-const featureCatalog = ref<FeatureOption[]>([])
-const equipmentCatalog = ref<EquipmentResponse | null>(null)
 const backgroundDetailVisible = ref(false)
 const backgroundDetailItem = ref<BackgroundDetail | null>(null)
 const backgroundDetailMotion = usePopupMotion(() => backgroundDetailVisible.value)
@@ -2610,7 +2120,6 @@ function progression(level: number) {
   return spellProgression(draft.value.classCode ?? '', draft.value.subclassName, level, klass?.cantripsKnown ?? 0, modifierOf(stat))
 }
 const bonusPicks = ref<string[]>([])
-const bonusCatalog = ref<SpellOption[]>([])
 const spellAward = computed(() => {
   if (!isUpgrade.value) return null
   const level = upgradeTargetLevel.value
@@ -2651,7 +2160,7 @@ const spellLimit = computed(() => {
   const klass = classOption.value
   if (!isUpgrade.value) return klass?.spellsKnown || (klass?.preparedStat ? Math.max(1, modifierOf(klass.preparedStat) + 1) : 0)
   if (['cleric','druid','paladin'].includes(draft.value.classCode ?? '')) {
-    return Math.max(0, spellPlan.value.spells - (upgradeCard.value?.sheet.spells.filter(spell => spell.level > 0 && !isFeatSpell(spell.note) && !isCareerSpell(spell.note) && !automaticNames.value.has(spell.name)).length ?? 0))
+    return Math.max(0, spellPlan.value.spells - (upgradeCard.value?.sheet.spells?.filter(spell => spell.level > 0 && !isFeatSpell(spell.note) && !isCareerSpell(spell.note) && !automaticNames.value.has(spell.name)).length ?? 0))
   }
   const growth = spellPlan.value.spells - progression(upgradeTargetLevel.value - 1).spells
   return spellAward.value?.name === '魔法奥秘' && upgradeTargetLevel.value !== 6 ? growth - 2 : growth
@@ -2721,7 +2230,30 @@ const languageRows = computed(() =>
 const choiceLevel = computed(() => isUpgrade.value ? upgradeTargetLevel.value : 1)
 const activeCareerRules = computed(() => careerChoices.filter(rule => rule.classId === draft.value.classCode &&
   (!rule.subclass || rule.subclass === draft.value.subclassCode) && rule.picks[choiceLevel.value]))
-const druidCantrips = ref<SpellOption[]>([])
+const spellUrl = () => '/api/generator/spells?systemCode=' + encodeURIComponent(draft.value.systemCode || 'dnd5e')
+const classSpells = useCatalog<SpellOption[]>(() =>
+  spellClass.value ? spellUrl() + '&classId=' + encodeURIComponent(spellClass.value) : '', [])
+const bonusSpells = useCatalog<SpellOption[]>(() =>
+  spellClass.value === 'warlock' || spellAward.value?.name === '魔法奥秘' ? spellUrl() : '', [])
+const druidSpells = useCatalog<SpellOption[]>(() =>
+  activeCareerRules.value.some(rule => rule.source === 'druidCantrip') ? spellUrl() + '&classId=druid' : '', [])
+const druidCantrips = computed(() => druidSpells.data.value.filter(item => item.level === 0))
+const bonusCatalog = computed(() => [...new Map(bonusSpells.data.value.map(spell => [spell.name, spell])).values()])
+const spellCatalog = computed(() => {
+  const base = classSpells.data.value
+  if (spellClass.value !== 'warlock') return base
+  const names = new Set(Object.values(subclassSpellTables[draft.value.subclassName] ?? {}).flat())
+  const known = new Set(base.map(spell => spell.name))
+  return [...base, ...bonusCatalog.value.filter(spell => names.has(spell.name) && !known.has(spell.name))]
+})
+const spellCatalogCode = computed(() => classSpells.loaded.value ? spellClass.value : null)
+const spellSources = [classSpells, bonusSpells, druidSpells]
+const spellsError = computed(() => spellSources.some(source => source.error.value))
+const spellsLoading = computed(() => spellSources.some(source => source.loading.value))
+
+async function loadSpells() {
+  await Promise.all(spellSources.map(source => source.load()))
+}
 const careerPicks = (id: string) => Object.entries(draft.value.featureChoices)
   .filter(([key]) => key.startsWith(id + ':')).flatMap(([, value]) => splitCareerPicks(value))
 const previousCareerPicks = (id: string) => Object.entries(upgradeCard.value?.sheet.featureChoices ?? {})
@@ -3028,168 +2560,8 @@ const sheetSkills = computed(() =>
 
 const sheetLanguages = computed(() => [...new Set([...grantedLanguages.value, ...draft.value.selectedLanguages, ...gainedLanguages.value])])
 
-async function loadSkillCatalog(): Promise<void> {
-  if (skillCatalog.value.length) {
-    return
-  }
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    skillCatalog.value = await request<SkillOption[]>({
-      url: `/api/generator/skills?systemCode=${code}`,
-      auth: false,
-    })
-  } catch {
-    toast('技能加载失败')
-  }
-}
-
-async function loadSpells(): Promise<void> {
-  const classCode = spellClass.value
-  if (!classCode) {
-    return
-  }
-
-  if (spellCatalogCode.value === classCode && spellCatalog.value.length && (spellAward.value?.name !== '魔法奥秘' || bonusCatalog.value.length)) {
-    return
-  }
-
-  spellsLoading.value = true
-  spellsError.value = false
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    let loaded = await request<SpellOption[]>({
-      url: `/api/generator/spells?systemCode=${code}&classId=${encodeURIComponent(classCode)}`,
-      auth: false,
-    })
-    if ((classCode === 'warlock' || spellAward.value?.name === '魔法奥秘') && !bonusCatalog.value.length) {
-      const all = await request<SpellOption[]>({ url: `/api/generator/spells?systemCode=${code}`, auth: false })
-      bonusCatalog.value = [...new Map(all.map(spell => [spell.name, spell])).values()]
-    }
-    if (spellClass.value !== classCode) return
-    if (classCode === 'warlock') {
-      const names = new Set(Object.values(subclassSpellTables[draft.value.subclassName] ?? {}).flat())
-      const known = new Set(loaded.map(spell => spell.name))
-      loaded = [...loaded, ...bonusCatalog.value.filter(spell => names.has(spell.name) && !known.has(spell.name))]
-    }
-    spellCatalog.value = loaded
-    spellCatalogCode.value = classCode
-  } catch {
-    spellsError.value = true
-  } finally {
-    spellsLoading.value = false
-  }
-}
-
-async function ensureSpellsData(): Promise<void> {
-  await loadSpells()
-}
-
-async function loadLanguageCatalog(): Promise<void> {
-  if (languageCatalog.value.length) {
-    return
-  }
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    languageCatalog.value = await request<LanguageOption[]>({
-      url: `/api/generator/languages?systemCode=${code}`,
-      auth: false,
-    })
-  } catch {
-    toast('语言加载失败')
-  }
-}
-
-async function loadBackgroundCatalog(): Promise<void> {
-  if (backgroundCatalog.value.length) {
-    return
-  }
-
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    backgroundCatalog.value = await request<BackgroundDetail[]>({
-      url: `/api/generator/backgrounds?systemCode=${code}`,
-      auth: false,
-    })
-  } catch {
-    toast('背景加载失败')
-  }
-}
-
-async function loadFeatureCatalog(): Promise<void> {
-  if (!draft.value.classCode) {
-    featureCatalog.value = []
-    return
-  }
-
-  const classId = draft.value.classCode
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    const options = await request<FeatureOption[]>({
-      url: `/api/generator/class-options?systemCode=${code}&classId=${encodeURIComponent(draft.value.classCode)}`,
-      auth: false,
-    })
-    if (classId === draft.value.classCode) { featureCatalog.value = options; featureCatalogClass.value = classId }
-  } catch {
-    if (classId === draft.value.classCode) {
-      featureCatalogClass.value = null
-      featureCatalog.value = []
-    }
-  }
-}
-
-async function loadEquipmentCatalog(): Promise<void> {
-  if (!draft.value.classCode) {
-    equipmentCatalog.value = null
-    return
-  }
-
-  const classId = draft.value.classCode
-  try {
-    const code = draft.value.systemCode ?? 'dnd5e'
-    const catalog = await request<EquipmentResponse>({
-      url: `/api/generator/equipment?systemCode=${code}&classId=${encodeURIComponent(draft.value.classCode)}`,
-      auth: false,
-    })
-    if (classId === draft.value.classCode) equipmentCatalog.value = catalog
-  } catch {
-    if (classId === draft.value.classCode) equipmentCatalog.value = null
-  }
-}
-
-async function ensureBackgroundData(): Promise<void> {
-  if (!races.value.length) {
-    await loadRaces()
-  }
-
-  await loadBackgroundCatalog()
-  await loadSkillCatalog()
-  await loadLanguageCatalog()
-}
-
 async function ensureSkillsData(): Promise<void> {
-  await ensureBackgroundData()
-  await loadSkillCatalog()
-  await loadFeatureCatalog()
-  if (activeCareerRules.value.some(rule => rule.source === 'druidCantrip') && !druidCantrips.value.length) {
-    druidCantrips.value = (await request<SpellOption[]>({
-      url: '/api/generator/spells?systemCode=dnd5e&classId=druid', auth: false,
-    }).catch(() => [])).filter(spell => spell.level === 0)
-  }
-}
-
-async function ensureLanguagesData(): Promise<void> {
-  await ensureBackgroundData()
-  await loadLanguageCatalog()
-}
-
-async function ensureFeaturesData(): Promise<void> {
-  await loadFeatureCatalog()
-}
-
-async function ensureEquipmentData(): Promise<void> {
-  await loadEquipmentCatalog()
+  await Promise.all([ensureBackgroundData(), loadFeatureCatalog(), loadSpells()])
 }
 
 function pickBackground(item: BackgroundDetail): void {
@@ -3379,7 +2751,7 @@ function setDraftText(
 
 function setDraftAge(value: string): void {
   const age = Number(value)
-  draft.value.age = Number.isFinite(age) && age > 0 ? Math.floor(age) : null
+  draft.value.age = value.trim() && Number.isFinite(age) ? Math.floor(age) : null
 }
 
 async function randomCharacterName(): Promise<void> {
@@ -3445,24 +2817,25 @@ function pickSystem(system: GameSystem): void {
     draft.value.equipmentKitId = null
     draft.value.equipmentWeaponId = null
     draft.value.classStates = {}
-    classes.value = []
-    subclasses.value = []
-    races.value = []
-    subraces.value = []
-    alignments.value = []
-    alignmentsLoaded.value = false
+    draft.value.customBackground = emptyDraft().customBackground
+    draft.value.houseRuleAbilityScores = false
     alignmentSheetVisible.value = false
-    subclassCatalogCode.value = null
-    subraceCatalogCode.value = null
     failedCovers.value = {}
     failedSubclassCovers.value = {}
     failedAlignmentIcons.value = {}
-    backgroundCatalog.value = []
-    featureCatalog.value = []
-    equipmentCatalog.value = null
+    draft.value.selectedCantrips = []
+    draft.value.selectedSpells = []
     void loadFlow()
     void loadClasses()
   }
+}
+
+async function retryFlow() {
+  const { stepId, stepKind } = draft.value
+  await loadFlow()
+  if (flowError.value) return
+  if (draft.value.classCode) await restoreCatalogs()
+  restoreStep(stepId, stepKind)
 }
 
 async function startFlow(): Promise<void> {
@@ -3475,13 +2848,14 @@ async function startFlow(): Promise<void> {
     return
   }
 
-  await loadFlow()
+  if (!steps.value.length) await loadFlow()
+  if (flowError.value) return
   if (steps.value.length === 0) {
     toast('这个规则书还没配置车卡流程')
     return
   }
 
-  if (!classes.value.length) {
+  if (!classes.value.length && !classesLoading.value) {
     void loadClasses()
   }
 
@@ -3489,7 +2863,6 @@ async function startFlow(): Promise<void> {
   draft.value.step = 1
   persistDraft()
   scrollTop()
-  void nextTick(() => measureStepper())
 }
 
 function pickClass(option: ClassOption): void {
@@ -3507,24 +2880,16 @@ function pickClass(option: ClassOption): void {
   draft.value.subclassName = saved?.subclassName ?? ''
   draft.value.selectedCantrips = []
   draft.value.selectedSpells = []
-  spellCatalog.value = []
-  spellCatalogCode.value = null
   draft.value.selectedSkills = []
   draft.value.featureChoices = {}
   draft.value.equipmentKitId = null
   draft.value.equipmentWeaponId = null
-  featureCatalog.value = []
-  equipmentCatalog.value = null
-  subclasses.value = []
-  subclassCatalogCode.value = null
 }
 
 function pickSubclass(option: SubclassOption): void {
   if (draft.value.subclassCode !== option.code) {
     draft.value.selectedSpells = []
     draft.value.selectedCantrips = []
-    spellCatalogCode.value = null
-    spellCatalog.value = []
     bonusPicks.value = []
     replacementFrom.value = ''
     replacementTo.value = ''
@@ -3541,13 +2906,13 @@ function pickSubclass(option: SubclassOption): void {
   draft.value.subclassCode = option.code
   draft.value.subclassName = option.name
   syncClassState()
-  if (isUpgrade.value) void ensureSpellsData()
+  if (isUpgrade.value) void loadSpells()
 }
 
 /** 切换开发者模式：1 级不需要子职的职业也能进「选择子职」步骤看效果。微信小程序里没有这个开关。 */
 function toggleDevMode(): void {
   if (!allowDevMode) return
-  const kind = currentStep.value?.kind
+  const current = currentStep.value
   devMode.value = !devMode.value
   // #ifndef MP-WEIXIN
   try {
@@ -3556,18 +2921,7 @@ function toggleDevMode(): void {
     // 存不进去就算了，只影响这次会话
   }
   // #endif
-  void nextTick(() => realignStepToKind(kind))
-}
-
-/** 步骤条长度变了（切开发者模式、换职业）之后，按步骤类型把用户留在原来那一步。 */
-function realignStepToKind(kind?: string): void {
-  const max = Math.max(1, visibleSteps.value.length)
-  if (kind) {
-    const index = visibleSteps.value.findIndex((item) => item.kind === kind)
-    draft.value.step = index >= 0 ? index + 1 : Math.min(draft.value.step, max)
-  } else {
-    draft.value.step = Math.min(draft.value.step, max)
-  }
+  restoreStep(current?.id, current?.kind)
   persistDraft()
   scrollTop()
 }
@@ -3584,131 +2938,23 @@ function loadDevMode(): void {
   // #endif
 }
 
-/** 点 stepper 跳到任意步骤；只有子职依赖职业、亚种依赖种族。 */
-function jumpToStep(index: number): void {
-  if (stepperTapLock) {
-    return
-  }
-
-  const target = index + 1
-  if (target === draft.value.step || finishing.value || submitted.value) {
-    return
-  }
-
-  if (index > step.value - 1) {
-    const missing = visibleSteps.value.findIndex((_, i) => i < index && !isStepDone(i))
-    if (missing >= 0) { toast(`请先完成「${visibleSteps.value[missing].title}」`); return }
-  }
-  const item = visibleSteps.value[index]
-  if (item?.kind === 'subclass' && !draft.value.classCode) {
-    toast('请先选择职业')
-    return
-  }
-
-  if (item?.kind === 'subrace' && !draft.value.raceCode) {
-    toast('请先选择种族')
-    return
-  }
-
-  // 决定背景依赖职业和种族；决定属性依赖决定背景（阵营）
-  if (!isUpgrade.value && item?.kind === 'background' && (!draft.value.classCode || !draft.value.raceCode)) {
-    toast('请先选择职业和种族')
-    return
-  }
-
-  if (!isUpgrade.value && item?.kind === 'attributes' && !draft.value.alignmentCode) {
-    toast('请先决定阵营')
-    return
-  }
-
-  if (!isUpgrade.value && item?.kind === 'skills' && !draft.value.backgroundCode) {
-    toast('请先选择背景')
-    return
-  }
-
-  if (item?.kind === 'equipment' && !draft.value.classCode) {
-    toast('请先选择职业')
-    return
-  }
-
-  draft.value.step = target
-  persistDraft()
-  scrollTop()
-}
-
 function openDetail(option: ClassOption): void {
   detailClass.value = option
   detailVisible.value = true
 }
 
-function next(): void {
-  if (!canNext.value) {
-    toast(
-      isClassStep.value
-        ? '先选一个职业'
-        : isSubclassStep.value
-          ? '先选一个子职'
-          : isRaceStep.value
-            ? '先选一个种族'
-            : isSubraceStep.value
-              ? '先选一个亚种'
-              : isBackgroundStep.value
-                ? '先从九宫格里选一个阵营'
-                : isAttributesStep.value
-                  ? isUpgrade.value
-                    ? '先选好这次升级的属性值提升'
-                    : '先把六项属性定下来'
-                  : isSkillsStep.value
-                    ? '先把技能、职业特性和法术选好'
-                    : '这一步还不能继续',
-    )
-    return
-  }
-
-  if (isLastStep.value) {
-    void finish()
-    return
-  }
-
-  draft.value.step = Math.min(step.value + 1, visibleSteps.value.length)
-  persistDraft()
-  scrollTop()
-}
-
-function prev(): void {
-  if (step.value > 1) {
-    draft.value.step = step.value - 1
-    persistDraft()
-    scrollTop()
-    return
-  }
-
-  // 升级模式没有「选规则书」这一步，第一步再往前就是退出
-  if (isUpgrade.value) {
-    uni.navigateBack()
-    return
-  }
-
-  // 第一步再往前 = 回到选规则书（不算步骤），职业选择先留着
-  started.value = false
-  draft.value.step = 1
-  persistDraft()
-  scrollTop()
-}
-
 async function finish(): Promise<void> {
   if (finishing.value || submitted.value) return
-  const missing = visibleSteps.value.findIndex((_, i) => !isStepDone(i))
-  if (missing >= 0) {
-    draft.value.step = missing + 1
-    toast(`请先完成「${visibleSteps.value[missing].title}」`)
-    return
-  }
   if (!draft.value.classCode) {
     toast('先选一个职业')
     return
   }
 
+  if (!getToken()) {
+    persistDraft()
+    if (!saveFailed.value) uni.navigateTo({ url: '/pages/login/login?resume=create' })
+    return
+  }
   if (isUpgrade.value && upgradeCard.value) {
     await finishUpgrade()
     return
@@ -3830,23 +3076,13 @@ async function finish(): Promise<void> {
     })
 
     submitted.value = true
-    if (saveTimer) clearTimeout(saveTimer)
-    clearDraft()
+    completeDraft()
     uni.redirectTo({ url: `/pages/detail/detail?id=${created.id}` })
   } catch {
     // 提交失败时保留本地草稿
   } finally {
     finishing.value = false
   }
-}
-
-/** 升级模式不写本地草稿，免得把「车新卡」的草稿冲掉。 */
-function persistDraft(): void {
-  if (isUpgrade.value || submitted.value) {
-    return
-  }
-
-  saveDraft(draft.value)
 }
 
 const upgradedFeatureChoices = computed(() => {
@@ -4113,7 +3349,10 @@ async function finishUpgrade(): Promise<void> {
 
     submitted.value = true
     uni.showToast({ title: `升到 Lv.${level}`, icon: 'none' })
-    setTimeout(() => uni.redirectTo({ url: `/pages/detail/detail?id=${card.id}` }), 600)
+    const pages = getCurrentPages()
+    const previous = pages[pages.length - 2]
+    if (previous?.route === 'pages/detail/detail') uni.navigateBack()
+    else uni.redirectTo({ url: `/pages/detail/detail?id=${card.id}` })
   } catch {
     // 失败就留在流程里，用户可以再点「保存升级」
   } finally {
@@ -4126,306 +3365,50 @@ function toast(title: string): void {
 }
 
 function scrollTop(): void {
-  muteRailWake(500)
   uni.pageScrollTo({ scrollTop: 0, duration: 200 })
 }
 // 步骤面板拆到 components/create/steps/，通过 provide 拿状态与处理函数
 provide('createWizard', {
-  DEFAULT_ACCENT,
-  DEFAULT_ATTRIBUTE_TEMPLATES,
-  draft,
-  upgradeId,
-  upgradeCard,
-  isUpgrade,
-  systems,
-  steps,
-  classes,
-  subclasses,
-  races,
-  subraces,
-  alignments,
-  alignmentsLoaded,
-  alignmentSheetVisible,
-  attributeRolling,
-  attributeError,
-  attributeSheetVisible,
-  attributeSheetKey,
-  statSheetVisible,
-  statSheetKey,
-  subclassCatalogCode,
-  subraceCatalogCode,
-  flowLoading,
-  flowError,
-  classesLoading,
-  classesError,
-  subclassesLoading,
-  subclassesError,
-  racesLoading,
-  racesError,
-  subracesLoading,
-  subracesError,
-  alignmentsLoading,
-  alignmentsError,
-  ready,
-  started,
-  finishing,
-  failedIcons,
-  failedCovers,
-  failedSubclassCovers,
-  failedAlignmentIcons,
-  activeRailIndex,
-  railTops,
-  jumping,
-  railOpen,
-  RAIL_IDLE_MS,
-  railIdleTimer,
-  railWakeMutedUntil,
-  detailVisible,
-  detailClass,
-  stepperWidth,
-  stepperOffset,
-  stepperDragging,
-  stepperStepWidth,
-  stepperMaxStart,
-  stepperStartX,
-  stepperBaseOffset,
-  stepperMoved,
-  stepperTapLock,
-  stepperMeasureRetries,
-  jumpTimer,
-  scrollTimer,
-  step,
-  currentStep,
-  isClassStep,
-  isSubclassStep,
-  SUBCLASS_LEVEL,
-  subclassLevel,
-  subclassRequired,
-  DEV_MODE_KEY,
-  devMode,
-  subclassStepHidden,
-  visibleSteps,
-  isRaceStep,
-  isSubraceStep,
-  isBackgroundStep,
-  isAttributesStep,
-  attributeTemplates,
-  raceOption,
-  subraceOption,
-  raceChoice,
-  chosenRaceChoices,
-  raceChoiceLabel,
-  housePlus2,
-  housePlus1,
-  attributeRows,
-  limitStartingScores,
-  hasFilledAttributes,
-  attributeSnapshot,
-  attributeSheetRow,
-  statSheetRow,
-  pickedAlignment,
-  railOptions,
-  railSelectedCode,
-  railSelector,
-  isLastStep,
-  flowActive,
-  nextLabel,
-  canNext,
-  saveTimer,
-  HOUSE_RULE_BONUS,
-  FEATURE_LABELS,
-  skillCatalog,
-  spellCatalog,
-  spellsLoading,
-  spellsError,
-  spellCatalogCode,
-  languageCatalog,
-  backgroundCatalog,
-  featureCatalog,
-  equipmentCatalog,
-  backgroundDetailVisible,
-  backgroundDetailItem,
-  isSkillsStep,
-  isEquipmentStep,
-  classOption,
-  CUSTOM_BACKGROUND_CODE,
-  backgroundOption,
-  equipmentKits,
-  selectedKit,
-  armorOption,
-  weaponOptions,
-  selectedWeapon,
-  grantedSkills,
-  skillPickCount,
-  skillHintText,
-  allowedSkillNames,
-  skillRows,
-  skillsReady,
-  cantripLimit,
-  spellAward,
-  canReplaceSpell,
-  replaceableSpells,
-  replacementRows,
-  replacementFrom,
-  replacementTo,
-  pickReplacementFrom,
-  pickReplacementTo,
-  automaticSpells,
-  awardRows,
-  bonusPicks,
-  pickAward,
-  spellLimit,
-  preparedNote,
-  cantripRows,
-  spellRows1,
-  spellsReady,
-  spellHintText,
-  grantedLanguages,
-  languagePickCount,
-  languageRows,
-  featureGroups,
-  careerSwapRule,
-  careerSwapSources,
-  careerSwapOptions,
-  careerSwapFrom,
-  careerSwapTo,
-  pickCareerSwapFrom,
-  pickCareerSwapTo,
-  featureCatalogClass,
-  classLevels,
-  featuresReady,
-  equipmentReady,
-  attributeFinal,
-  isAsiLevel,
-  featSelection,
-  featOptions,
-  availableFeats,
-  selectedFeat,
-  featChoiceGroups,
-  featCatalogLoading,
-  featCatalogError,
-  pickFeat,
-  pickFeatOption,
-  loadFeatSpells,
-  upgradeTargetLevel,
-  asiMode,
-  asiPlus2,
-  asiPlus1,
-  asiSummary,
-  setAsiMode,
-  pickAsi,
-  hpMode,
-  hpDieInput,
-  setHpDieInput,
-  hitDieSides,
-  hpFixedGain,
-  hpPending,
-  currentHitPoints,
-  nextHitPoints,
-  hpGain,
-  hpBreakdown,
-  setHpMode,
-  rollHitDie,
-  proficientSkillNames,
-  ABILITY_LABELS,
-  combatSummary,
-  sheetSkills,
-  sheetLanguages,
-  isStepDone,
-  scheduleSave,
-  wakeRail,
-  muteRailWake,
-  measureRail,
-  measureStepper,
-  syncStepperToStep,
-  pointerX,
-  stepperDragStart,
-  stepperDragMove,
-  stepperDragEnd,
-  onStepperTouchStart,
-  onStepperTouchMove,
-  onStepperTouchEnd,
-  onStepperMouseDown,
-  scrollToRail,
-  init,
-  initUpgrade,
-  buildDraftFromCard,
-  loadSystems,
-  loadFlow,
-  loadClasses,
-  coverFor,
-  subclassCover,
-  loadSubclasses,
-  syncClassState,
-  loadRaces,
-  pickRace,
-  loadSubraces,
-  pickSubrace,
-  loadAlignments,
-  openAlignmentSheet,
-  closeAlignmentSheet,
-  pickAlignment,
-  hasAlignmentKeyword,
-  openAlignmentKeyword,
-  markAlignmentIconFailed,
-  signed,
-  attributesReady,
-  rollAttributeValues,
-  setAttributeValue,
-  ensureAttributeContext,
-  openAttributeSheet,
-  closeAttributeSheet,
-  openStatSheet,
-  closeStatSheet,
-  toggleRaceChoice,
-  pickHouseBonus,
-  kitSummary,
-  modifierOf,
-  loadSkillCatalog,
-  loadSpells,
-  ensureSpellsData,
-  loadLanguageCatalog,
-  loadBackgroundCatalog,
-  loadFeatureCatalog,
-  loadEquipmentCatalog,
-  ensureBackgroundData,
-  ensureSkillsData,
-  ensureLanguagesData,
-  ensureFeaturesData,
-  ensureEquipmentData,
-  pickBackground,
-  openBackgroundDetail,
-  closeBackgroundDetail,
-  setCustomBackgroundText,
-  setCustomLanguageCount,
+  // AttributesStepPanel
+  asiMode, asiPlus1, asiPlus2, asiSummary, attributeError,
+  attributeRolling, attributeRows, limitStartingScores, attributeSnapshot, chosenRaceChoices,
+  currentHitPoints, currentStep, draft, hasFilledAttributes, hitDieSides,
+  housePlus1, housePlus2, hpBreakdown, hpDieInput, hpFixedGain,
+  hpGain, hpMode, hpPending, isAsiLevel, featSelection,
+  availableFeats, selectedFeat, featChoiceGroups, featCatalogLoading, featCatalogError,
+  pickFeat, pickFeatOption, loadFeatSpells, isUpgrade, nextHitPoints,
+  openAttributeSheet, openStatSheet, pickAsi, pickHouseBonus, raceChoice,
+  raceChoiceLabel, raceOption, rollAttributeValues, rollHitDie, setAsiMode,
+  setAttributeValue, setHpDieInput, setHpMode, toggleRaceChoice, upgradeTargetLevel,
+  // BackgroundStepPanel
+  CUSTOM_BACKGROUND_CODE, DEFAULT_ACCENT, alignments, alignmentsError, alignmentsLoading,
+  backgroundCatalog, backgroundOption, failedAlignmentIcons, grantedLanguages, languageCatalog,
+  languagePickCount, languageRows, loadAlignments, markAlignmentIconFailed, openAlignmentSheet,
+  openBackgroundDetail, pickBackground, pickLanguage, pickedAlignment, randomCharacterName,
+  setCustomBackgroundText, setCustomLanguageCount, setDraftAge, setDraftText, skillRows,
   toggleCustomSkill,
-  pickSkill,
-  pickSpell,
-  pickLanguage,
-  pickFeature,
-  pickKit,
-  pickWeapon,
-  setDraftText,
-  setDraftAge,
-  randomCharacterName,
-  abilityText,
-  visibleTraits,
-  toggleHouseRule,
-  markIconFailed,
-  pickSystem,
-  startFlow,
-  pickClass,
-  pickSubclass,
-  toggleDevMode,
-  realignStepToKind,
-  loadDevMode,
-  jumpToStep,
-  openDetail,
-  next,
-  prev,
-  finish,
-  persistDraft,
-  finishUpgrade,
-  toast
+  // ClassStepPanel
+  classes, classesError, classesLoading, coverFor, failedCovers,
+  loadClasses, openDetail, pickClass,
+  // EquipmentStepPanel
+  armorOption, combatSummary, equipmentCatalog, equipmentError, ensureEquipmentData,
+  equipmentKits, kitSummary, pickKit, pickWeapon, selectedKit,
+  selectedWeapon, signed, upgradeCard, weaponOptions,
+  // RaceStepPanel
+  abilityText, loadRaces, pickRace, races, racesError,
+  racesLoading, toggleHouseRule, visibleTraits,
+  // SkillsStepPanel
+  spellAward, awardRows, bonusPicks, pickAward, canReplaceSpell,
+  replaceableSpells, replacementRows, replacementFrom, replacementTo, pickReplacementFrom,
+  pickReplacementTo, ensureSkillsData, featureCatalogClass, cantripLimit, cantripRows,
+  featureGroups, loadSpells, pickFeature, pickSkill, pickSpell,
+  skillCatalog, skillHintText, skillPickCount, careerSwapRule, careerSwapSources,
+  careerSwapOptions, careerSwapFrom, careerSwapTo, pickCareerSwapFrom, pickCareerSwapTo,
+  spellHintText, spellLimit, spellRows1, spellsError, spellsLoading,
+  // SubclassStepPanel
+  devMode, failedSubclassCovers, loadSubclasses, pickSubclass, subclassCover,
+  subclassLevel, subclassRequired, subclasses, subclassesError, subclassesLoading,
+  // SubraceStepPanel
+  loadSubraces, pickSubrace, subraces, subracesError, subracesLoading,
 })
 </script>

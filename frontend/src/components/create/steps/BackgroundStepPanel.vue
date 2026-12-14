@@ -199,9 +199,11 @@
             <view class="bg-block-title">描述角色</view>
             <view class="desc-field">
               <text class="desc-label muted">名字</text>
+              <view v-if="draft.characterName.trim().length > 40" class="load-error">角色名最多 40 个字符</view>
               <view class="desc-name-row">
                 <input
                   class="desc-input"
+                  maxlength="40"
                   :value="draft.characterName"
                   placeholder="留空则提交时随机"
                   @input="setDraftText('characterName', $event.detail.value)"
@@ -220,10 +222,12 @@
             </view>
             <view class="desc-field">
               <text class="desc-label muted">年龄</text>
+              <view v-if="draft.age != null && (draft.age > 9999 || draft.age < 0)" class="load-error">年龄范围为 0 至 9999</view>
               <input
                 class="desc-input"
                 type="number"
-                :value="draft.age ? String(draft.age) : ''"
+                maxlength="4"
+                :value="draft.age != null ? String(draft.age) : ''"
                 placeholder="例如 25"
                 @input="setDraftAge($event.detail.value)"
               />

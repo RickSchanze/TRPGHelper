@@ -1,13 +1,13 @@
 {
-  "name": "TRPG卡器",
+  "name": "跑团手记",
   "appid": "",
-  "description": "记录车过 / 留下的角色卡，并辅助车新卡",
+  "description": "管理角色卡和主持跑团",
   "versionName": "0.1.0",
   "versionCode": "100",
   "transformPx": false,
   "vueVersion": "3",
   "h5": {
-    "title": "TRPG 卡器",
+    "title": "跑团手记",
     "router": {
       "mode": "hash"
     }

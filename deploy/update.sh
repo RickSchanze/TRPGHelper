@@ -25,6 +25,7 @@ if [[ ${1:-} == build ]]; then
     cd "$work"
     npm --prefix frontend ci
     npm --prefix admin ci
+    npm --prefix keeper ci
     /opt/dotnet/dotnet test TRPGHelper.slnx -c Publish --disable-build-servers
     /opt/dotnet/dotnet publish src/TRPGHelper.Api -c Publish --disable-build-servers -o artifacts/server
     mkdir -p "$build/release"
@@ -53,7 +54,7 @@ commit=$(cat "$build/fetched")
 if [[ -f $state/deployed && $(cat "$state/deployed") == "$commit" ]]; then exit 0; fi
 
 release=$build/release
-for file in TRPGHelper.Api.dll wwwroot/index.html wwwroot/admin/index.html data/规则系统.xlsx; do
+for file in TRPGHelper.Api.dll wwwroot/index.html wwwroot/admin/index.html wwwroot/keeper/index.html data/规则系统.xlsx; do
     test -s "$release/$file"
 done
 test -d "$api/App_Data"

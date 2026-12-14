@@ -28,8 +28,23 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
 
     public DbSet<CardLog> CardLogs => Set<CardLog>();
 
+    public DbSet<KeeperWorkspace> KeeperWorkspaces => Set<KeeperWorkspace>();
+    public DbSet<KeeperMediaPart> KeeperMedia => Set<KeeperMediaPart>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<KeeperWorkspace>(builder =>
+        {
+            builder.HasKey(x => x.OwnerId);
+            builder.Property(x => x.Revision).IsConcurrencyToken();
+            builder.HasOne<User>().WithOne().HasForeignKey<KeeperWorkspace>(x => x.OwnerId);
+        });
+        modelBuilder.Entity<KeeperMediaPart>(builder =>
+        {
+            builder.HasKey(x => new { x.OwnerId, x.AssetId, x.Part });
+            builder.HasOne<User>().WithMany().HasForeignKey(x => x.OwnerId);
+        });
+
         modelBuilder.Entity<User>(builder =>
         {
             builder.ToTable("Users");

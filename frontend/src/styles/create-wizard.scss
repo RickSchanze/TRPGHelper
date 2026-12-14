@@ -75,8 +75,9 @@
   color: $trpg-muted;
 }
 
-.stepper-viewport {
-  overflow: hidden;
+.steps-scroll {
+  width: 100%;
+  white-space: nowrap;
   margin-bottom: 28rpx;
   user-select: none;
   -webkit-user-select: none;
@@ -345,20 +346,15 @@
   background: rgba(255, 253, 248, 0.94);
   box-shadow: 0 5px 15px rgba(91, 70, 54, 0.14);
   transform: translateY(-50%);
-  /* 展开快一点、收回去慢一点，两头都有动画 */
-  transition: transform 0.22s ease-out, background-color 0.22s ease, box-shadow 0.22s ease;
   /* 条目多 / 窗口矮时最多长到这里，给右下角按钮留位 */
   max-height: calc(100vh - 160px);
   overflow-y: auto;
 }
 
-/* 玩家停下滑动：索引滑到右边只剩一条细线，不挡着读卡片 */
-.class-rail.rail-idle {
-  transform: translate(calc(100% + 6px), -50%);
-  background: rgba(122, 92, 62, 0.6);
-  box-shadow: none;
-  transition-duration: 0.5s;
-  transition-timing-function: ease-in-out;
+.rail-picker { display: none; }
+@media (max-width: 1060px) {
+  .class-rail { display: none; }
+  .rail-picker { display: block; color: $trpg-accent-deep; cursor: pointer; }
 }
 
 /* 进度条自己就是操作区，不能再长出一条滚动条 */
@@ -1755,18 +1751,28 @@
    这里是贴着页面底边的实心按钮；进度条另有最大高度，永远压不到这组按钮上 */
 .wizard-dock {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  bottom: calc(16px + constant(safe-area-inset-bottom));
-  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: 0;
+  bottom: 0;
+  right: 0;
   z-index: 70;
   display: flex;
   align-items: center;
   gap: 10px;
+  border-top: 1px solid $trpg-line;
+  background: #fffdf8;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.step-counter {
+  margin-right: auto;
+  color: $trpg-muted;
+  font-size: 14px;
+  white-space: nowrap;
 }
 
 .wizard-dock .btn {
   flex: none;
+  margin: 0;
   height: 44px;
   padding: 0 18px;
   font-size: 15px;
@@ -1776,15 +1782,16 @@
 
 /* 「上一步」是次要操作，给个实底才好压住背后的卡片 */
 .wizard-dock .btn-plain {
+  border: 1px solid $trpg-accent;
   background: #fffdf8;
 }
 
 /* 禁用态沿用同一套配色，只压暗。
    uni 默认会把没有 type 的禁用按钮刷成浅灰底 + 黑字，和启用态的棕底来回切很扎眼 */
 .wizard-dock .btn[disabled] {
-  background: $trpg-accent;
+  background: #917f6d;
   color: #fffaf0;
-  opacity: 0.42;
+  opacity: 1;
 }
 
 .wizard-dock .btn-plain[disabled] {
@@ -1809,7 +1816,7 @@
 }
 
 @media (min-width: 900px) {
-  .page {
+  &.page {
     max-width: 860px;
   }
 
@@ -1838,13 +1845,13 @@
     letter-spacing: 8px;
   }
 
-  .stepper-viewport {
+  .steps-scroll {
     margin-bottom: 24px;
-    cursor: grab;
   }
 
-  .stepper-viewport:active {
-    cursor: grabbing;
+  .stepper .step {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .step::after {
@@ -2608,10 +2615,7 @@
   }
 
   .wizard-dock {
-    right: max(16px, calc((100vw - 860px) / 2 + 40px));
-    bottom: 32px;
-    bottom: calc(32px + constant(safe-area-inset-bottom));
-    bottom: calc(32px + env(safe-area-inset-bottom));
+    padding: 12px max(24px, calc((100vw - 780px) / 2));
     gap: 12px;
   }
 
@@ -2619,14 +2623,14 @@
     height: 48px;
     padding: 0 22px;
     font-size: 15px;
-    box-shadow: 0 12px 28px rgba(43, 33, 26, 0.24);
+    box-shadow: none;
   }
 
   .wizard-dock-next {
     min-width: 104px;
   }
 
-  .wizard-page-docked {
+  &.wizard-page-docked {
     padding-bottom: calc(128px + constant(safe-area-inset-bottom));
     padding-bottom: calc(128px + env(safe-area-inset-bottom));
   }

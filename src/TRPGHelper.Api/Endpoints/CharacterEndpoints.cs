@@ -80,11 +80,16 @@ public static class CharacterEndpoints
 
         if (!string.IsNullOrWhiteSpace(keyword))
         {
-            var pattern = $"%{keyword.Trim()}%";
+            var literal = keyword.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+            var pattern = $"%{literal}%";
             query = query.Where(card =>
-                EF.Functions.Like(card.Name, pattern)
-                || (card.Occupation != null && EF.Functions.Like(card.Occupation, pattern))
-                || (card.Summary != null && EF.Functions.Like(card.Summary, pattern)));
+                EF.Functions.Like(card.Name, pattern, "!")
+                || EF.Functions.Like(card.ClassName, pattern, "!")
+                || EF.Functions.Like(card.SubclassName, pattern, "!")
+                || EF.Functions.Like(card.RaceName, pattern, "!")
+                || EF.Functions.Like(card.SubraceName, pattern, "!")
+                || EF.Functions.Like(card.Occupation, pattern, "!")
+                || EF.Functions.Like(card.Summary, pattern, "!"));
         }
 
         if (favorite is true)
@@ -92,7 +97,7 @@ public static class CharacterEndpoints
             query = query.Where(card => card.IsFavorite);
         }
 
-        query = sort?.Trim().ToLowerInvariant() switch
+        var ordered = sort?.Trim().ToLowerInvariant() switch
         {
             "created" or "createdat" => query.OrderByDescending(card => card.CreatedAt),
             "name" => query.OrderBy(card => card.Name),
@@ -101,8 +106,9 @@ public static class CharacterEndpoints
         };
 
         var total = await query.CountAsync(cancellationToken);
-        var cards = await query
-            .Skip((page - 1) * pageSize)
+        // 时间戳或排序字段相同时，仍须保证相邻两页的顺序稳定。
+        var cards = await ordered.ThenBy(card => card.Id)
+            .Skip((int)Math.Min(total, (long)(page - 1) * pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

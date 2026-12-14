@@ -71,7 +71,7 @@
       <view v-if="card.sheet.gender" class="detail-row">
         <text class="muted">性别</text><text>{{ card.sheet.gender }}</text>
       </view>
-      <view v-if="card.age" class="detail-row">
+      <view v-if="card.age != null" class="detail-row">
         <text class="muted">年龄</text><text>{{ card.age }}</text>
       </view>
       <view v-if="card.sheet.height" class="detail-row">
@@ -185,7 +185,13 @@
   </view>
 
   <view v-else class="page">
-    <view class="muted">加载中…</view>
+    <AppHeader current="detail" />
+    <view v-if="loadError" class="card">
+      <view role="alert">{{ loadError }}</view>
+      <button v-if="cardId" class="btn" @tap="load">重试</button>
+      <navigator open-type="switchTab" url="/pages/index/index" class="btn btn-plain">返回卡库</navigator>
+    </view>
+    <view v-else class="muted">正在加载角色卡…</view>
   </view>
 </template>
 
@@ -364,7 +370,7 @@ const hasDescription = computed(() => {
   return Boolean(
     sheet.backgroundName ||
       sheet.backgroundFeatureName ||
-      card.value?.age ||
+      card.value?.age != null ||
       sheet.gender ||
       sheet.height ||
       sheet.weight ||
@@ -381,11 +387,14 @@ function metaText(detail: CharacterDetail): string {
   const parts = [detail.systemName, detail.className, detail.subclassName, detail.raceName, detail.subraceName, detail.alignmentName, detail.occupation]
     .filter((part): part is string => Boolean(part && part.trim()))
   const text = parts.join(' · ')
-  return detail.age ? `${text} · ${detail.age} 岁` : text
+  return detail.age != null ? `${text} · ${detail.age} 岁` : text
 }
 
+const loadError = ref('')
 async function load(): Promise<void> {
+  loadError.value = ''
   if (!cardId.value) {
+    loadError.value = '链接中缺少角色卡编号'
     return
   }
 
@@ -397,8 +406,10 @@ async function load(): Promise<void> {
       void loadActionSpells(detail)
       if (detail.sheet.equipment.length) void loadEquipmentCatalog()
     }
-  } catch {
-    // ignore
+  } catch (error) {
+    card.value = null
+    loadError.value = (error as { status?: number }).status === 404
+      ? '找不到这张角色卡' : '角色卡读取失败，请重试。'
   }
 }
 
@@ -443,7 +454,7 @@ function remove(): void {
 
       try {
         await request<void>({ url: `/api/characters/${target}`, method: 'DELETE' })
-        uni.navigateBack()
+        uni.switchTab({ url: '/pages/index/index' })
       } catch {
         // ignore
       }

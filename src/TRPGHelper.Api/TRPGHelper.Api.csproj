@@ -33,9 +33,15 @@
   <Target Name="PublishWebClients" AfterTargets="ComputeFilesToPublish" Condition="'$(Configuration)' == 'Publish'">
     <Exec WorkingDirectory="../../frontend" Command="npm run publish" />
     <Exec WorkingDirectory="../../admin" Command="npm run publish" />
+    <Exec WorkingDirectory="../../keeper" Command="npm run publish" />
     <ItemGroup>
       <PlayerFile Include="../../frontend/dist/build/h5/**/*" />
       <AdminFile Include="../../admin/dist/**/*" />
+      <KeeperFile Include="../../keeper/dist/**/*" />
+      <ResolvedFileToPublish Include="@(KeeperFile)">
+        <RelativePath>wwwroot/keeper/%(KeeperFile.RecursiveDir)%(KeeperFile.Filename)%(KeeperFile.Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
       <ResolvedFileToPublish Include="@(PlayerFile)">
         <RelativePath>wwwroot/%(PlayerFile.RecursiveDir)%(PlayerFile.Filename)%(PlayerFile.Extension)</RelativePath>
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

@@ -1,15 +1,16 @@
 <template>
   <view class="app-header">
     <view class="header-inner">
-      <view class="brand" @tap="goIndex">
+      <view class="brand" @tap="goHome">
         <text class="brand-mark">TRPG</text>
-        <text class="brand-name">卡器</text>
+        <text class="brand-name">跑团手记</text>
       </view>
 
       <view class="nav">
+        <text class="nav-item" @tap="goHome">首页</text>
         <text class="nav-item" :class="{ 'nav-active': current === 'index' }" @tap="goIndex">卡库</text>
         <text class="nav-item" :class="{ 'nav-active': current === 'mine' }" @tap="goMine">我的</text>
-        <text class="nav-create" @tap="openCreateWizard">＋ 车新卡</text>
+        <text v-if="current !== 'create'" class="nav-create" @tap="openCreateWizard">＋ 车新卡</text>
       </view>
     </view>
   </view>
@@ -19,6 +20,10 @@
 defineProps<{ current?: 'index' | 'mine' | 'create' | 'detail' }>()
 
 import { openCreateWizard } from '../../stores/createDraft'
+
+function goHome(): void {
+  uni.reLaunch({ url: '/pages/home/home' })
+}
 
 function goIndex(): void {
   uni.switchTab({ url: '/pages/index/index' })
@@ -30,9 +35,18 @@ function goMine(): void {
 
 </script>
 
-<style lang="scss">
+<style lang="scss" scoped>
 .app-header {
-  display: none;
+  margin-bottom: 12px;
+}
+.brand { display: none; }
+.nav { display: flex; gap: 20px; font-size: 14px; color: $trpg-accent-deep; }
+.nav-create { margin-left: auto; }
+@media (max-width: 899px) {
+  .nav-item { padding: 5px 0; }
+  .nav-item:not(:first-child), .nav-create { display: none; }
+  .nav-item:first-child::before { content: '‹  '; }
+  .nav-item:first-child::after { content: ' · 跑团手记'; }
 }
 
 @media (min-width: 900px) {

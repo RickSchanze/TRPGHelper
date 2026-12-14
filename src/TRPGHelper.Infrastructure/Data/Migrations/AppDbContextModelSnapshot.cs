@@ -316,6 +316,44 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                     b.ToTable("GeneratorEntries", (string)null);
                 });
 
+            modelBuilder.Entity("TRPGHelper.Domain.Entities.KeeperMediaPart", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Part")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("OwnerId", "AssetId", "Part");
+
+                    b.ToTable("KeeperMedia");
+                });
+
+            modelBuilder.Entity("TRPGHelper.Domain.Entities.KeeperWorkspace", b =>
+                {
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Document")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("OwnerId");
+
+                    b.ToTable("KeeperWorkspaces");
+                });
+
             modelBuilder.Entity("TRPGHelper.Domain.Entities.Keyword", b =>
                 {
                     b.Property<Guid>("Id")
@@ -480,6 +518,24 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                     b.Navigation("Owner");
 
                     b.Navigation("System");
+                });
+
+            modelBuilder.Entity("TRPGHelper.Domain.Entities.KeeperMediaPart", b =>
+                {
+                    b.HasOne("TRPGHelper.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TRPGHelper.Domain.Entities.KeeperWorkspace", b =>
+                {
+                    b.HasOne("TRPGHelper.Domain.Entities.User", null)
+                        .WithOne()
+                        .HasForeignKey("TRPGHelper.Domain.Entities.KeeperWorkspace", "OwnerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TRPGHelper.Domain.Entities.CharacterCard", b =>

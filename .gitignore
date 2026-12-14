@@ -23,6 +23,8 @@ frontend/.vite/
 frontend/.hbuilderx/
 admin/dist/
 admin/.vite/
+keeper/dist/
+keeper/.vite/
 *.log
 npm-debug.log*
 pnpm-debug.log*

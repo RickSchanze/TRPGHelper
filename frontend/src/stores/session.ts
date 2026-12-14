@@ -9,8 +9,8 @@ export function isLoggedIn(): boolean {
   return Boolean(getToken())
 }
 
-export function applyLogin(result: LoginResponse): void {
-  selectDraftOwner(result.user.id)
+export function applyLogin(result: LoginResponse, replaceDraft = false): void {
+  selectDraftOwner(result.user.id, replaceDraft)
   setToken(result.token)
   session.user = result.user
 }

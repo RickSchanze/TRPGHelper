@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/keeper/': 'http://localhost:5175',
       '/api': {
         target: 'http://localhost:5080',
         changeOrigin: true,

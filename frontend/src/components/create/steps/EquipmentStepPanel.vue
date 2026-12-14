@@ -40,7 +40,8 @@
           </template>
 
           <template v-else>
-            <view v-if="!equipmentCatalog" class="muted">正在加载装备…</view>
+            <view v-if="equipmentError" class="load-error" @tap="ensureEquipmentData">装备加载失败，点此重试</view>
+            <view v-else-if="!equipmentCatalog" class="muted">正在加载装备…</view>
             <view v-else-if="!equipmentKits.length" class="muted">这个职业还没配置起始装备，直接下一步。</view>
             <template v-else>
               <view class="bg-section-title">起始套装</view>
@@ -124,6 +125,8 @@ const {
   combatSummary,
   currentStep,
   equipmentCatalog,
+  equipmentError,
+  ensureEquipmentData,
   equipmentKits,
   isUpgrade,
   kitSummary,

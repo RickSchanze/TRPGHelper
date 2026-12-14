@@ -19,6 +19,9 @@ export interface CreateDraft {
   version: 18
   /** 当前步骤序号，从 1 开始；步骤数量由后端的车卡流程配置决定。 */
   step: number
+  stepId?: string
+  stepKind?: string
+  atRulebook?: boolean
   systemCode: string | null
   classCode: string | null
   className: string
@@ -77,20 +80,24 @@ export interface CreateDraft {
 
 const guestDraftKey = 'trpg_create_draft'
 
-function draftKey(): string {
+export function draftKey(): string {
   const owner = uni.getStorageSync('trpg_draft_owner')
   return owner ? guestDraftKey + ':' + owner : guestDraftKey
 }
 
-export function selectDraftOwner(userId: string): void {
+export function hasDraftConflict(userId: string): boolean {
+  return draftKey() === guestDraftKey && Boolean(loadDraft()?.systemCode && uni.getStorageSync(guestDraftKey + ':' + userId))
+}
+
+export function selectDraftOwner(userId: string, replace = false): void {
   const previousKey = draftKey()
   uni.setStorageSync('trpg_draft_owner', userId)
   if (previousKey === guestDraftKey) {
     const guestDraft = uni.getStorageSync(guestDraftKey)
-    if (guestDraft && !uni.getStorageSync(draftKey())) {
+    if (guestDraft && (replace || !uni.getStorageSync(draftKey()))) {
       uni.setStorageSync(draftKey(), guestDraft)
     }
-    if (guestDraft) uni.removeStorageSync(guestDraftKey)
+    if (guestDraft && uni.getStorageSync(draftKey()) === guestDraft) uni.removeStorageSync(guestDraftKey)
   }
 }
 const DRAFT_VERSION = 18
@@ -271,6 +278,9 @@ function normalize(raw: unknown): CreateDraft | null {
 
   return {
     version: DRAFT_VERSION,
+    stepId: asString(draft.stepId),
+    stepKind: asString(draft.stepKind),
+    atRulebook: draft.atRulebook === true,
     step: Number.isFinite(step) && step >= 1 ? Math.floor(step) : 1,
     systemCode: asCode(draft.systemCode),
     classCode,
@@ -328,7 +338,7 @@ export function loadDraft(): CreateDraft | null {
   }
 }
 
-export function saveDraft(draft: CreateDraft): void {
+export function saveDraft(draft: CreateDraft): boolean {
   try {
     uni.setStorageSync(
       draftKey(),
@@ -337,8 +347,9 @@ export function saveDraft(draft: CreateDraft): void {
         updatedAt: new Date().toISOString(),
       }),
     )
+    return true
   } catch {
-    // 本地存储失败不阻断流程
+    return false
   }
 }
 

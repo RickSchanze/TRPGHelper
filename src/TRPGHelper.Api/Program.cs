@@ -86,6 +86,7 @@ app.MapGet("/api", () => Results.Ok(new
 }));
 
 app.MapAuthEndpoints();
+app.MapKeeperEndpoints();
 app.MapSystemEndpoints();
 app.MapCharacterEndpoints();
 app.MapGeneratorEndpoints();

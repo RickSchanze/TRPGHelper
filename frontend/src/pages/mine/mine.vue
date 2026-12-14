@@ -8,7 +8,7 @@
         <view class="nickname">
           <KeywordText :text="session.user?.nickName || '未登录'" />
         </view>
-        <view class="muted sub">{{ session.user ? '本地账号' : '登录后同步你的卡库' }}</view>
+        <view class="muted sub">{{ session.user ? '前世记忆 · 个人卡库' : '登录后同步你的卡库' }}</view>
       </view>
     </view>
 
@@ -40,8 +40,6 @@
 
     <button v-if="session.user" class="btn btn-plain" @tap="signOut">退出登录</button>
     <button v-else class="btn" @tap="goLogin">去登录</button>
-
-    <view class="footer muted">TRPG 卡器 v0.1.0 · 骨架版</view>
 
     <KeywordModal />
   </view>

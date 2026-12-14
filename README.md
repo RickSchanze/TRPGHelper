@@ -1,13 +1,15 @@
-# TRPG 卡器（TRPGHelper）
+# 跑团手记（TRPGHelper）
 
-一个记录"我车了哪些卡、留了哪些卡、还能怎么车新卡"的电子卡器。
+从首页选择本次跑团的身份。
+
+- **前世记忆** 供玩家创建、管理和升级角色。访客可以先车卡，完成时登录或注册，回到最后一步确认保存。草稿按账号保存在本机，提交后的角色卡存入服务器。
+- **守秘人的秘密屋** 在桌面网页打开 [PC 剧情编辑器](docs/keeper.md)，支持模组、剧情分支、NPC 与怪物卡、音乐、战斗和多团存档。登录后同步到服务器，访客仅保存在当前浏览器。手机版和小程序继续使用简易主持工具，旧记录保存在原设备，可在 PC 端同源浏览器中复制到工作台。
 
 仓库：<https://github.com/RickSchanze/TRPGHelper>
 
 - 后端：.NET 10（ASP.NET Core Minimal API + EF Core + SQLite）
 - 前端：uni-app（Vue 3 + TypeScript + Vite），一套代码编译到微信小程序和 H5
 - 管理台：Vue 3 + Vite + Element Plus（`admin/`），维护规则系统、属性模板与生成器素材
-- 当前是**骨架版**：登录、卡库、新建向导、状态流转（留卡）、辅助素材（属性/姓名/职业/灵感）已跑通，业务细节后续逐个补。
 - 素材已经**全部可配置**：姓名片段、职业、背景、职业卡、种族、灵感都存在 SQLite 里，由管理台维护。
 - 最近一次会话的进度、待办与踩坑记录见 [docs/handoff.md](docs/handoff.md)。
 
@@ -22,6 +24,7 @@ TRPGHelper/
 ├─ tests/TRPGHelper.Tests/        # 骰子 / 状态流转 / 属性生成 / 素材库的单元测试
 ├─ frontend/                      # uni-app 前端（微信小程序 + H5）
 ├─ admin/                         # 后台管理台（Vue 3 + Element Plus）
+├─ keeper/                        # 守秘人 PC 工作台（Vue 3 + Vue Flow + TipTap）
 ├─ docs/
 └─ TRPGHelper.slnx
 ```
@@ -59,6 +62,8 @@ H5 在桌面浏览器下也有适配：宽度 ≥ 900px 时使用居中版心（
 - 前端 H5：<http://localhost:5173>
 - 管理台：<http://localhost:5174>
 
+开发 PC 工作台时，另开终端在仓库根目录执行 `npm --prefix keeper ci` 和 `npm --prefix keeper run dev`。从 <http://localhost:5173/keeper/> 访问，H5 开发服务代理到 5175 端口，与玩家端共享账号和存储来源。
+
 ### 3. 管理台（内容配置）
 
 ```powershell
@@ -92,7 +97,7 @@ UPDATE Users SET Role = 'admin' WHERE AccountName = 'your_account';
 
 ### 4. 登录
 
-- 网页和小程序均可用账号密码注册或登录。账号为 3–32 位英文字母、数字或下划线，忽略大小写。密码为 8–128 个字符。注册成功后自动进入个人卡库。
+- 网页和小程序均可用账号密码注册或登录。账号为 3–32 位英文字母、数字或下划线，忽略大小写。密码为 8–128 个字符。从首页注册成功后进入个人卡库，从车卡流程注册后返回草稿。
 - 公开部署时让网页和 API 都使用 HTTPS。启动新版本后 EF Core 自动迁移原 SQLite 数据库。
 
 ### 5. 服务器 Publish 构建
@@ -102,10 +107,11 @@ UPDATE Users SET Role = 'admin' WHERE AccountName = 'your_account';
 ```bash
 npm --prefix frontend ci
 npm --prefix admin ci
+npm --prefix keeper ci
 dotnet publish src/TRPGHelper.Api -c Publish -o artifacts/server
 ```
 
-产物包含 API、`data/` 规则素材、`wwwroot/` 玩家网页和 `wwwroot/admin/` 管理台。两个网页均从当前站点请求 API，因此同一份产物可以部署到 IP 或域名。Publish 固定使用 Production 环境，JWT 密钥由服务器的 `Jwt__Key` 提供，至少 32 个字符。
+产物包含 API、`data/` 规则素材、`wwwroot/` 玩家网页、`wwwroot/keeper/` 守秘人工作台和 `wwwroot/admin/` 管理台。三个网页均从当前站点请求 API，因此同一份产物可以部署到 IP 或域名。Publish 固定使用 Production 环境，JWT 密钥由服务器的 `Jwt__Key` 提供，至少 32 个字符。
 
 在发布目录中启动 `dotnet TRPGHelper.Api.dll`。Nginx 可将整个站点代理给该服务；若沿用已有 Nginx 静态网站目录，部署时同步 `wwwroot/` 的内容至网站根目录，保留现有的 API、健康检查和上传路径反代。保留 `App_Data/` 中的玩家数据；配置过 `Content__DataPath` 的服务会从该配置指定的位置读取素材。管理台入口为 `/admin/`。
 
@@ -297,3 +303,16 @@ python tools/fit_class_art.py --src <候选图> --dst frontend/src/static/classe
 - [ ] 多规则系统自定义属性模板
 - [ ] 留卡夹分类、标签、检索
 - [ ] 车卡历史统计与导出
+
+## 车卡流程与回归测试
+
+车卡页面位于 `frontend/src/pages/create/`。修改规则时，`create.vue` 负责规则计算和各步完成条件，`useWizardNavigation.ts` 负责前进、回退和按步骤 ID 恢复位置，`useDraftPersistence.ts` 负责本机保存和提交成功后的清理。`useCreationCatalogs.ts` 合并重复请求，在规则书、职业或种族变化时使对应的旧请求失效。展示组件在 `frontend/src/components/create/`。
+
+使用独立的本机 Publish 实例和测试数据库运行浏览器回归测试。测试会创建一个账号和一张角色卡，检查 KP 记录、资料加载失败后的重试、访客草稿、注册、升级和卡库。分页使用模拟数据。以下示例假设本机实例监听 5080 端口。
+
+```powershell
+npm install --prefix .tmp/pw playwright-core
+$env:NODE_PATH = (Resolve-Path .tmp/pw/node_modules).Path
+$env:CHROME_PATH = 'C:/Program Files/Google/Chrome/Application/chrome.exe'
+node tests/h5/portal.cjs http://127.0.0.1:5080
+```

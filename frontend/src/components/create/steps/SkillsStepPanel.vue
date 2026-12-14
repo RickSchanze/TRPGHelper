@@ -50,7 +50,7 @@
       <view class="muted option-count">已选 {{ group.selected.length }} / {{ group.count }}</view>
     </view>
 
-    <view v-if="(canReplaceSpell || cantripLimit || spellLimit || spellAward) && spellsError"
+    <view v-if="spellsError"
       class="load-error" @tap="loadSpells">法术加载失败，点此重试</view>
 
     <view v-if="replaceableSpells.length" class="spell-block">

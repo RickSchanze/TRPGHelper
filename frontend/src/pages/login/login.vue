@@ -2,7 +2,7 @@
   <view class="page login-page">
     <view class="brand">
       <view class="brand-mark">TRPG</view>
-      <view class="brand-title">电子卡器</view>
+      <view class="brand-title">前世记忆</view>
       <view class="brand-sub">记录你车过的每一张卡，留住想留的那几张。</view>
     </view>
 
@@ -13,20 +13,25 @@
       <input v-model="password" class="input" password maxlength="128" confirm-type="done"
         :placeholder="registering ? '设置 8–128 位密码' : '输入密码'" @confirm="submitAccount" />
       <view v-if="error" class="error" role="alert">{{ error }}</view>
-      <button class="btn" :disabled="loading" @tap="submitAccount">{{ registering ? '注册并进入卡库' : '登录' }}</button>
+      <button class="btn" :disabled="loading" @tap="submitAccount">{{ registering ? (resume ? '注册并继续车卡' : '注册并进入卡库') : '登录' }}</button>
       <button class="btn btn-plain secondary" :disabled="loading" @tap="switchMode">
         {{ registering ? '已有账号，去登录' : '注册新账号' }}
       </button>
     </view>
+    <navigator class="back muted" open-type="reLaunch" url="/pages/home/home">返回首页</navigator>
   </view>
 </template>
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import { onLoad } from '@dcloudio/uni-app'
+import { hasDraftConflict } from '../../stores/createDraft'
 import { request } from '../../api/http'
 import { applyLogin } from '../../stores/session'
 import type { LoginResponse } from '../../api/types'
 
+const resume = ref(false)
+onLoad(options => { resume.value = options?.resume === 'create' })
 const loading = ref(false)
 const registering = ref(false)
 const accountName = ref('')
@@ -66,8 +71,19 @@ async function doLogin(url: string, data: Record<string, unknown>): Promise<void
   loading.value = true
   try {
     const result = await request<LoginResponse>({ url, method: 'POST', data, auth: false, silent: true })
-    applyLogin(result)
-    uni.switchTab({ url: '/pages/index/index' })
+    let replace = false
+    if (resume.value && hasDraftConflict(result.user.id)) {
+      const choice = await uni.showModal({
+        title: '这个账号已有一份草稿',
+        content: '继续当前车卡将覆盖账号原草稿。选择保留原稿后，当前草稿仍可在退出登录后继续。',
+        confirmText: '覆盖原稿',
+        cancelText: '保留原稿',
+      })
+      replace = !!choice.confirm
+    }
+    applyLogin(result, replace)
+    if (resume.value) uni.reLaunch({ url: '/pages/create/create' })
+    else uni.switchTab({ url: '/pages/index/index' })
   } catch (cause) {
     error.value = (cause as { message?: string })?.message || '暂时无法连接服务器，请重试。'
   } finally {
@@ -78,6 +94,7 @@ async function doLogin(url: string, data: Record<string, unknown>): Promise<void
 </script>
 
 <style lang="scss" scoped>
+.back { text-align: center; margin-top: 20px; padding: 10px; cursor: pointer; }
 .login-page {
   display: flex;
   flex-direction: column;

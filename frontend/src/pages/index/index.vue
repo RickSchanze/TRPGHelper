@@ -3,23 +3,27 @@
     <AppHeader current="index" />
 
     <view class="hero">
-      <view class="hero-title">卡库</view>
-      <view class="hero-sub">已车 {{ stats?.total ?? 0 }} 张 · 最高 Lv.{{ stats?.highestLevel ?? 0 }}</view>
+      <view class="hero-title">前世记忆</view>
+      <view v-if="stats" class="hero-sub">卡库 · 已车 {{ stats?.total ?? 0 }} 张 · 最高 Lv.{{ stats?.highestLevel ?? 0 }}</view>
     </view>
 
     <view class="search">
       <input
         v-model="keyword"
         class="search-input"
-        placeholder="搜角色名 / 职业 / 简介"
+        placeholder="搜角色名 / 职业 / 种族 / 简介"
         confirm-type="search"
-        @confirm="load"
+        @confirm="search"
       />
     </view>
 
-    <view v-if="!loading && items.length === 0" class="empty">
+    <view v-if="!loading && !error && !items.length && query" class="empty">
+      <view class="empty-title">没有找到匹配的角色</view>
+      <button class="btn btn-plain" @tap="keyword = ''">清空搜索</button>
+    </view>
+    <view v-else-if="!loading && !error && !items.length" class="empty">
       <view class="empty-title">这里还空着</view>
-      <view class="empty-text">点右下角「车新卡」，先掷一组属性。</view>
+      <view class="empty-text">点「车新卡」，先掷一组属性。</view>
     </view>
 
     <view class="card-list">
@@ -37,6 +41,9 @@
       </view>
     </view>
 
+    <view v-if="loading" class="more muted">正在读取卡库…</view>
+    <button v-else-if="error" class="more btn btn-plain" @tap="load(page + 1)">读取失败，点此重试</button>
+    <button v-else-if="page * pageSize < total" class="more btn btn-plain" @tap="load(page + 1)">加载更多 · {{ items.length }} / {{ total }}</button>
     <view class="fab" @tap="openCreateWizard">＋ 车新卡</view>
 
     <KeywordModal />
@@ -44,7 +51,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onUnmounted } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import type { CharacterStats, CharacterSummary, PagedResult } from '../../api/types'
@@ -58,25 +65,48 @@ const items = ref<CharacterSummary[]>([])
 const stats = ref<CharacterStats | null>(null)
 const loading = ref(false)
 
-async function load(): Promise<void> {
-  if (!getToken()) {
-    uni.reLaunch({ url: '/pages/login/login' })
-    return
-  }
+const pageSize = 24
+const page = ref(0)
+const total = ref(0)
+const query = ref('')
+const error = ref(false)
+let revision = 0
+let timer: ReturnType<typeof setTimeout> | undefined
 
+function search() {
+  clearTimeout(timer)
+  query.value = keyword.value.trim()
+  items.value = []
+  page.value = 0
+  total.value = 0
+  void load(1)
+}
+
+watch(keyword, () => {
+  clearTimeout(timer)
+  timer = setTimeout(search, 300)
+})
+onUnmounted(() => {
+  clearTimeout(timer)
+  revision++
+})
+
+async function load(number: number): Promise<void> {
+  const id = ++revision
   loading.value = true
+  error.value = false
   try {
-    const query = `keyword=${encodeURIComponent(keyword.value.trim())}&pageSize=100`
-    const [page, summary] = await Promise.all([
-      request<PagedResult<CharacterSummary>>({ url: `/api/characters?${query}` }),
-      request<CharacterStats>({ url: '/api/characters/stats', silent: true }),
-    ])
-    items.value = page.items
-    stats.value = summary
+    const params = `keyword=${encodeURIComponent(query.value)}&page=${number}&pageSize=${pageSize}`
+    const result = await request<PagedResult<CharacterSummary>>({ url: `/api/characters?${params}`, silent: true })
+    if (id !== revision) return
+    const seen = new Set(items.value.map(card => card.id))
+    items.value.push(...result.items.filter(card => !seen.has(card.id)))
+    page.value = number
+    total.value = result.total
   } catch {
-    // 错误提示已统一处理
+    if (id === revision) error.value = true
   } finally {
-    loading.value = false
+    if (id === revision) loading.value = false
   }
 }
 
@@ -85,7 +115,7 @@ function metaText(card: CharacterSummary): string {
   const parts = [card.systemName, card.className, card.raceName, card.occupation]
     .filter((part): part is string => Boolean(part && part.trim()))
   const text = parts.join(' · ')
-  return card.age ? `${text} · ${card.age} 岁` : text
+  return card.age != null ? `${text} · ${card.age} 岁` : text
 }
 
 function openDetail(id: string): void {
@@ -93,7 +123,14 @@ function openDetail(id: string): void {
 }
 
 onShow(() => {
-  void load()
+  if (!getToken()) {
+    uni.reLaunch({ url: '/pages/login/login' })
+    return
+  }
+  search()
+  stats.value = null
+  void request<CharacterStats>({ url: '/api/characters/stats', silent: true })
+    .then(summary => { stats.value = summary }).catch(() => {})
 })
 </script>
 
@@ -168,10 +205,12 @@ onShow(() => {
   color: $trpg-muted;
 }
 
+.more { margin: 20px auto 80px; text-align: center; }
+.card { overflow-wrap: anywhere; }
 .fab {
   position: fixed;
   right: 40rpx;
-  bottom: 64rpx;
+  bottom: calc(24px + var(--window-bottom, 0px));
   padding: 22rpx 40rpx;
   border-radius: 999rpx;
   background: $trpg-accent-deep;
@@ -252,12 +291,6 @@ onShow(() => {
     font-size: 14px;
   }
 
-  .fab {
-    right: max(40px, calc((100vw - 1100px) / 2 + 40px));
-    bottom: 40px;
-    padding: 12px 22px;
-    font-size: 14px;
-    box-shadow: 0 10px 24px rgba(91, 70, 54, 0.22);
-  }
+  .fab { display: none; }
 }
 </style>

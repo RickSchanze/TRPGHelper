@@ -1,6 +1,14 @@
 {
   "pages": [
     {
+      "path": "pages/home/home",
+      "style": { "navigationStyle": "custom", "navigationBarTitleText": "跑团手记" }
+    },
+    {
+      "path": "pages/keeper/keeper",
+      "style": { "navigationBarTitleText": "守秘人的秘密屋" }
+    },
+    {
       "path": "pages/index/index",
       "style": {
         "navigationBarTitleText": "卡库"
@@ -49,7 +57,7 @@
   },
   "globalStyle": {
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "TRPG 卡器",
+    "navigationBarTitleText": "跑团手记",
     "navigationBarBackgroundColor": "#f6f1e7",
     "backgroundColor": "#f6f1e7"
   }
