@@ -25,7 +25,8 @@
             <button class="cast-roll" :disabled="saving || !valid" @tap="saveDraft">{{ saving ? '保存中…' : '保存' }}</button>
           </view>
           <button class="cast-pill" :disabled="saving" @tap="fill">{{ selected.maximum === null ? '恢复不限' : '填写满状态值' }}</button>
-          <view v-if="error" class="cast-error" role="alert">{{ error }}</view>
+          <view v-if="overLimit" class="cast-error" role="alert">当前值不能超过 {{ selected.maximum }}</view>
+          <view v-else-if="error" class="cast-error" role="alert">{{ error }}</view>
         </view>
       </view>
     </view>
@@ -44,7 +45,7 @@ interface SavedResources {
   updatedAt: string
 }
 
-const props = defineProps<{ cardId: string; resources: CardResource[] }>()
+const props = defineProps<{ cardId: string; resources: CardResource[]; enforceMaximum?: boolean }>()
 const emit = defineEmits<{ saved: [value: SavedResources] }>()
 const selected = ref<CardResource>()
 const open = ref(false)
@@ -52,7 +53,8 @@ const motion = usePopupMotion(() => open.value, () => { selected.value = undefin
 const draft = ref('')
 const saving = ref(false)
 const error = ref('')
-const valid = computed(() => /^\d+$/.test(draft.value) && Number(draft.value) <= 2_147_483_647)
+const overLimit = computed(() => props.enforceMaximum && selected.value?.maximum != null && Number(draft.value) > selected.value.maximum)
+const valid = computed(() => !overLimit.value && /^\d+$/.test(draft.value) && Number(draft.value) <= 2_147_483_647)
 
 function quantity(resource: CardResource): string | number {
   if (resource.current === resource.maximum || resource.maximum === null) return resource.current ?? '不限'

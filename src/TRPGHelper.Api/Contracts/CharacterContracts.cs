@@ -45,7 +45,8 @@ public sealed record CharacterSheetDto(
     SheetPersonalityDto? Personality,
     Dictionary<string, string>? FeatureChoices,
     List<SheetSpellDto>? Spells,
-    Dictionary<string, int>? ResourceValues = null);
+    Dictionary<string, int>? ResourceValues = null,
+    TRPGHelper.Domain.Cards.Investigator? Investigator = null);
 
 public sealed record CharacterSummaryDto(
     Guid Id,

@@ -6,6 +6,8 @@ namespace TRPGHelper.Domain.Cards;
 /// </summary>
 public sealed class CharacterSheet
 {
+    public Investigator? Investigator { get; set; }
+
     public List<SheetAttribute> Attributes { get; set; } = new();
 
     public List<SheetSkill> Skills { get; set; } = new();

@@ -1,0 +1,251 @@
+.coc {
+  color: #283d38;
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 12px auto 26px;
+  max-width: 800px;
+  .cover {
+    background: linear-gradient(110deg, #143f36, #24594e);
+    color: #f8efda;
+    padding: 19px 22px;
+    border-radius: 14px;
+    border: 1px solid #34554d;
+    box-shadow: 0 4px 10px #203b2c0e;
+  }
+  .kicker {
+    font-size: 11px;
+    color: #eccf9d;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  .heading {
+    font:
+      bold 23px/1.45 'Songti SC',
+      SimSun,
+      serif;
+    letter-spacing: 2px;
+  }
+  .subtitle {
+    font-size: 13px;
+    margin-top: 5px;
+  }
+  .paper,
+  .balance {
+    padding: 16px 18px;
+    margin-top: 14px;
+    background: #fffdf8;
+    border-radius: 14px;
+    border: 1px solid #ded6c6;
+  }
+  .balance {
+    position: sticky;
+    top: 0;
+    background: #e5eee6;
+    z-index: 5;
+    border-color: #c2d1c5;
+    padding: 10px 14px;
+  }
+  .title {
+    font-weight: 650;
+    font-size: 17px;
+    margin: 18px 0 10px;
+  }
+  .title:first-child {
+    margin-top: 0;
+  }
+  .row,
+  .between {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .row {
+    margin: 10px 0;
+  }
+  .flex {
+    flex: 1;
+    min-width: 0;
+  }
+  .wrap {
+    flex-wrap: wrap;
+  }
+  button,
+  .pick {
+    border-radius: 9px;
+    background: #f5f1e7;
+    color: #2a5046;
+    font-size: 14px;
+    line-height: 1.5;
+    padding: 10px 9px;
+    text-align: center;
+    margin: 0;
+    border: 1px solid #ded6c6;
+  }
+  button {
+    flex: 1;
+  }
+  button:after {
+    border: 0;
+  }
+  .options {
+    max-height: 240px;
+  }
+  button[disabled] {
+    opacity: 0.45;
+  }
+  .chosen {
+    color: #fffaf0;
+    background: #1e5246;
+    border-color: #1e5246;
+  }
+  .mini {
+    padding: 6px 10px;
+    font-size: 13px;
+    flex: none;
+  }
+  input,
+  textarea {
+    box-sizing: border-box;
+    background: #faf8f2;
+    border: 1px solid #d4cdbc;
+    padding: 9px;
+    border-radius: 8px;
+    width: 100%;
+    color: #183f37;
+    font-size: 15px;
+    min-width: 0;
+    height: 41px;
+  }
+  textarea {
+    min-height: 78px;
+    margin-top: 8px;
+    line-height: 1.7;
+  }
+  .statline,
+  .skill,
+  .checkline {
+    display: grid;
+    align-items: center;
+    gap: 6px;
+    border-bottom: 1px solid #eee9dd;
+    text-align: center;
+    padding: 9px 0;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .statline {
+    grid-template-columns: 1.9fr 1.2fr 1fr 1fr 1fr;
+  }
+  .skill {
+    grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .checkline {
+    grid-template-columns: 3fr repeat(3, 1fr);
+    cursor: pointer;
+  }
+  .statline > :first-child,
+  .skill > :first-child,
+  .checkline > :first-child {
+    text-align: left;
+  }
+  .stathead,
+  .dim,
+  .hint,
+  .small {
+    font-size: 13px;
+    color: #64736d;
+    font-weight: 400;
+  }
+  .small {
+    font-size: 11px;
+  }
+  .hint {
+    margin: 6px 0;
+  }
+  .warn {
+    color: #93472d;
+    background: #fff0dd;
+    border-radius: 8px;
+    margin-top: 9px;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .small,
+  .dim {
+    display: inline-block;
+  }
+  .small {
+    display: block;
+  }
+  .age {
+    max-width: 100px;
+  }
+  .inset {
+    padding: 12px;
+    background: #eff3ec;
+    border-radius: 8px;
+    margin-top: 10px;
+  }
+  .amount,
+  .total {
+    color: #185345;
+    font-weight: 700;
+    font-size: 17px;
+  }
+  .stats,
+  .profile {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .profile {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stats > view {
+    background: #f3f3eb;
+    padding: 9px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 13px;
+  }
+  .slot,
+  .story {
+    padding: 12px 0;
+    border-bottom: 1px solid #eee8da;
+  }
+  .prose {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    margin: 7px 0;
+  }
+  @media (min-width: 900px) {
+    .balance {
+      top: 68px;
+    }
+    .paper,
+    .cover {
+      padding: 24px 30px;
+    }
+    .checkline:hover,
+    .skill:hover {
+      background: #f5f6ee;
+    }
+  }
+  @media (max-width: 420px) {
+    .paper {
+      padding: 14px 12px;
+    }
+    .balance {
+      font-size: 13px;
+    }
+    .skill,
+    .statline {
+      gap: 4px;
+      font-size: 14px;
+    }
+  }
+}

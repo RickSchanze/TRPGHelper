@@ -4,7 +4,7 @@
 
     <view class="hero">
       <view class="hero-en">{{ isUpgrade ? '角色升级' : '前世记忆' }}</view>
-      <view class="hero-zh">{{ isUpgrade ? upgradeCard?.name : '创建角色' }}</view>
+      <view class="hero-zh">{{ isUpgrade ? upgradeCard?.name : isCoc && started ? '创建调查员' : '创建角色' }}</view>
     </view>
 
     <view v-if="saveFailed" class="load-error">本机空间不足，草稿保存失败。请先保留本页。</view>
@@ -105,7 +105,7 @@
       <template v-else>
         <!-- 开发者模式开关：H5 / App 才有，微信小程序里整块不编译 -->
         <!-- #ifndef MP-WEIXIN -->
-        <view v-if="allowDevMode" class="dev-mode-row">
+        <view v-if="allowDevMode && !isCoc" class="dev-mode-row">
           <view
             class="dev-mode-toggle"
             :class="{ 'dev-mode-on': devMode }"
@@ -121,7 +121,8 @@
         <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <ClassStepPanel v-if="isClassStep" />
+        <InvestigatorWizard v-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" />
+        <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
         <RaceStepPanel v-else-if="isRaceStep" />
         <SubraceStepPanel v-else-if="isSubraceStep" />
@@ -364,6 +365,8 @@ import { computed, nextTick, provide, ref, watch } from 'vue'
 import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
+import InvestigatorWizard from '../../coc7/InvestigatorWizard.vue'
+import { newInvestigator, payload, sheet as investigatorSheet } from '../../coc7/rules'
 import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
 import { useWizardNavigation } from './useWizardNavigation'
 import { useDraftPersistence } from './useDraftPersistence'
@@ -458,6 +461,8 @@ interface StatRow {
 }
 
 const draft = ref<CreateDraft>(emptyDraft())
+const isCoc = computed(() => draft.value.systemCode === 'coc7')
+const cocErrors = computed(() => draft.value.investigator ? investigatorSheet(draft.value.investigator).errors : [])
 /** 升级模式：从哪张卡升上来（空 = 车新卡）；流程和排版与车卡完全同一套 */
 const upgradeId = ref('')
 const upgradeCard = ref<CharacterDetail | null>(null)
@@ -1285,6 +1290,7 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
+  if (isCoc.value) return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
   const item = visibleSteps.value[index]
   if (!item) return false
   switch (item.kind) {
@@ -1461,7 +1467,7 @@ async function init(): Promise<void> {
   }
 
   if (draft.value.systemCode) {
-    await Promise.all([loadFlow(), loadClasses()])
+    await Promise.all([loadFlow(), isCoc.value ? undefined : loadClasses()])
     started.value = !draft.value.atRulebook
 
     if (visibleSteps.value.length) restoreStep(draft.value.stepId, draft.value.stepKind)
@@ -1496,6 +1502,10 @@ async function initUpgrade(): Promise<void> {
     return
   }
 
+  if (card.systemCode === 'coc7') {
+    leaveUnavailableUpgrade('调查员不使用职业等级升级')
+    return
+  }
   if (card.level >= 20) {
     leaveUnavailableUpgrade('已经 20 级了，不能再升')
     return
@@ -2796,6 +2806,7 @@ function pickSystem(system: GameSystem): void {
   }
 
   if (draft.value.systemCode !== system.code) {
+    draft.value.investigator = system.code === 'coc7' ? newInvestigator() : undefined
     draft.value.systemCode = system.code
     draft.value.classCode = null
     draft.value.className = ''
@@ -2826,7 +2837,7 @@ function pickSystem(system: GameSystem): void {
     draft.value.selectedCantrips = []
     draft.value.selectedSpells = []
     void loadFlow()
-    void loadClasses()
+    if (!isCoc.value) void loadClasses()
   }
 }
 
@@ -2855,7 +2866,7 @@ async function startFlow(): Promise<void> {
     return
   }
 
-  if (!classes.value.length && !classesLoading.value) {
+  if (!isCoc.value && !classes.value.length && !classesLoading.value) {
     void loadClasses()
   }
 
@@ -2945,7 +2956,7 @@ function openDetail(option: ClassOption): void {
 
 async function finish(): Promise<void> {
   if (finishing.value || submitted.value) return
-  if (!draft.value.classCode) {
+  if (!isCoc.value && !draft.value.classCode) {
     toast('先选一个职业')
     return
   }
@@ -2962,6 +2973,20 @@ async function finish(): Promise<void> {
 
   finishing.value = true
   try {
+    if (isCoc.value && draft.value.investigator) {
+      const c = draft.value.investigator
+      const { left, free } = investigatorSheet(c)
+      if (left + free > 0 && !(await confirmUnused(left, free))) {
+        finishing.value = false
+        jumpToStep(2)
+        return
+      }
+      const created = await request<CharacterDetail>({ url: '/api/characters', method: 'POST', data: payload(c) })
+      submitted.value = true
+      completeDraft()
+      uni.redirectTo({ url: '/pages/detail/detail?id=' + created.id })
+      return
+    }
     let name = draft.value.characterName.trim()
     if (!name) {
       try {
@@ -3083,6 +3108,15 @@ async function finish(): Promise<void> {
   } finally {
     finishing.value = false
   }
+}
+
+function confirmUnused(left: number, free: number): Promise<boolean> {
+  return new Promise(resolve => uni.showModal({
+    title: '还有未分配的技能点', content: '本职剩余 ' + left + ' 点，兴趣剩余 ' + free + ' 点。完成车卡后这些点数将失效。',
+    cancelText: '继续分配', confirmText: '确认保存',
+    success: result => resolve(result.confirm),
+    fail: () => resolve(false),
+  }))
 }
 
 const upgradedFeatureChoices = computed(() => {

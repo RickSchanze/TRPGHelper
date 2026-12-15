@@ -11,7 +11,7 @@
           <KeywordText :text="metaText(card)" />
         </view>
       </view>
-      <text class="badge">Lv.{{ card.level }}</text>
+      <text class="badge">{{ card.systemCode === 'coc7' ? '调查员' : 'Lv.' + card.level }}</text>
     </view>
 
     <view v-if="card.summary" class="summary">
@@ -19,10 +19,12 @@
     </view>
 
     <view class="actions">
-      <view v-if="card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
+      <view v-if="card.systemCode !== 'coc7' && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
+    <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" />
+    <template v-else>
     <view v-if="numbers.attributes.length" class="section">
       <view class="section-title">属性</view>
       <SheetNumbers :numbers="numbers.attributes" @inspect="showNumberSource" />
@@ -150,6 +152,7 @@
       </view>
     </view>
 
+    </template>
     <view v-if="card.logs.length" class="section">
       <view class="section-title">记录</view>
       <view v-for="log in card.logs" :key="log.id" class="log">
@@ -198,6 +201,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import InvestigatorCard from '../../coc7/InvestigatorCard.vue'
 import { request } from '../../api/http'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
 import { findKeyword, openKeyword } from '../../stores/keywords'

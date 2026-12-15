@@ -63,10 +63,12 @@ internal static class Mappings
             sheet.Personality.Flaw),
         new Dictionary<string, string>(sheet.FeatureChoices),
         sheet.Spells.Select(spell => new SheetSpellDto(spell.Name, spell.Level, spell.Note)).ToList(),
-        new Dictionary<string, int>(sheet.ResourceValues));
+        new Dictionary<string, int>(sheet.ResourceValues),
+        sheet.Investigator);
 
     public static CharacterSheet FromDto(CharacterSheetDto dto) => new()
     {
+        Investigator = dto.Investigator,
         Attributes = dto.Attributes?
             .Select(a => new SheetAttribute
             {

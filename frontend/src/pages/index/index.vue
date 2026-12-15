@@ -4,7 +4,7 @@
 
     <view class="hero">
       <view class="hero-title">前世记忆</view>
-      <view v-if="stats" class="hero-sub">卡库 · 已车 {{ stats?.total ?? 0 }} 张 · 最高 Lv.{{ stats?.highestLevel ?? 0 }}</view>
+      <view v-if="stats" class="hero-sub">卡库 · 已车 {{ stats.total }} 张<text v-if="stats.highestLevel > 0"> · DND 最高 Lv.{{ stats.highestLevel }}</text></view>
     </view>
 
     <view class="search">
@@ -30,7 +30,7 @@
       <view v-for="card in items" :key="card.id" class="card" @tap="openDetail(card.id)">
         <view class="card-head">
           <KeywordText class="card-name" :text="card.name" />
-          <text class="badge">Lv.{{ card.level }}</text>
+          <text class="badge">{{ card.systemCode === 'coc7' ? '调查员' : 'Lv.' + card.level }}</text>
         </view>
         <view class="card-meta muted">
           <KeywordText :text="metaText(card)" />

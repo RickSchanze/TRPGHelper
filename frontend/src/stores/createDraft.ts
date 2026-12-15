@@ -1,3 +1,4 @@
+import { newInvestigator, type Investigator } from '../coc7/rules'
 /*** 车新卡的本机草稿：车完之前只存在本地，最后一步才提交给服务器。 */
 export interface ClassSelectionState {
   subclassCode: string | null
@@ -16,6 +17,7 @@ export interface CustomBackground {
 }
 
 export interface CreateDraft {
+  investigator?: Investigator
   version: 18
   /** 当前步骤序号，从 1 开始；步骤数量由后端的车卡流程配置决定。 */
   step: number
@@ -283,6 +285,7 @@ function normalize(raw: unknown): CreateDraft | null {
     atRulebook: draft.atRulebook === true,
     step: Number.isFinite(step) && step >= 1 ? Math.floor(step) : 1,
     systemCode: asCode(draft.systemCode),
+    investigator: draft.systemCode === 'coc7' ? { ...newInvestigator(), ...draft.investigator } : undefined,
     classCode,
     className: asString(draft.className),
     subclassCode: asCode(draft.subclassCode),

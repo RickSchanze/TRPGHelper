@@ -131,6 +131,25 @@ async function main() {
     const archive = await download
     await fresh.locator('input[type=file]').setInputFiles(await archive.path())
     await fresh.locator('.book').nth(3).waitFor()
+    for (const [name, system, dice] of [
+      ['调查员模组', '克苏鲁的呼唤 7版', '1d100'],
+      ['冒险者模组', '龙与地下城 5版', '1d20'],
+    ]) {
+      await fresh.getByRole('button', { name: '新建模组' }).click()
+      const modal = fresh.getByRole('dialog')
+      await modal.getByLabel('模组名称').fill(name)
+      const confirm = modal.getByText('创建并编辑')
+      assert.ok(await confirm.isDisabled())
+      await modal.getByLabel('规则系统').selectOption({ label: system })
+      await confirm.click()
+      await fresh.locator('header .truncate').filter({ hasText: name }).waitFor()
+      await fresh.locator('.brand').click()
+      const book = fresh.locator('.book').filter({ hasText: name })
+      await book.getByText(system).waitFor()
+      await book.getByText('开始主持').click()
+      assert.equal(await fresh.locator('aside.properties input').first().inputValue(), dice)
+      await fresh.getByText('保存并退出').click()
+    }
     assert.deepEqual(errors, [])
     console.log(
       'Keeper passed: guest, combat, snapshots, documents, assets, audio, ZIP, account isolation and conflicts',

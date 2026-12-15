@@ -86,10 +86,10 @@ export const useDesk = defineStore('desk', () => {
     before = JSON.stringify(b)
     last = 0
   }
-  function create() {
-    const name = prompt('模组名称')?.trim()
-    if (!name) return
+  function create(name: string, system: string) {
+    if (!name || !system) return
     const b = book(name)
+    b.system = system
     data.value.books.unshift(b)
     open(b)
   }

@@ -128,9 +128,8 @@ public static class CharacterEndpoints
         var cards = db.CharacterCards.Where(card => card.OwnerId == userId);
 
         var total = await cards.CountAsync(cancellationToken);
-        var highestLevel = total == 0
-            ? 0
-            : await cards.MaxAsync(card => card.Level, cancellationToken);
+        var highestLevel = await cards.Where(card => card.System.Code == "dnd5e")
+            .MaxAsync(card => (int?)card.Level, cancellationToken) ?? 0;
 
         var createdLast30Days = await cards
             .CountAsync(card => card.CreatedAt >= DateTime.UtcNow.AddDays(-30), cancellationToken);
@@ -214,6 +213,14 @@ public static class CharacterEndpoints
         }
 
         var sheet = request.Sheet is null ? new CharacterSheet() : Mappings.FromDto(request.Sheet);
+        if (system.Code == "coc7" && sheet.Investigator is { } investigator)
+        {
+            if (level != 1 || investigator.Age != request.Age || investigator.Occupation != request.Occupation?.Trim())
+                return Validation("investigator", "调查员年龄或职业与卡面不一致。");
+            if (investigator.Apply(sheet) is { } error) return Validation("investigator", error);
+        }
+        else if (sheet.Investigator is not null)
+            return Validation("system", "调查员需要使用 COC7 规则。");
         if (sheet.Attributes.Count == 0)
         {
             var templates = AttributeTemplateParser.Parse(system.AttributeTemplateJson);
@@ -477,12 +484,20 @@ public static class CharacterEndpoints
 
         if (request.Sheet is not null)
         {
+            if (card.Sheet.Investigator is not null && request.Sheet.Investigator is null)
+                return Validation("sheet", "请保留调查员资料。");
             var resourceValues = card.Sheet.ResourceValues;
             card.Sheet = Mappings.FromDto(request.Sheet);
             card.Sheet.ResourceValues = resourceValues;
             changed = true;
         }
 
+        if (card.Sheet.Investigator is { } investigator)
+        {
+            if (card.System.Code != "coc7" || card.Level != 1 || investigator.Age != card.Age || investigator.Occupation != card.Occupation)
+                return Validation("investigator", "请使用正确的调查员年龄与职业，COC7 不使用等级升级。");
+            if (investigator.Apply(card.Sheet) is { } error) return Validation("investigator", error);
+        }
         if ((request.Sheet is not null || request.Level is not null) &&
             StartingAttributeError(card.System.Code, card.Level, card.Sheet) is { } attributeError)
         {
@@ -535,6 +550,18 @@ public static class CharacterEndpoints
             return Results.NotFound();
         }
 
+        if (card.Sheet.Investigator is not null && request.Value is { } amount)
+        {
+            var maximum = request.Key switch
+            {
+                "hp" => card.Sheet.Combat.HitPoints,
+                "mp" => card.Sheet.Attributes.First(a => a.Key == "POW").Value / 5,
+                "san" => 99 - card.Sheet.Skills.First(s => s.Name == "克苏鲁神话").Value,
+                "luck" => 99,
+                _ => -1
+            };
+            if (amount > maximum) return Validation("value", "资源名称无效或当前值超出上限。");
+        }
         var resources = card.Sheet.ResourceValues;
         var exists = resources.TryGetValue(request.Key, out var previous);
         if (request.Value is { } value && (!exists || previous != value))

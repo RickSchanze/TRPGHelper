@@ -267,7 +267,19 @@ systemctl disable --now trpghelper-update.timer # 停止后续自动部署
 - 直接同名覆盖：`frontend/src/static/rulebooks/dnd5e.png`、`coc7.png`
 - 想换文件名或加新规则书：改 `data/规则系统.xlsx > systems` 的 `iconUrl` / `accent` 列（还可以用 `available` 控制是否已开放）
 
-当前素材来自 [game-icons.net](https://game-icons.net)（Delapouite，CC BY 3.0），说明见 `frontend/src/static/rulebooks/README.md`。COC 的图标先留着，等 COC 车卡流程做好再接回来。
+当前素材来自 [game-icons.net](https://game-icons.net)（Delapouite，CC BY 3.0），说明见 `frontend/src/static/rulebooks/README.md`。
+
+### COC7 调查员
+
+在「前世记忆」选择「克苏鲁的呼唤 7版」。COC7 使用固定五步流程，管理台的 DND5E 步骤配置不会改变调查员车卡顺序。
+
+1. 选择 1920 年代或现代。标准掷骰和可选的 460 点购点都单独掷幸运。年龄按 15–89 岁的修正表计算，改年龄时沿用原来的骰值。
+2. 选择示例职业或自定义职业，按要求选择技能、专攻和职业点计算依据。
+3. 分配本职和兴趣点数，满足信用评级范围。输入框填写新增点数，合计包含基础值。确认保存后，剩余点数失效。
+4. 填写姓名和至少三项背景，从已填写的背景中指定一项关键连接。
+5. 核对资产、衍生数值，记录物品与同伴。保存后可在调查员卡上投百分骰、更新生命、魔法、理智和幸运。
+
+职业和技能表位于 `frontend/src/coc7/catalog.json`。前端与服务端共用该表，更改后需重新构建两端。规则测试见 `InvestigatorTests.cs`，可对独立的本地测试服务运行 `node tests/h5/coc7.cjs http://127.0.0.1:5293`。
 
 ## 状态流转
 

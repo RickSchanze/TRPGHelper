@@ -32,6 +32,19 @@ import Host from './Host.vue'
 import Mixer from './Mixer.vue'
 
 const d = useDesk()
+const newBook = ref<HTMLDialogElement>()
+const bookName = ref('')
+const rule = ref('')
+function beginBook() {
+  bookName.value = ''
+  rule.value = ''
+  newBook.value?.showModal()
+}
+function saveBook() {
+  if (!bookName.value.trim() || !rule.value) return
+  newBook.value?.close()
+  d.create(bookName.value.trim(), rule.value)
+}
 const historyDialog = ref<HTMLDialogElement>()
 function checkpoint() {
   const name = prompt('版本名称，例如「第一章定稿」')?.trim()
@@ -42,7 +55,7 @@ function removeVersion(id: string) {
 }
 const query = ref(''),
   settings = ref<HTMLDialogElement>(),
-  systems = ref<string[]>([]),
+  systems = ref(['COC 7', 'DND 5e']),
   busy = ref(false)
 const books = computed(() =>
   d.data.books.filter((b) => b.name.includes(query.value)).sort((a, b) => b.updated - a.updated),
@@ -83,7 +96,8 @@ async function importZip(e: Event) {
 onMounted(async () => {
   await d.init()
   try {
-    systems.value = (await (await api('systems')).json()).map((s: { name: string }) => s.name)
+    const rules: { name: string; available: boolean }[] = await (await api('systems')).json()
+    systems.value = rules.filter((s) => s.available).map((s) => s.name)
   } catch {}
 })
 watch(
@@ -153,10 +167,11 @@ window.addEventListener('keydown', (e) => {
         <form method="dialog" class="stack">
           <h2>模组设置</h2>
           <label>模组名<input v-model="d.current.name" required /></label>
-          <label>规则系统<input list="systems" v-model="d.current.system" /></label>
-          <datalist id="systems">
-            <option v-for="v in ['通用', 'COC 7', 'DND 5e', ...systems]">{{ v }}</option>
-          </datalist>
+          <label
+            >规则系统<select v-model="d.current.system">
+              <option v-for="v in new Set([...systems, '通用', d.current.system])" :key="v">{{ v }}</option>
+            </select></label
+          >
           <label>简介<textarea v-model="d.current.summary" /></label>
           <button type="button" @click="checkpoint">保存命名版本</button>
           <small
@@ -169,12 +184,37 @@ window.addEventListener('keydown', (e) => {
     </template>
     <main v-else class="dashboard scroll">
       <div class="wrap">
+        <dialog ref="newBook">
+          <form class="stack" @submit.prevent="saveBook">
+            <h2>新建模组</h2>
+            <label
+              >模组名称<input
+                v-model="bookName"
+                autofocus
+                required
+                maxlength="100"
+                placeholder="输入模组名称"
+            /></label>
+            <label
+              >规则系统<select v-model="rule" required>
+                <option disabled value="">请选择本团使用的规则</option>
+                <option v-for="name in systems" :key="name" :value="name">{{ name }}</option>
+                <option value="通用">通用（自定规则）</option>
+              </select></label
+            >
+            <small>规则决定人物属性、默认骰式和行动顺序。开团时会随模组一起保存。</small>
+            <div class="row">
+              <button type="button" @click="newBook?.close()">取消</button><span class="grow" />
+              <button class="primary" :disabled="!bookName.trim() || !rule">创建并编辑</button>
+            </div>
+          </form>
+        </dialog>
         <section class="hero">
           <div class="eyebrow"><Feather /> 跑团手记　/　守秘人手册</div>
           <h1>我的模组</h1>
           <p>共 {{ d.data.books.length }} 个模组　 ·　 {{ d.data.runs.length }} 个团进行中</p>
           <div class="row">
-            <button class="primary" @click="d.create"><Plus />新建模组</button>
+            <button class="primary" @click="beginBook"><Plus />新建模组</button>
             <label class="btn"
               ><Upload />{{ busy ? '导入中…' : '导入备份'
               }}<input type="file" hidden accept=".zip" :disabled="busy" @change="importZip"
@@ -212,8 +252,7 @@ window.addEventListener('keydown', (e) => {
         <div class="grid">
           <article v-for="b in books" :key="b.id" class="book" @dblclick="d.open(b)">
             <div class="row">
-              <span class="tag">{{ b.system }}</span
-              ><small class="grow">{{ date(b.updated) }}</small>
+              <span class="tag">{{ b.system }}</span><small class="grow">{{ date(b.updated) }}</small>
               <button class="ghost" title="复制模组" @click="d.copy(b)"><Copy /></button>
               <button
                 class="ghost"

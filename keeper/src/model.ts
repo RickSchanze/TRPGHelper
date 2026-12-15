@@ -164,6 +164,8 @@ const bookSchema = named
       ctx.addIssue({ code: 'custom', message: '有重复编号或失效引用' })
   })
 export type Book = z.infer<typeof bookSchema>
+export const isCoc = (system: string) => /coc|克苏鲁/i.test(system)
+export const isDnd = (system: string) => /dnd|d&d|龙与地下城/i.test(system)
 export function book(name: string): Book {
   const start = scene('序幕')
   start.type = '开始'

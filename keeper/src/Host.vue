@@ -16,6 +16,8 @@ import {
   type Asset,
   type Person,
   type Scene,
+  isCoc,
+  isDnd,
 } from './model'
 import Picture from './Picture.vue'
 import {
@@ -41,7 +43,8 @@ const monsters = computed(() => s.value.assets.filter((link) => d.lookup(link.id
 const order = computed(() => [...r.value.party].sort((a, b) => (+b.initiative || 0) - (+a.initiative || 0)))
 const detail = ref<HTMLDialogElement>(),
   inspected = computed(() => (d.inspect ? d.lookup(d.inspect) : undefined))
-const expression = ref('1d100'),
+const coc = computed(() => isCoc(b.value.system))
+const expression = ref(isDnd(b.value.system) ? '1d20' : '1d100'),
   rolling = ref(false),
   tab = ref('场景'),
   search = ref(''),
@@ -97,7 +100,7 @@ function add(name: string, a?: Asset, encounter?: string) {
     name,
     hp: a?.hp || '',
     san: a?.san || '',
-    initiative: a?.initiative || '',
+    initiative: (coc.value && a?.fields['敏捷']) || a?.initiative || '',
     status: '',
     encounter,
   })
@@ -244,7 +247,8 @@ watch(
           <small>{{ x.trigger || '第 ' + x.round + ' 轮' }}</small>
         </button>
         <div class="combat labels">
-          <span>参战者</span><span>先攻</span><span>HP</span><span>SAN</span><span>状态</span>
+          <span>参战者</span><span>{{ coc ? '敏捷' : '先攻' }}</span
+          ><span>HP</span><span>SAN</span><span>状态</span>
         </div>
         <div class="combat" v-for="p in order" :key="p.id" :class="{ on: r.turn === p.id }">
           <strong>{{ p.name }}</strong><input v-model.lazy="p.initiative" /><input v-model="p.hp" /><input
@@ -327,7 +331,8 @@ watch(
       <div v-if="inspected.secret" class="hiddenNotes">{{ inspected.secret }}</div>
       <template v-if="actor(inspected.kind)">
         <div class="row">
-          HP {{ inspected.hp || '—' }}　SAN {{ inspected.san || '—' }}　先攻 {{ inspected.initiative || '—'
+          HP {{ inspected.hp || '—' }}　SAN {{ inspected.san || '—' }}　{{ coc ? '敏捷' : '先攻' }}
+          {{ (coc && inspected.fields['敏捷']) || inspected.initiative || '—'
           }}<button @click="add(inspected.name, inspected)">加入战斗</button>
         </div>
         <div class="row">
@@ -356,8 +361,7 @@ watch(
       >
       <input v-if="inspected.kind === '变量'" v-model="r.values[inspected.id]" />
       <div v-for="(value, name) in inspected.fields" v-show="value">
-        <small>{{ name }}</small
-        >　{{ value }}
+        <small>{{ name }}</small>　{{ value }}
       </div>
       <button v-for="link in inspected.links" @click="d.inspect = link.target">
         {{ link.label }} → {{ d.lookup(link.target)?.name }}

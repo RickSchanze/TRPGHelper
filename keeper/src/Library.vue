@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from 'vue'
 import { useDesk } from './store'
-import { categories, actor, sound, attach, uid, clone, type Asset } from './model'
+import { categories, actor, sound, attach, uid, clone, isCoc, isDnd, type Asset } from './model'
 import { saveFile, api } from './storage'
 import Picture from './Picture.vue'
 import Relations from './Relations.vue'
@@ -30,21 +30,34 @@ const items = computed(() =>
 )
 const refs = computed(() => b.value.scenes.filter((s) => s.assets.some((x) => x.id === a.value.id)))
 const npc = computed(() => b.value.library.filter((x) => x.kind === 'NPC' && x !== a.value))
+const coc = computed(() => isCoc(b.value.system))
 const systems = ref<{ name: string; attributes: { label: string }[] }[]>([]),
   characters = ref<{ name: string; id: string }[]>([])
 const attrs = computed(
   () =>
     systems.value.find((x) => x.name === b.value.system)?.attributes.map((x) => x.label) ||
-    (/coc|克苏鲁/i.test(b.value.system)
+    (coc.value
       ? ['力量', '体质', '体型', '敏捷', '外貌', '智力', '意志', '教育', '幸运']
       : ['力量', '敏捷', '体质', '智力', '感知', '魅力']),
 )
 const fields = computed(() => {
   const keys =
     k.value === 'NPC'
-      ? ['身份', '年龄', '阵营', '当前位置', '好感度', '外貌与性格', '口癖与语气', '动机', '对话与触发条件']
+      ? [
+          '身份',
+          '年龄',
+          ...(coc.value ? ['技能', 'MP', 'MOV', '体格', 'DB'] : ['阵营']),
+          '当前位置',
+          '好感度',
+          '外貌与性格',
+          '口癖与语气',
+          '动机',
+          '对话与触发条件',
+        ]
       : k.value === '怪物'
-        ? ['类型', '挑战等级', 'AC', '速度', '特性', '动作', '抗性与免疫', '传奇动作', '掉落']
+        ? coc.value
+          ? ['类型', 'MP', 'MOV', '体格', 'DB', '护甲', '技能', '理智损失', '特殊能力']
+          : ['类型', '挑战等级', 'AC', '速度', '特性', '动作', '抗性与免疫', '传奇动作', '掉落']
         : ['获取条件', '关联人物']
   return [...new Set([...keys, ...Object.keys(a.value.fields).filter((x) => !attrs.value.includes(x))])]
 })
@@ -57,7 +70,14 @@ onMounted(async () => {
   try {
     systems.value = await (await api('systems')).json()
     if (localStorage.getItem('trpg_token'))
-      characters.value = (await (await api('characters?pageSize=100')).json()).items
+      characters.value = (
+        await (
+          await api(
+            'characters?pageSize=100' +
+              (coc.value ? '&systemCode=coc7' : isDnd(b.value.system) ? '&systemCode=dnd5e' : ''),
+          )
+        ).json()
+      ).items
   } catch {}
 })
 async function fromPlayer(id: string) {
@@ -67,20 +87,30 @@ async function fromPlayer(id: string) {
       sheet = player.sheet || {}
     const next = d.addCard('NPC', player.name)
     next.description = player.summary || ''
-    next.hp = String(sheet.combat?.hitPoints ?? '')
-    next.initiative = String(sheet.combat?.initiative ?? '')
+    next.hp = String(sheet.resourceValues?.hp ?? sheet.combat?.hitPoints ?? '')
+    const investigator = player.systemCode === 'coc7'
+    const pow = sheet.attributes?.find((x: { key: string }) => x.key === 'POW')?.value ?? 0
+    if (investigator) next.san = String(sheet.resourceValues?.san ?? pow)
+    next.initiative = investigator ? '' : String(sheet.combat?.initiative ?? '')
     next.fields = {
       身份: player.occupation || player.className || '',
       年龄: String(player.age ?? ''),
-      阵营: player.alignmentName || '',
       外貌与性格: sheet.appearance || '',
-      AC: String(sheet.combat?.armorClass ?? ''),
+      ...(investigator
+        ? {
+            MP: String(sheet.resourceValues?.mp ?? Math.floor(pow / 5)),
+            MOV: String(sheet.combat?.speed ?? ''),
+          }
+        : { 阵营: player.alignmentName || '', AC: String(sheet.combat?.armorClass ?? '') }),
       技能: (sheet.skills || [])
         .map((x: { name: string; value: number }) => x.name + ' ' + x.value)
         .join('、'),
       背景: sheet.background || '',
     }
-    for (const x of sheet.attributes || []) next.fields[x.label] = String(x.value)
+    for (const x of sheet.attributes || []) {
+      const value = investigator && x.key === 'Luck' ? (sheet.resourceValues?.luck ?? x.value) : x.value
+      next.fields[x.label] = String(value)
+    }
   } catch {
     alert('无法读取角色卡')
   }
@@ -138,8 +168,7 @@ async function upload(e: Event, replace?: Asset) {
       <hr />
       <h3>素材分类</h3>
       <button v-for="c in categories" class="line" :class="{ on: c === k }" @click="d.library(c)">
-        <span class="grow">{{ c }}</span
-        ><small>{{ b.library.filter((x) => x.kind === c).length }}</small>
+        <span class="grow">{{ c }}</span><small>{{ b.library.filter((x) => x.kind === c).length }}</small>
       </button>
     </aside>
     <section class="scroll shelf stack">
@@ -248,7 +277,7 @@ async function upload(e: Event, replace?: Asset) {
         <template v-if="actor(k)">
           <div class="row">
             <label>HP<input v-model="a.hp" /></label><label>SAN<input v-model="a.san" /></label
-            ><label>先攻<input v-model="a.initiative" /></label
+            ><label v-if="!coc">先攻<input v-model="a.initiative" /></label
             ><label
               >初始存活<select v-model="a.value">
                 <option>是</option>
@@ -256,7 +285,7 @@ async function upload(e: Event, replace?: Asset) {
               </select></label
             >
           </div>
-          <label>常用骰式<input v-model="a.dice" placeholder="1d6+2" /></label>
+          <label>常用骰式<input v-model="a.dice" :placeholder="coc ? '1d100' : '1d6+2'" /></label>
           <div class="stats">
             <label v-for="f in attrs">{{ f }}<input v-model="a.fields[f]" /></label>
           </div>

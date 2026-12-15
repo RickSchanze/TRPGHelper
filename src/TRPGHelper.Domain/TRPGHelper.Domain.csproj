@@ -6,4 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../frontend/src/coc7/catalog.json" LogicalName="coc7.catalog.json" />
+  </ItemGroup>
 </Project>

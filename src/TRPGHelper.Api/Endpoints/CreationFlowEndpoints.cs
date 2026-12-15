@@ -21,6 +21,17 @@ public static class CreationFlowEndpoints
                 CancellationToken cancellationToken) =>
             {
                 var system = await catalog.ResolveSystemAsync(systemCode, cancellationToken);
+                if (system?.Code == "coc7")
+                {
+                    // Each step consumes the previous step's results. Do not use the D&D class flow.
+                    return Results.Ok(new CreationFlowDto(system.Code, system.Name, [
+                        new("coc-scores", "investigatorScores", "属性与年龄", null),
+                        new("coc-job", "investigatorJob", "决定职业", null),
+                        new("coc-skills", "investigatorSkills", "分配技能", null),
+                        new("coc-story", "investigatorStory", "创造背景", null),
+                        new("coc-gear", "investigatorGear", "资产与装备", null)
+                    ]));
+                }
                 var steps = await db.CreationSteps
                     .AsNoTracking()
                     .Where(step => step.IsEnabled
