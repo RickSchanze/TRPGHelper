@@ -108,7 +108,8 @@ public sealed record SpellOptionDto(
     string Duration,
     string Description,
     bool Ritual,
-    bool Concentration);
+    bool Concentration,
+    string Source);
 
 
 /// <summary>语言（标准语 / 异界语）。</summary>

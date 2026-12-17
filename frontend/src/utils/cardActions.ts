@@ -1,3 +1,4 @@
+import { isBookSpell, isPrepared } from './wizardSpells'
 import type { CharacterDetail, SheetSpell, SpellOption } from '../api/types'
 import { splitCareerPicks } from './careerChoices'
 import { dualWieldEligible, equipmentWeapon } from './dndEquipment'
@@ -58,11 +59,19 @@ const classActions: Record<string, ClassAction[]> = {
   ],
   吟游诗人: [
     { timing: 'bonus', level: 1, name: '诗人激励' },
-    { timing: 'reaction', level: 3, subclass: '逸闻学院', name: '语出惊人' },
+    { timing: 'reaction', level: 3, subclass: '逸闻学院', name: '语出惊人', description: '60 尺内可见生物进行攻击、属性检定或伤害掷骰时，消耗一枚激励骰扣减结果。目标须能听见你且不免疫魅惑。' },
     { timing: 'action', level: 6, name: '反迷惑' },
     { timing: 'bonus', level: 14, subclass: '勇气学院', name: '战斗魔法', description: '用动作施展吟游诗人法术后，可用附赠动作发动一次武器攻击。' },
   ],
   牧师: [
+    { timing: 'action', level: 2, subclass: '知识领域', name: '岁月知识' },
+    { timing: 'action', level: 6, subclass: '知识领域', name: '读心' },
+    { timing: 'action', level: 2, subclass: '光明领域', name: '黎明曙光' },
+    { timing: 'action', level: 17, subclass: '光明领域', name: '光冕' },
+    { timing: 'action', level: 2, subclass: '自然领域', name: '魅惑动植物' },
+    { timing: 'action', level: 1, subclass: '诡术领域', name: '诡术祝福' },
+    { timing: 'action', level: 2, subclass: '诡术领域', name: '召唤分身' },
+    { timing: 'action', level: 6, subclass: '诡术领域', name: '幽影斗篷' },
     { timing: 'action', level: 2, name: '驱散亡灵' },
     { timing: 'action', level: 2, subclass: '生命领域', name: '维持生命' },
     { timing: 'reaction', level: 1, subclass: '光明领域', name: '守御闪光' },
@@ -74,7 +83,10 @@ const classActions: Record<string, ClassAction[]> = {
   ],
   德鲁伊: [
     { timing: 'action', level: 2, name: '荒野变形' },
-    { timing: 'bonus', level: 2, subclass: '月亮结社', name: '战斗荒野变形', description: '可用附赠动作变形。处于兽形时也可用附赠动作消耗法术位恢复生命值。' },
+    { timing: 'bonus', level: 2, name: '解除荒野变形', description: '主动恢复原形。昏迷、生命值降至 0 或死亡时自动恢复。' },
+    { timing: 'bonus', level: 10, subclass: '月亮结社', name: '元素荒野变形', description: '同时消耗两次荒野变形，变成气、土、火或水元素。' },
+    { timing: 'action', level: 14, subclass: '月亮结社', name: '千面相', description: '可随意施展变身术，无需消耗法术位，仍需专注。' },
+    { timing: 'bonus', level: 2, subclass: '月亮结社', name: '战斗荒野变形', description: '可用附赠动作变形。处于兽形时也可用附赠动作消耗一个法术位，每环恢复 1d8 点生命值。' },
   ],
   战士: [
     { timing: 'bonus', level: 1, name: '回气' },
@@ -116,6 +128,7 @@ const classActions: Record<string, ClassAction[]> = {
     { timing: 'reaction', level: 6, subclass: '旧日支配者', name: '熵光结界' },
   ],
   法师: [
+    { timing: 'action', level: 10, subclass: '变化学派', name: '变形生物' },
     { timing: 'action', level: 2, subclass: '惑控学派', name: '催眠凝视' },
     { timing: 'reaction', level: 6, subclass: '惑控学派', name: '直觉魅惑' },
     { timing: 'reaction', level: 6, subclass: '防护学派', name: '投射守御' },
@@ -162,7 +175,6 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
 
   for (const rule of classActions[className ?? ''] ?? []) {
     if (rule.level > card.level || (rule.subclass && rule.subclass !== subclass)) continue
-    if (rule.name === '荒野变形' && subclass === '月亮结社') continue
     groups[rule.timing].push({ name: rule.name, description: rule.description, from: `${rule.subclass ?? className} ${rule.level} 级` })
   }
   if (className === '术士' && card.level >= 3 && selected.has('瞬发法术')) {
@@ -198,9 +210,7 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
   for (const known of card.sheet.spells ?? []) {
     const spell = spellMetadata.get(catalogSpellName(known.name))
     if (!spell || listedSpells.has(spell.name)) continue
-    // 单职业法师的法术书中会存未准备的法术。只有明确记录可用的来源才列进行动。
-    if (className === '法师' && spell.level > 0 && !known.note?.startsWith('专长 · ') &&
-      !(card.level >= 20 && splitCareerPicks(choices['signatureSpells:20']).includes(known.name))) continue
+    if (className === '法师' && isBookSpell(known) && !isPrepared(card, known)) continue
     if (known.note?.includes('仪式施法者') || ['链之魔契', '远古奥秘之书'].includes(known.note ?? '')) continue
     listedSpells.add(spell.name)
     const time = spell.castingTime.trim()

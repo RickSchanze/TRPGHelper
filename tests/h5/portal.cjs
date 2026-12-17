@@ -89,6 +89,9 @@ async function createAndUpgrade(page) {
   }
   await pickSpells(page.locator('.spell-list').first(), 3)
   await pickSpells(page.locator('.spell-list').last(), 6)
+  const prepare = page.locator('.wizard-preparation')
+  const count = Number((await prepare.locator('.bg-section-title').innerText()).split('/').pop())
+  for (let i = 0; i < count; i++) await prepare.locator('.skill-chip').nth(i).click()
   await go()
   await page.getByText('登录并保存', { exact: true }).click()
   await page.getByText('注册新账号', { exact: true }).click()

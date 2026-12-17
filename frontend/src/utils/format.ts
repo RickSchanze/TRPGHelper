@@ -1,4 +1,16 @@
-export const ritualUsage = '可以作为仪式法术使用'
+export const ritualUsage = '仪式法术 · 需具备对应的仪式施法能力'
+export function ritualForClass(caster?: string | null): string {
+  if (caster === '吟游诗人') return '仪式法术 · 须为已知的吟游诗人法术，无需准备，额外花费 10 分钟，不消耗法术位'
+  if (caster === '牧师' || caster === '德鲁伊') return '仪式法术 · 须已准备，额外花费 10 分钟，不消耗法术位'
+  if (caster === '法师') return '仪式法术 · 记入法术书后无需准备，额外花费 10 分钟，不消耗法术位'
+  return caster === '术士' || caster === '圣武士'
+    ? `仪式法术 · ${caster}职业不授予仪式施法，通常仍需法术位` : ritualUsage
+}
+
+// 施法权限由单独的仪式标签说明，移除旧版说明中重复的通用提示。
+export function spellDescription(text?: string | null): string {
+  return formatRuleCopy(text).replace(/^可以作为仪式法术使用[。，]/, '')
+}
 
 export function formatRuleCopy(text?: string | null): string {
   return (text ?? '')

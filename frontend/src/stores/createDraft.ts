@@ -50,12 +50,21 @@ export interface CreateDraft {
   selectedCantrips: string[]
   /** 1 环法术 */
   selectedSpells: string[]
+  wizardPrepared: string[]
   /** 额外语言（种族母语与背景语言之外的部分） */
   selectedLanguages: string[]
   /** 1 级职业特性选择：optionType -> 选项名 */
   featureChoices: Record<string, string>
   /** 起始装备里选的武器 */
   /** 起始装备里选的套装（kits[].kitId），空则用第一套 */
+  wizardFocus: string
+  clericArmor: string
+  clericPack: string
+  bardPack: string
+  bardInstrument: string
+  druidExtra: string
+  clericExtra: string
+  wizardPack: string
   equipmentKitId: string | null
   equipmentWeaponId: string | null
   /** 描述角色 */
@@ -136,8 +145,17 @@ export function emptyDraft(): CreateDraft {
     selectedSkills: [],
     selectedCantrips: [],
     selectedSpells: [],
+    wizardPrepared: [],
     selectedLanguages: [],
     featureChoices: {},
+    wizardFocus: '奥术法器',
+    clericArmor: 'scale',
+    clericPack: '祭司包',
+    bardPack: '艺人包',
+    bardInstrument: '鲁特琴',
+    druidExtra: '木盾',
+    clericExtra: '轻弩与20支弩矢',
+    wizardPack: '学者包',
     equipmentKitId: null,
     equipmentWeaponId: null,
     characterName: '',
@@ -304,8 +322,17 @@ function normalize(raw: unknown): CreateDraft | null {
     selectedSkills: readStringArray(draft.selectedSkills),
     selectedCantrips: readStringArray(draft.selectedCantrips),
     selectedSpells: readStringArray(draft.selectedSpells),
+    wizardPrepared: readStringArray(draft.wizardPrepared),
     selectedLanguages: readStringArray(draft.selectedLanguages),
     featureChoices: readStringMap(draft.featureChoices),
+    wizardFocus: draft.wizardFocus === '材料包' ? '材料包' : '奥术法器',
+    clericArmor: draft.clericArmor === 'leather' || draft.clericArmor === 'chain' ? draft.clericArmor : 'scale',
+    clericPack: draft.clericPack === '探索者包' ? '探索者包' : '祭司包',
+    bardPack: draft.bardPack === '外交官包' ? '外交官包' : '艺人包',
+    bardInstrument: typeof draft.bardInstrument === 'string' ? draft.bardInstrument : '鲁特琴',
+    druidExtra: typeof draft.druidExtra === 'string' ? draft.druidExtra : '木盾',
+    clericExtra: typeof draft.clericExtra === 'string' ? draft.clericExtra : '轻弩与20支弩矢',
+    wizardPack: draft.wizardPack === '探索者包' ? '探索者包' : '学者包',
     equipmentKitId: asCode(draft.equipmentKitId),
     equipmentWeaponId: asCode(draft.equipmentWeaponId),
     characterName: asString(draft.characterName),

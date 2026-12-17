@@ -14,7 +14,7 @@ interface ChoiceRule {
   subclass?: string
   picks: Record<number, number>
   options?: ChoiceOption[]
-  source?: 'expertise' | 'skills' | 'tools' | 'languages' | 'druidCantrip' | 'illusionCantrip' | 'tomeCantrip' | 'wizard1' | 'wizard2' | 'wizard3'
+  source?: 'instruments' | 'expertise' | 'skills' | 'tools' | 'languages' | 'druidCantrip' | 'illusionCantrip' | 'tomeCantrip' | 'wizard1' | 'wizard2' | 'wizard3'
 }
 
 function options(rows: Array<[string, string]>): ChoiceOption[] {
@@ -141,6 +141,7 @@ export const careerChoices: ChoiceRule[] = [
     ['雕', '狂暴时获得等同移动速度的短时飞行。'],
     ['狼', '狂暴时近战命中不超过大型的生物，可用附赠动作使其倒地。'],
   ]),
+  { id: 'bardInstruments', label: '乐器熟练', classId: 'bard', picks: { 1: 3 }, source: 'instruments' },
   { id: 'bardExpertise', label: '专精', classId: 'bard', picks: { 3: 2, 10: 2 }, source: 'expertise' },
   { id: 'loreSkills', label: '逸闻学院：附赠熟练项', classId: 'bard', subclass: 'lore', picks: { 3: 3 }, source: 'skills' },
   { id: 'rogueExpertise', label: '专精', classId: 'rogue', picks: { 1: 2, 6: 2 }, source: 'expertise' },

@@ -1,0 +1,153 @@
+// Use a fresh browser context and a mocked character. No account or saved card needed.
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright-core')
+const base = 'http://localhost:5173/'
+
+async function check(page) {
+  const spells = await (await page.request.get(base + 'api/generator/spells?systemCode=dnd5e&classId=druid')).json()
+  assert.equal(spells.length, 170)
+  assert.equal(new Set(spells.map(s => s.name)).size, 170)
+  assert.equal(spells.filter(s => !s.source).length, 110)
+  assert.equal(spells.filter(s => s.ritual).length, 15)
+  assert.ok(spells.every(s => s.description))
+  assert.equal(spells.filter(s => s.source === 'TCE-optional').length, 13)
+  assert.match(spells.find(s => s.name === '原初守护').description, /同时获得.*抗性/)
+  assert.deepEqual(spells.filter(s => s.ritual).map(s => s.name).sort(), [
+    '侦测魔法', '侦测毒性和疾病', '净化饮食', '动物交谈', '动植物定位术', '动物信使', '野兽知觉',
+    '假死术', '水上行走', '水下呼吸', '融身入石', '问道自然', '卜筮术', '写入空中', '预言术',
+  ].sort())
+  const tables = require('../../frontend/src/utils/subclassSpells.json')
+  const domains = Object.entries(tables).filter(([name]) => ['极地','海岸','荒漠','森林','草原','山地','沼泽','幽暗地域'].includes(name))
+  assert.equal(domains.length, 8)
+  for (const [, table] of domains) {
+    const grants = Object.entries(table).flatMap(([level, names]) => names.map(name => ({ name, rank: Math.ceil(level / 2) })))
+    assert.equal(grants.length, 8)
+    const query = grants.map(s => 'name=' + encodeURIComponent(s.name)).join('&')
+    const result = await (await page.request.get(base + 'api/generator/spells?systemCode=dnd5e&' + query)).json()
+    for (const { name, rank } of grants) {
+      const grant = result.find(s => s.name === name)
+      assert.ok(grant?.description, name)
+      assert.equal(grant.level, rank, name)
+      assert.equal(grant.ritual, ['问道自然', '水下呼吸', '水上行走', '沉默术', '预言术', '融身入石'].includes(name), name)
+    }
+  }
+  console.log('Eight terrain spell lists passed')
+  let card
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { id: 'druid-fixture' } }))
+  await page.addInitScript(() => localStorage.setItem('trpg_token', 'fixture'))
+  await page.route('**/api/characters', route => {
+    if (route.request().method() !== 'POST') return route.fulfill({ json: { items: [], total: 0 } })
+    card = { ...route.request().postDataJSON(), id: 'druid-test', level: 1, logs: [], updatedAt: '2026-12-01T12:00:00Z' }
+    return route.fulfill({ json: card })
+  })
+  await page.route('**/api/characters/druid-test', route => {
+    if (route.request().method() === 'PUT') Object.assign(card, route.request().postDataJSON())
+    return route.fulfill({ json: card })
+  })
+  const $ = selector => page.locator(selector)
+  const tap = text => page.getByText(text, { exact: true }).first().click()
+  const book = name => $('.book-toggle').filter({ hasText: name }).last()
+  const next = async () => {
+    const step = await $('.step-active').innerText()
+    await $('.wizard-dock-next:not([disabled])').click()
+    await page.waitForFunction(old => document.querySelector('.step-active')?.innerText !== old, step)
+  }
+
+  await page.goto(base + '#/pages/create/create')
+  await $('.system-card').filter({ hasText: /DND|D&D|龙与地下城/i }).first().click()
+  await tap('开始车卡')
+  await $('.class-list .class-card').filter({ has: page.locator('.class-name').getByText('德鲁伊', { exact: true }) }).click()
+  await next()
+  await $('.race-card').filter({ has: page.locator('.race-name').getByText('矮人', { exact: true }) }).click()
+  await next()
+  await $('.subrace-card').filter({ hasText: '丘陵矮人' }).click()
+  await next()
+  await $('.bg-field').first().click()
+  await $('.align-cell').first().click()
+  await $('.bg-card').first().click()
+  await next()
+  for (let i = 0; i < 6; i++) await $('.attr-input input').nth(i).fill('14')
+  await next()
+  const byName = name => $('.spell-card').filter({ has: page.locator('.spell-name').filter({ hasText: name }) }).first()
+  await byName('神导术').waitFor()
+  await $('.skill-grid .skill-chip').first().click()
+  await $('.skill-grid .skill-chip').nth(1).click()
+  for (const name of ['神导术', '燃火术', '侦测魔法', '疗伤术', '纠缠术']) await byName(name).click()
+  await next()
+  await tap('木盾')
+  await tap('弯刀')
+  await $('.wizard-dock-next:not([disabled])').click()
+  await tap('查看德鲁伊法表')
+  assert.ok(card.sheet.languages.includes('德鲁伊语'))
+  assert.ok(card.sheet.proficiencies.tools.includes('草药工具'))
+  assert.equal(card.sheet.proficiencies.weapons.length, 10)
+  for (const item of ['盾', '皮甲', '弯刀', '德鲁伊法器', '探索者包']) assert.ok(card.sheet.equipment.some(s => s.name === item))
+  assert.equal(card.sheet.spells.length, 5)
+  console.log('Druid creation passed')
+  await tap('长休后重新准备')
+  await page.getByText(/已准备 3 \/ 3/).waitFor()
+  assert.match(await byName('侦测魔法').innerText(), /须已准备/)
+  await byName('纠缠术').click()
+  await book('珊娜萨').click()
+  await byName('吸收元素').click()
+  await tap('保存准备法术')
+  await $('.spell-button').filter({ hasText: '吸收元素' }).waitFor()
+  await tap('升级')
+  await $('.subclass-card').filter({ hasText: '大地结社' }).click()
+  await next()
+  await next()
+  await byName('修复术').click()
+  await byName('神莓术').click()
+  await tap('保存升级')
+  await $('.badge').filter({ hasText: 'Lv.2' }).waitFor()
+  assert.equal(card.sheet.spells.filter(s => !s.level).length, 3)
+  await tap('升级')
+  await $('.step-active').filter({ hasText: '属性' }).waitFor()
+  await next()
+  await tap('森林')
+  await byName('蛛行术').waitFor()
+  await tap('海岸')
+  await byName('镜影术').waitFor()
+  await byName('迷踪步').waitFor()
+  assert.equal(await byName('蛛行术').count(), 0)
+  await byName('月华之光').click()
+  await tap('保存升级')
+  await $('.badge').filter({ hasText: 'Lv.3' }).waitFor()
+  assert.equal(card.sheet.spells.filter(s => s.note === '结社法术').length, 2)
+  assert.equal(card.sheet.spells.length, 10)
+  assert.equal(card.sheet.featureChoices.circleLand, '海岸')
+  await tap('查看德鲁伊法表')
+  await tap('长休后重新准备')
+  await page.getByText(/已准备 5 \/ 5/).waitFor()
+  await byName('神莓术').click()
+  await byName('纠缠术').click()
+  await tap('保存准备法术')
+  await $('.spell-button').filter({ hasText: '纠缠术' }).waitFor()
+  assert.equal(card.sheet.spells.filter(s => s.note === '结社法术').length, 2)
+  console.log('Land cantrip, terrain, upgrades and preparation passed')
+  const wildShape = () => $('.resource-button').filter({ hasText: '荒野变形' }).click()
+  await wildShape()
+  assert.match(await $('.resource-description').innerText(), /1\/4.*不能有飞行或游泳速度/)
+  card.level = 10
+  card.subclassName = '月亮结社'
+  await page.reload()
+  await wildShape()
+  assert.match(await $('.resource-description').innerText(), /至多 3 .*5 小时.*两次变为气/)
+  console.log('Wild Shape limits passed')
+}
+
+async function main() {
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
+  try {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    page.setDefaultTimeout(8000)
+    page.on('pageerror', error => console.error(error))
+    await check(page).catch(async err => {
+      console.error((await page.locator('body').innerText()).slice(-400))
+      throw err
+    })
+  } finally {
+    await browser.close()
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1 })

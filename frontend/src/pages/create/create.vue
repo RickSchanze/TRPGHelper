@@ -388,13 +388,15 @@ import type {
 } from '../../api/types'
 import subclassSpells from '../../utils/subclassSpells.json'
 import {
-  abilityNames, featCasters, featElements, featManeuvers, featTools, featWeapons, feats,
+  abilityNames, featCasters, featElements, featManeuvers, featTools, featWeapons, feats, instruments,
   isAttackCantrip, isFeatSpell, readFeats, type FeatSelection,
 } from '../../utils/feats'
 import { careerChoices, splitCareerPicks, type ChoiceOption } from '../../utils/careerChoices'
-import { equipmentWeapon } from '../../utils/dndEquipment'
+import { druidMeleeOptions, equipmentWeapon, simpleWeaponNames, simpleWeaponOptions } from '../../utils/dndEquipment'
 import { attributeSourceLines } from '../../utils/format'
 import { usePopupMotion } from '../../utils/popupMotion'
+import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
+import { preparedNote as preparedMarker, preparationLimit } from '../../utils/wizardSpells'
 import { spellProgression } from '../../utils/spellProgression'
 import { resourceGains } from '../../utils/cardResources'
 import { preferredWeaponAbility, weaponDamage, weaponDamageModifiers, weaponProficient, weaponUses } from '../../utils/weaponAttack'
@@ -659,12 +661,17 @@ const featCatalogLoading = ref(false)
 const featCatalogError = ref(false)
 const previousFeats = computed(() => readFeats(upgradeCard.value?.sheet.featureChoices))
 const selectedFeat = computed(() => asiMode.value === 'feat' ? feats.find(feat => feat.id === featSelection.value.id) : undefined)
+const domainArmor = computed(() => draft.value.classCode === 'cleric' &&
+  ['life', 'nature', 'tempest', 'war'].includes(draft.value.subclassCode ?? '') ? ['重甲'] : [])
+const domainWeapons = computed(() => draft.value.classCode === 'cleric' &&
+  ['tempest', 'war'].includes(draft.value.subclassCode ?? '') ? ['军用武器'] : [])
+const weaponTraining = computed(() => [...(classOption.value?.weaponProficiencies ?? []), ...domainWeapons.value])
 const originalArmor = computed(() => {
   const card = upgradeCard.value
   const armor = new Set([...(card?.sheet.proficiencies?.armor ?? []), ...(classOption.value?.armorProficiencies ?? [])])
   if (armor.has('全部护甲')) ['轻甲', '中甲', '重甲'].forEach(item => armor.add(item))
   if (draft.value.subraceCode === 'mountain-dwarf') ['轻甲', '中甲'].forEach(item => armor.add(item))
-  if (draft.value.classCode === 'cleric' && ['life', 'nature', 'tempest', 'war'].includes(draft.value.subclassCode ?? '')) armor.add('重甲')
+  domainArmor.value.forEach(item => armor.add(item))
   if (draft.value.subclassCode === 'valor' && upgradeTargetLevel.value >= 4) armor.add('中甲')
   return armor
 })
@@ -1534,6 +1541,7 @@ async function initUpgrade(): Promise<void> {
   // 升级时可能直接落在「决定属性」：先把种族 / 亚种加值准备好，
   // 否则属性页会先按「没有加值」算一遍，保存时把种族加值丢掉。
   await Promise.all([ensureAttributeContext(), ensureSkillsData()])
+  if (preparesFromList.value) restorePreparedPicks()
 
   started.value = true
   draft.value.step = 1
@@ -1972,6 +1980,10 @@ const backgroundOption = computed<BackgroundDetail | null>(() => {
   return backgroundCatalog.value.find((item) => item.id === draft.value.backgroundCode) ?? null
 })
 
+const clericArmors = computed(() => (equipmentCatalog.value?.armor ?? []).filter(item =>
+  ['scale', 'leather'].includes(item.id) || (item.id === 'chain' && originalArmor.value.has('重甲'))))
+const druidExtras = ['木盾', ...simpleWeaponNames]
+const clericExtras = ['轻弩与20支弩矢', ...simpleWeaponNames]
 const equipmentKits = computed<EquipmentKit[]>(() => equipmentCatalog.value?.kits ?? [])
 /** 选中的起始套装：草稿里记的 kitId 找不到就用第一套 */
 const selectedKit = computed<EquipmentKit | null>(() => {
@@ -1980,6 +1992,21 @@ const selectedKit = computed<EquipmentKit | null>(() => {
     return null
   }
 
+  if (draft.value.classCode === 'bard') {
+    return { ...kits[0], armorId: 'leather', shield: false, pack: draft.value.bardPack, defaultWeaponId: 'rapier' }
+  }
+  if (draft.value.classCode === 'druid') {
+    return { ...kits[0], armorId: 'leather', pack: '探索者包', defaultWeaponId: 'scimitar',
+      shield: !simpleWeaponNames.includes(draft.value.druidExtra) }
+  }
+  if (draft.value.classCode === 'cleric') {
+    const hammer = domainWeapons.value.length || draft.value.raceCode === 'dwarf'
+    return {
+      ...kits[0], shield: true, pack: draft.value.clericPack,
+      armorId: clericArmors.value.find(item => item.id === draft.value.clericArmor)?.id ?? 'scale',
+      weaponIds: hammer ? ['mace', 'warhammer'] : ['mace'], defaultWeaponId: 'mace',
+    }
+  }
   return kits.find((kit) => kit.kitId === draft.value.equipmentKitId) ?? kits[0]
 })
 const armorOption = computed(() => {
@@ -1996,9 +2023,19 @@ const weaponOptions = computed<WeaponOption[]>(() => {
     return []
   }
 
-  return kit.weaponIds
+  if (draft.value.classCode === 'bard') {
+    const blades = equipmentCatalog.value?.weapons.filter(item => ['rapier', 'longsword'].includes(item.id)) ?? []
+    return [...blades, ...simpleWeaponOptions]
+  }
+  if (draft.value.classCode === 'druid') {
+    const blade = equipmentCatalog.value?.weapons.find(weapon => weapon.id === 'scimitar')
+    return blade ? [blade, ...druidMeleeOptions] : druidMeleeOptions
+  }
+  const ids = draft.value.classCode === 'wizard' ? equipmentKits.value.map(option => option.defaultWeaponId) : kit.weaponIds
+  return ids
     .map((id) => equipmentCatalog.value?.weapons.find((weapon) => weapon.id === id))
     .filter((weapon): weapon is WeaponOption => Boolean(weapon))
+    .map(weapon => draft.value.classCode === 'cleric' && weapon.id === 'mace' ? { ...weapon, name: '硬头锤' } : weapon)
 })
 const selectedWeapon = computed<WeaponOption | null>(() => {
   const weapons = weaponOptions.value
@@ -2051,7 +2088,7 @@ const skillHintText = computed(() => {
 })
 const allowedSkillNames = computed(() => {
   const allowed = new Set(classOption.value?.skillOptions ?? [])
-  if ((raceOption.value?.skillChoiceCount ?? 0) > 0) {
+  if (draft.value.classCode === 'bard' || (raceOption.value?.skillChoiceCount ?? 0) > 0) {
     for (const skill of skillCatalog.value) {
       allowed.add(skill.name)
     }
@@ -2069,7 +2106,7 @@ const skillRows = computed(() =>
 )
 const skillsReady = computed(() => draft.value.selectedSkills.length === skillPickCount.value &&
   draft.value.selectedSkills.every(name => allowedSkillNames.value.has(name) && !grantedSkills.value.has(name)) &&
-  draft.value.selectedSkills.filter(name => !classOption.value?.skillOptions.includes(name)).length <= (raceOption.value?.skillChoiceCount ?? 0))
+  (draft.value.classCode === 'bard' || draft.value.selectedSkills.filter(name => !classOption.value?.skillOptions.includes(name)).length <= (raceOption.value?.skillChoiceCount ?? 0)))
 
 const thirdCaster = computed(() => ['奥法骑士', '诡术师'].includes(draft.value.subclassName))
 const spellClass = computed(() => thirdCaster.value ? 'wizard' : draft.value.classCode)
@@ -2094,12 +2131,13 @@ function unrestrictedReplacement(spell: { name: string; note?: string | null }):
   const school = spellCatalog.value.find(row => row.name === spell.name)?.school
   return spell.note === unrestrictedSpellNote || Boolean(school && !thirdCasterSchools.value.includes(school))
 }
+const isSecret = (note?: string | null) => note === '魔法奥秘' || note === '额外魔法奥秘'
 const replaceableSpells = computed(() => {
   if (!canReplaceSpell.value) return []
   return originalSpells.value.filter(spell => spell.level > 0 &&
-    (!spell.note || spell.note === unrestrictedSpellNote || spell.note === '魔法奥秘') &&
+    (!spell.note || spell.note === unrestrictedSpellNote || isSecret(spell.note)) &&
     spell.level <= spellPlan.value.maxLevel &&
-    (spell.note === '魔法奥秘' || spellCatalog.value.some(item => item.name === spell.name && item.level === spell.level)) &&
+    (isSecret(spell.note) || spellCatalog.value.some(item => item.name === spell.name && item.level === spell.level)) &&
     replacementPool.value.some(candidate => unrestrictedReplacement(spell) || thirdCasterSchools.value.includes(candidate.school)))
 })
 const replacementSource = computed(() => replaceableSpells.value.find(item => item.name === replacementFrom.value))
@@ -2134,7 +2172,7 @@ const spellAward = computed(() => {
   if (!isUpgrade.value) return null
   const level = upgradeTargetLevel.value
   if (draft.value.classCode === 'bard' && ([10, 14, 18].includes(level) || (level === 6 && draft.value.subclassCode === 'lore'))) {
-    return { name: '魔法奥秘', count: 2, level: 0 }
+    return { name: level === 6 ? '额外魔法奥秘' : '魔法奥秘', count: 2, level: 0 }
   }
   if (draft.value.classCode === 'warlock' && [11, 13, 15, 17].includes(level)) {
     return { name: '玄奥秘法', count: 1, level: (level + 1) / 2 }
@@ -2145,16 +2183,14 @@ const subclassSpellTables: Record<string, Record<string, string[]>> = subclassSp
 const unlockedLevel = computed(() => isUpgrade.value ? upgradeTargetLevel.value : 1)
 const automaticSpells = computed(() => {
   const klass = draft.value.classCode
-  if (!['cleric', 'druid', 'paladin'].includes(klass ?? '')) return []
-  const land = klass === 'druid' && draft.value.subclassCode === 'circle-land'
-  const key = land ? draft.value.featureChoices.circleLand : draft.value.subclassName
-  const label = land ? '结社法术' : klass === 'cleric' ? '领域法术' : '誓言法术'
-  return Object.entries(subclassSpellTables[key] ?? {}).flatMap(([at, names]) => {
-    const unlock = Number(at)
-    if (unlock > unlockedLevel.value) return []
-    const level = klass === 'paladin' ? Math.ceil(unlock / 4) : Math.ceil(unlock / 2)
-    return names.map(name => ({ name, level, note: label }))
-  })
+  if (klass === 'wizard') {
+    const school = draft.value.subclassCode
+    const grant = school === 'necromancy' && unlockedLevel.value >= 6 ? { name: '活化死尸', level: 3 }
+      : school === 'transmutation' && unlockedLevel.value >= 10 ? { name: '变形术', level: 4 } : null
+    return grant && !originalSpellNames.value.has(grant.name) ? [{ ...grant, note: null }] : []
+  }
+  return grantedSpells(draft.value.className, draft.value.subclassName, unlockedLevel.value,
+    draft.value.featureChoices.circleLand)
 })
 const automaticNames = computed(() => new Set(automaticSpells.value.map(item => item.name)))
 const circleTerrains = ['极地', '海岸', '荒漠', '森林', '草原', '山地', '沼泽', '幽暗地域']
@@ -2163,27 +2199,53 @@ const needsCircleTerrain = computed(() => draft.value.subclassCode === 'circle-l
 const spellPlan = computed(() => progression(isUpgrade.value ? upgradeTargetLevel.value : 1))
 const cantripLimit = computed(() => {
   if (!isUpgrade.value) return classOption.value?.cantripsKnown ?? 0
+  if (draft.value.classCode === 'cleric') {
+    // 旧光明领域卡可能把光亮术算在普通戏法里，升级时补回空出的名额。
+    const regular = originalSpells.value.filter(spell => !spell.level && !spell.note && !automaticNames.value.has(spell.name))
+    return Math.max(0, spellPlan.value.cantrips - regular.length)
+  }
   const extra = draft.value.subclassCode === 'circle-land' && upgradeTargetLevel.value === 2 ? 1 : 0
   return spellPlan.value.cantrips - progression(upgradeTargetLevel.value - 1).cantrips + extra
 })
+const preparesFromList = computed(() => ['cleric', 'druid'].includes(draft.value.classCode ?? '') ||
+  (draft.value.classCode === 'paladin' && unlockedLevel.value >= 2))
+function restorePreparedPicks(): void {
+  draft.value.selectedSpells = originalSpells.value
+    .filter(spell => isPreparedPick(spell) && !automaticNames.value.has(spell.name))
+    .map(spell => spell.name)
+}
 const spellLimit = computed(() => {
+  if (preparesFromList.value) return spellPlan.value.spells
   const klass = classOption.value
   if (!isUpgrade.value) return klass?.spellsKnown || (klass?.preparedStat ? Math.max(1, modifierOf(klass.preparedStat) + 1) : 0)
-  if (['cleric','druid','paladin'].includes(draft.value.classCode ?? '')) {
-    return Math.max(0, spellPlan.value.spells - (upgradeCard.value?.sheet.spells?.filter(spell => spell.level > 0 && !isFeatSpell(spell.note) && !isCareerSpell(spell.note) && !automaticNames.value.has(spell.name)).length ?? 0))
-  }
   const growth = spellPlan.value.spells - progression(upgradeTargetLevel.value - 1).spells
-  return spellAward.value?.name === '魔法奥秘' && upgradeTargetLevel.value !== 6 ? growth - 2 : growth
+  return spellAward.value?.name === '魔法奥秘' ? growth - spellAward.value.count : growth
 })
+const wizardLimit = computed(() => draft.value.classCode === 'wizard' && !isUpgrade.value
+  ? Math.min(spellLimit.value, preparationLimit(1, modifierOf('INT'))) : 0)
+function toggleWizardPrepared(name: string): void {
+  const list = draft.value.wizardPrepared
+  if (list.includes(name)) draft.value.wizardPrepared = list.filter(item => item !== name)
+  else if (list.length < wizardLimit.value) list.push(name)
+  else toast('请先取消一个已准备的法术')
+}
 const preparedNote = computed(() => {
+  if (draft.value.classCode === 'wizard') {
+    if (!isUpgrade.value) return `选择 3 个戏法和 6 个一环法术。再从书中准备 ${wizardLimit.value} 个法术，戏法不占名额。`
+    const bonus = automaticSpells.value.length ? `${draft.value.subclassName}额外获得「${automaticSpells.value[0].name}」。` : ''
+    return `${bonus}免费抄入 2 个法术，长休后可从法术书重新准备。当前准备上限为 ${preparationLimit(unlockedLevel.value, modifierOf('INT'))} 个。`
+  }
+  if (preparesFromList.value) return preparationHint(spellLimit.value, draft.value.className)
+  if (draft.value.classCode === 'bard') return '已知法术无需每日准备。升级时至多替换一个非戏法，新法术须来自吟游诗人法表。'
   const stat = classOption.value?.preparedStat
   if (!stat) return ''
   const level = isUpgrade.value ? upgradeTargetLevel.value : 1
   return `可准备 ${Math.max(1, modifierOf(stat) + level)} 个法术（${stat}调整值 + 职业等级，至少 1 个）。`
 })
 const availableSpells = computed(() => spellCatalog.value.filter(spell =>
-  !originalSpellNames.value.has(spell.name) && !automaticNames.value.has(spell.name) && !bonusPicks.value.includes(spell.name) && spell.name !== replacementTo.value && spell.level <= spellPlan.value.maxLevel))
-const cantripRows = computed(() => availableSpells.value.filter(spell => !spell.level)
+  ((preparesFromList.value && spell.level > 0) || !originalSpellNames.value.has(spell.name)) && !automaticNames.value.has(spell.name) && !bonusPicks.value.includes(spell.name) && spell.name !== replacementTo.value && spell.level <= spellPlan.value.maxLevel))
+const cantripRows = computed(() => availableSpells.value.filter(spell =>
+  !spell.level && !currentCareerPicks('natureCantrip').includes(spell.name))
   .map(spell => ({ ...spell, chosen: draft.value.selectedCantrips.includes(spell.name) })))
 const spellRows1 = computed(() => availableSpells.value.filter(spell => spell.level > 0)
   .map(spell => ({ ...spell, chosen: draft.value.selectedSpells.includes(spell.name) })))
@@ -2217,6 +2279,8 @@ function validThirdCasterPicks(): boolean {
   return spellRows1.value.filter(row => row.chosen && !schools.includes(row.school)).length <= unrestricted
 }
 const spellsReady = computed(() =>
+  (!wizardLimit.value || (new Set(draft.value.wizardPrepared).size === wizardLimit.value &&
+    draft.value.wizardPrepared.every(name => draft.value.selectedSpells.includes(name)))) &&
   spellReplacementReady.value && validThirdCasterPicks() && bonusPicks.value.length === (spellAward.value?.count ?? 0) &&
   bonusPicks.value.every(name => awardRows.value.some(row => row.name === name)) &&
   draft.value.selectedCantrips.length === cantripLimit.value &&
@@ -2225,7 +2289,9 @@ const spellsReady = computed(() =>
   draft.value.selectedSpells.every(name => spellRows1.value.some(row => row.name === name)))
 const spellHintText = computed(() => [preparedNote.value, thirdCasterHint.value].filter(Boolean).join(' '))
 
-const grantedLanguages = computed(() => raceOption.value?.languages ?? [])
+const druidLanguages = computed(() => draft.value.classCode === 'druid' ? ['德鲁伊语'] : [])
+const druidTools = computed(() => draft.value.classCode === 'druid' ? ['草药工具'] : [])
+const grantedLanguages = computed(() => [...(raceOption.value?.languages ?? []), ...druidLanguages.value])
 const languagePickCount = computed(
   () => (backgroundOption.value?.languageCount ?? 0) + (raceOption.value?.languageChoiceCount ?? 0),
 )
@@ -2244,20 +2310,36 @@ const spellUrl = () => '/api/generator/spells?systemCode=' + encodeURIComponent(
 const classSpells = useCatalog<SpellOption[]>(() =>
   spellClass.value ? spellUrl() + '&classId=' + encodeURIComponent(spellClass.value) : '', [])
 const bonusSpells = useCatalog<SpellOption[]>(() =>
-  spellClass.value === 'warlock' || spellAward.value?.name === '魔法奥秘' ? spellUrl() : '', [])
+  spellClass.value === 'warlock' || spellAward.value?.level === 0 ? spellUrl() : '', [])
 const druidSpells = useCatalog<SpellOption[]>(() =>
   activeCareerRules.value.some(rule => rule.source === 'druidCantrip') ? spellUrl() + '&classId=druid' : '', [])
 const druidCantrips = computed(() => druidSpells.data.value.filter(item => item.level === 0))
-const bonusCatalog = computed(() => [...new Map(bonusSpells.data.value.map(spell => [spell.name, spell])).values()])
+const bonusCatalog = computed(() => {
+  const spells = new Map<string, SpellOption>()
+  for (const row of bonusSpells.data.value) {
+    const other = spells.get(row.name)
+    // 魔法奥秘可从任意职业选择，基础法表优先于其他职业的可选扩展。
+    if (!other || (other.source && !row.source)) spells.set(row.name, row)
+    else if (!other.description && row.description) spells.set(row.name, { ...other, description: row.description })
+  }
+  return [...spells.values()]
+})
 const spellCatalog = computed(() => {
   const base = classSpells.data.value
+  if (thirdCaster.value) return base.filter(spell => !spell.source)
   if (spellClass.value !== 'warlock') return base
   const names = new Set(Object.values(subclassSpellTables[draft.value.subclassName] ?? {}).flat())
   const known = new Set(base.map(spell => spell.name))
   return [...base, ...bonusCatalog.value.filter(spell => names.has(spell.name) && !known.has(spell.name))]
 })
 const spellCatalogCode = computed(() => classSpells.loaded.value ? spellClass.value : null)
-const spellSources = [classSpells, bonusSpells, druidSpells]
+const grantCatalog = useCatalog<SpellOption[]>(() => preparesFromList.value && automaticSpells.value.length
+  ? spellUrl() + automaticSpells.value.map(spell => '&name=' + encodeURIComponent(spell.name)).join('') : '', [])
+const grantRows = computed(() => automaticSpells.value.flatMap(spell => {
+  const row = grantCatalog.data.value.find(item => item.name === spell.name)
+  return row ? [{ ...row, name: oathDisplayName(row.name) }] : []
+}))
+const spellSources = [classSpells, bonusSpells, druidSpells, grantCatalog]
 const spellsError = computed(() => spellSources.some(source => source.error.value))
 const spellsLoading = computed(() => spellSources.some(source => source.loading.value))
 
@@ -2371,13 +2453,17 @@ const careerGroups = computed<FeatureGroup[]>(() => {
       options = [...new Set(names)].filter(name => !oldExpertise.value.includes(name)).map(name => choiceOption(name))
     }
     if (rule.source === 'skills') options = skillCatalog.value.filter(row => !skills.has(row.name)).map(row => choiceOption(row.name))
+    if (rule.source === 'instruments') {
+      const known = (backgroundOption.value?.tools ?? '').split(/[、,，]/).map(name => name.trim())
+      options = instruments.filter(name => !known.includes(name)).map(name => choiceOption(name))
+    }
     if (rule.source === 'tools') options = featTools.slice(0, 17).filter(name => !card?.sheet.proficiencies?.tools.includes(name)).map(name => choiceOption(name))
     if (rule.source === 'languages') options = languageCatalog.value.filter(row => !oldLanguages.includes(row.name)).map(row => choiceOption(row.name))
     if (rule.id === 'enemyLanguage') {
       options = options.map(option => choiceOption(option.name, '选择一种这次所选宿敌会说的语言。'))
       options.push(choiceOption(noEnemyLanguage, '宿敌不会说话，或你已会说它使用的语言。'))
     }
-    if (rule.source === 'druidCantrip') options = spellRows(druidCantrips.value)
+    if (rule.source === 'druidCantrip') options = spellRows(druidCantrips.value.filter(s => !draft.value.selectedCantrips.includes(s.name)))
     if (rule.source === 'illusionCantrip') {
       options = !originalSpellNames.value.has('次级幻象')
         ? [choiceOption('次级幻象', '习得幻术学派的额外戏法。')]
@@ -2392,7 +2478,7 @@ const careerGroups = computed<FeatureGroup[]>(() => {
       const books = new Set([...originalSpellNames.value, ...draft.value.selectedSpells])
       options = spellRows(spellCatalog.value.filter(row => row.level === ring && books.has(row.name)))
     }
-    if (rule.id === 'natureSkill') options = options.filter(option => !skills.has(option.name))
+    if (rule.id === 'natureSkill' || rule.id === 'knowledgeSkills') options = options.filter(option => !skills.has(option.name))
     options = options.filter(option => (!alreadySelected.includes(option.name) || option.name === noEnemyLanguage) && careerOptionAllowed(option) &&
       !(careerSwapRule.value?.id === rule.id && option.name === careerSwapTo.value))
     const count = Math.min(rule.picks[level], options.length)
@@ -2434,7 +2520,11 @@ const featureGroups = computed<FeatureGroup[]>(() => {
   }
 
   if (needsCircleTerrain.value) {
-    groups.set('circleLand', circleTerrains.map(name => ({ name, classId: 'druid', optionType: 'circleLand', description: '' })))
+    groups.set('circleLand', circleTerrains.map(name => ({
+      name, classId: 'druid', optionType: 'circleLand',
+      description: Object.entries(subclassSpellTables[name]).map(([level, spells]) =>
+        level + ' 级 · ' + spells.join('、')).join('\n'),
+    })))
   }
   return [...groups.entries()].map<FeatureGroup>(([type, options]) => ({
     type,
@@ -2530,7 +2620,7 @@ const combatSummary = computed(() => {
   const weaponRule = weapon && equipmentWeapon({ name: weapon.name, quantity: 1, note: weapon.damage + ' ' + weapon.damageType }, [weapon])
   const proficient = weapon && weaponRule && weaponProficient({
     className: draft.value.className, raceName: draft.value.raceName, subraceName: draft.value.subraceName,
-  }, weaponRule, weapon.name, classOption.value?.weaponProficiencies)
+  }, weaponRule, weapon.name, weaponTraining.value)
   const ability = weaponRule ? preferredWeaponAbility(weaponRule, modifierOf('STR'), dex) : 'STR'
   const weaponMod = modifierOf(ability)
   const damageModifiers = weaponRule && weaponDamageModifiers(weaponRule, weaponUses(weaponRule)[0], 'single',
@@ -2646,7 +2736,7 @@ function pickSkill(name: string): void {
   const index = selected.indexOf(name)
   if (index >= 0) {
     selected.splice(index, 1)
-  } else if (!classOption.value?.skillOptions.includes(name) &&
+  } else if (draft.value.classCode !== 'bard' && !classOption.value?.skillOptions.includes(name) &&
     selected.filter(skill => !classOption.value?.skillOptions.includes(skill)).length >= (raceOption.value?.skillChoiceCount ?? 0)) {
     toast('种族自选名额已用完，请选择职业列表中的技能')
     return
@@ -2689,6 +2779,7 @@ function pickSpell(name: string, level: number): void {
   }
 
   draft.value.selectedSpells = selected
+  if (wizardLimit.value) draft.value.wizardPrepared = draft.value.wizardPrepared.filter(item => selected.includes(item))
 }
 
 function pickLanguage(name: string): void {
@@ -2734,6 +2825,7 @@ function pickFeature(type: string, name: string): void {
   }
   draft.value.featureChoices = choices
   if (type === 'circleLand') {
+    void grantCatalog.load()
     draft.value.selectedSpells = draft.value.selectedSpells.filter(spell => !automaticNames.value.has(spell))
   }
 }
@@ -2836,6 +2928,7 @@ function pickSystem(system: GameSystem): void {
     failedAlignmentIcons.value = {}
     draft.value.selectedCantrips = []
     draft.value.selectedSpells = []
+    draft.value.wizardPrepared = []
     void loadFlow()
     if (!isCoc.value) void loadClasses()
   }
@@ -2891,6 +2984,7 @@ function pickClass(option: ClassOption): void {
   draft.value.subclassName = saved?.subclassName ?? ''
   draft.value.selectedCantrips = []
   draft.value.selectedSpells = []
+  draft.value.wizardPrepared = []
   draft.value.selectedSkills = []
   draft.value.featureChoices = {}
   draft.value.equipmentKitId = null
@@ -2900,6 +2994,7 @@ function pickClass(option: ClassOption): void {
 function pickSubclass(option: SubclassOption): void {
   if (draft.value.subclassCode !== option.code) {
     draft.value.selectedSpells = []
+    draft.value.wizardPrepared = []
     draft.value.selectedCantrips = []
     bonusPicks.value = []
     replacementFrom.value = ''
@@ -2916,6 +3011,7 @@ function pickSubclass(option: SubclassOption): void {
   }
   draft.value.subclassCode = option.code
   draft.value.subclassName = option.name
+  if (isUpgrade.value && preparesFromList.value) restorePreparedPicks()
   syncClassState()
   if (isUpgrade.value) void loadSpells()
 }
@@ -3007,12 +3103,30 @@ async function finish(): Promise<void> {
     }
 
     if (kit?.shield) {
-      equipmentItems.push({ name: '盾', quantity: 1, note: 'AC +2' })
+      equipmentItems.push({ name: '盾', quantity: 1, note: draft.value.classCode === 'druid' ? '木盾 · AC +2' : 'AC +2' })
     }
 
-    // 套装里的武器全部带上，选中的那把标成主手
+    const wizard = draft.value.classCode === 'wizard'
+    const bard = draft.value.classCode === 'bard'
+    if (bard) {
+      const instrument = instruments.includes(draft.value.bardInstrument) ? draft.value.bardInstrument : '鲁特琴'
+      equipmentItems.push({ name: '匕首', quantity: 1, note: '备用' }, { name: instrument, quantity: 1 })
+    }
+    const druid = draft.value.classCode === 'druid'
+    if (druid) {
+      equipmentItems.push({ name: '德鲁伊法器', quantity: 1 })
+      if (!kit?.shield) equipmentItems.push({ name: draft.value.druidExtra, quantity: 1, note: '备用' })
+    }
+    const cleric = draft.value.classCode === 'cleric'
+    if (cleric) {
+      const extra = draft.value.clericExtra
+      const crossbow = !simpleWeaponNames.includes(extra)
+      equipmentItems.push({ name: '圣徽', quantity: 1 }, { name: crossbow ? '轻弩' : extra, quantity: 1, note: '备用' })
+      if (crossbow) equipmentItems.push({ name: '弩矢', quantity: 20 })
+    }
     for (const weapon of weaponOptions.value) {
       const main = weapon.id === selectedWeapon.value?.id
+      if ((wizard || cleric || druid || bard) && !main) continue
       equipmentItems.push({
         name: weapon.name,
         quantity: 1,
@@ -3020,7 +3134,9 @@ async function finish(): Promise<void> {
       })
     }
 
-    if (kit?.pack) {
+    if (wizard) {
+      equipmentItems.push(...['法术书', draft.value.wizardFocus, draft.value.wizardPack].map(name => ({ name, quantity: 1 })))
+    } else if (kit?.pack) {
       equipmentItems.push({ name: kit.pack, quantity: 1 })
     }
 
@@ -3065,11 +3181,12 @@ async function finish(): Promise<void> {
           appearance: draft.value.appearance || null,
           languages: sheetLanguages.value,
           proficiencies: {
-            armor: classOption.value?.armorProficiencies ?? [],
-            weapons: classOption.value?.weaponProficiencies ?? [],
+            armor: [...(classOption.value?.armorProficiencies ?? []), ...domainArmor.value],
+            weapons: weaponTraining.value,
             tools: [...new Set([
               ...(backgroundOption.value?.tools ?? '').split(/[、,，]/).map(item => item.trim())
                 .filter(item => item && item !== '无'),
+              ...druidTools.value, ...currentCareerPicks('bardInstruments'),
               ...(draft.value.classCode === 'rogue' ? ['盗贼工具'] : []),
             ])],
           },
@@ -3094,7 +3211,9 @@ async function finish(): Promise<void> {
             ...automaticSpells.value,
             ...careerGrants.value,
             ...draft.value.selectedCantrips.map((name) => ({ name, level: 0, note: null })),
-            ...draft.value.selectedSpells.map((name) => ({ name, level: 1, note: null })),
+            ...draft.value.selectedSpells.map(name => ({
+              name, level: 1, note: wizardLimit.value && draft.value.wizardPrepared.includes(name) ? preparedMarker : null,
+            })),
           ],
         },
       },
@@ -3152,7 +3271,7 @@ const upgradeResourceGains = computed(() => {
         .map(row => ({ key: row.key, label: row.label, value: row.final })),
       featureChoices: upgradedFeatureChoices.value,
       spells: [...(card.sheet.spells ?? []), ...bonusPicks.value.map(name => ({
-        name, level: spellAward.value?.level ?? 0, note: spellAward.value?.name,
+        name, level: awardRows.value.find(spell => spell.name === name)?.level ?? 0, note: spellAward.value?.name,
       }))],
     },
   }
@@ -3168,7 +3287,7 @@ const upgradeChoiceLabels = computed(() => [
   ...(upgradeGainsSubclass.value ? [draft.value.subclassName || '选择子职'] : []),
   ...featureGroups.value.map(group => `${group.label}（选 ${group.count} 项）`),
   ...(cantripLimit.value > 0 ? [`戏法（选 ${cantripLimit.value} 项）`] : []),
-  ...(spellLimit.value > 0 ? [`法术（选 ${spellLimit.value} 项）`] : []),
+  ...(spellLimit.value > 0 ? [`${preparesFromList.value ? "准备法术" : "法术"}（选 ${spellLimit.value} 项）`] : []),
   ...(spellAward.value ? [`${spellAward.value.name}（选 ${spellAward.value.count} 项）`] : []),
 ])
 
@@ -3271,10 +3390,11 @@ async function finishUpgrade(): Promise<void> {
       acModifier(oldMod, hadMediumArmorMaster) + Number(gainedDefense)
 
     // 法术保留卡上全部（含 2 环以上），把这次在「选择法术」里新选的补进来
-    const automatic = new Map(automaticSpells.value.map(spell => [spell.name, spell]))
+    const automatic = new Map(automaticSpells.value.map(spell => [spell.name, spell] as const))
     const replacement = replacementRows.value.find(spell => spell.name === replacementTo.value)
     const lostBook = careerSwapFrom.value === '远古奥秘之书' && Boolean(careerSwapTo.value)
-    const spells = originalSpells.value.filter(spell => !(lostBook && spell.note === '远古奥秘之书')).map(spell => {
+    const spells = originalSpells.value.filter(spell =>
+      !(preparesFromList.value && isPreparedPick(spell)) && !(lostBook && spell.note === '远古奥秘之书')).map(spell => {
       if (replacement && !isFeatSpell(spell.note) && !isCareerSpell(spell.note) && spell.name === replacementFrom.value) {
         return { name: replacement.name, level: replacement.level,
           note: thirdCaster.value && canUseAnyReplacementSchool.value ? unrestrictedSpellNote : null }
@@ -3319,17 +3439,21 @@ async function finishUpgrade(): Promise<void> {
     const merge = (items: string[] = [], extra: string[] = []) => [...new Set([...items, ...extra])]
     const oldPerception = card.sheet.skills.some(skill => skill.name === '察觉')
     const newPerception = skills.some(skill => skill.name === '察觉')
+    const bard = draft.value.classCode === 'bard'
+    const valor = bard && draft.value.subclassCode === 'valor'
+    const jack = bard && level >= 2 ? Math.floor(proficiency / 2) : 0
+    const oldJack = bard && card.level >= 2 ? Math.floor(baseCombat.proficiencyBonus / 2) : 0
     const sheet = {
       ...card.sheet,
       featureChoices: upgradedFeatureChoices.value,
       languages: merge(card.sheet.languages, [
-        ...gainedLanguages.value, ...(feat?.id === 'linguist' ? featChoices.languages : []),
+        ...druidLanguages.value, ...gainedLanguages.value, ...(feat?.id === 'linguist' ? featChoices.languages : []),
       ]),
       proficiencies: {
-        armor: merge(proficiencies?.armor, feat?.armor),
-        weapons: merge(proficiencies?.weapons, feat?.id === 'weapon-master' ? featChoices.weapons
+        armor: merge(proficiencies?.armor, [...(valor ? ['中甲', '盾'] : domainArmor.value), ...(feat?.armor ?? [])]),
+        weapons: merge(merge(proficiencies?.weapons, valor ? ['军用武器'] : domainWeapons.value), feat?.id === 'weapon-master' ? featChoices.weapons
           : feat?.id === 'tavern-brawler' ? ['临时武器'] : []),
-        tools: merge(proficiencies?.tools, [...featSkills.filter(name => featTools.includes(name)), ...currentCareerPicks('studentOfWar')]),
+        tools: merge(proficiencies?.tools, [...druidTools.value, ...featSkills.filter(name => featTools.includes(name)), ...currentCareerPicks('studentOfWar')]),
       },
       attributes: card.sheet.attributes.map(attribute => {
         const row = rows.find(item => item.key === attribute.key)
@@ -3357,11 +3481,11 @@ async function finishUpgrade(): Promise<void> {
         hitPoints: baseCombat.hitPoints + hpGain.value,
         armorClass,
         speed: baseCombat.speed + speedBonus(level) - speedBonus(card.level) + (feat?.id === 'mobile' ? 10 : 0),
-        initiative: baseCombat.initiative + mod('DEX') - oldMod('DEX') + (feat?.id === 'alert' ? 5 : 0),
+        initiative: baseCombat.initiative + jack - oldJack + mod('DEX') - oldMod('DEX') + (feat?.id === 'alert' ? 5 : 0),
         proficiencyBonus: proficiency,
         passivePerception: baseCombat.passivePerception + mod('WIS') - oldMod('WIS') +
-          (newPerception ? proficiency * (allExpertise.value.includes('察觉') ? 2 : 1) : 0) -
-          (oldPerception ? baseCombat.proficiencyBonus * (oldExpertise.value.includes('察觉') ? 2 : 1) : 0) +
+          (newPerception ? proficiency * (allExpertise.value.includes('察觉') ? 2 : 1) : jack) -
+          (oldPerception ? baseCombat.proficiencyBonus * (oldExpertise.value.includes('察觉') ? 2 : 1) : oldJack) +
           (feat?.id === 'observant' ? 5 : 0),
         savingThrows,
       },
@@ -3426,7 +3550,7 @@ provide('createWizard', {
   loadClasses, openDetail, pickClass,
   // EquipmentStepPanel
   armorOption, combatSummary, equipmentCatalog, equipmentError, ensureEquipmentData,
-  equipmentKits, kitSummary, pickKit, pickWeapon, selectedKit,
+  instruments, druidExtras, clericArmors, clericExtras, equipmentKits, kitSummary, pickKit, pickWeapon, selectedKit,
   selectedWeapon, signed, upgradeCard, weaponOptions,
   // RaceStepPanel
   abilityText, loadRaces, pickRace, races, racesError,
@@ -3438,7 +3562,7 @@ provide('createWizard', {
   featureGroups, loadSpells, pickFeature, pickSkill, pickSpell,
   skillCatalog, skillHintText, skillPickCount, careerSwapRule, careerSwapSources,
   careerSwapOptions, careerSwapFrom, careerSwapTo, pickCareerSwapFrom, pickCareerSwapTo,
-  spellHintText, spellLimit, spellRows1, spellsError, spellsLoading,
+  wizardLimit, toggleWizardPrepared, grantRows, spellHintText, spellLimit, spellRows1, spellsError, spellsLoading,
   // SubclassStepPanel
   devMode, failedSubclassCovers, loadSubclasses, pickSubclass, subclassCover,
   subclassLevel, subclassRequired, subclasses, subclassesError, subclassesLoading,

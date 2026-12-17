@@ -41,6 +41,14 @@ const simpleRanged: WeaponBase[] = [
   { name: '投石索', damage: '1d4', damageType: '钝击', properties: ['弹药'], range: [30, 120] },
 ]
 
+export const simpleWeaponOptions: WeaponOption[] = [...simpleMelee, ...simpleRanged].map((weapon, index) => ({
+  id: (index < simpleMelee.length ? 'druid-' : 'ranged-') + weapon.name, name: weapon.name, damage: weapon.damage ?? '', damageType: weapon.damageType ?? '',
+  ability: index < simpleMelee.length ? '力量' : '敏捷', ranged: index >= simpleMelee.length, properties: weapon.properties?.join('、') ?? '',
+}))
+
+export const druidMeleeOptions = simpleWeaponOptions.filter(item => !item.ranged)
+export const simpleWeaponNames = simpleWeaponOptions.map(item => item.name)
+
 const martialMelee: WeaponBase[] = [
   { name: '战斧', damage: '1d8', damageType: '挥砍', properties: ['多用'], versatile: '1d10' },
   { name: '链枷', damage: '1d8', damageType: '钝击' },

@@ -33,6 +33,9 @@
     <view v-if="numbers.skills.length" class="section">
       <view class="section-title">技能</view>
       <SheetNumbers :numbers="numbers.skills" @inspect="showNumberSource" />
+      <view v-if="card.className === '吟游诗人' && card.level >= 2" class="muted">
+        万事通 · 未计入熟练加值的属性检定额外 +{{ Math.floor((card.sheet.combat?.proficiencyBonus ?? 2) / 2) }}
+      </view>
     </view>
 
     <view v-if="numbers.combat.length || numbers.saves.length" class="section">
@@ -125,14 +128,50 @@
       </view>
     </view>
 
-    <view v-if="spellGroups.length" class="section">
-      <view class="section-title">法术</view>
+    <view v-if="spellGroups.length || preparesFromList || card.className === '法师'" class="section">
+      <view class="section-title">{{ card.className === '法师' ? '法术书' : card.className === '术士' || card.className === '吟游诗人' ? '已学法术' : '法术' }}</view>
+      <WizardBook v-if="card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
+      <template v-if="card.className === '术士' || card.className === '吟游诗人' || preparesFromList">
+        <button class="spell-button" @tap="toggleCatalog">{{ catalogOpen ? '收起' : '查看' }}{{ card.className }}法表</button>
+        <view v-if="catalogOpen" class="create-wizard">
+          <view v-if="catalogError" class="muted" @tap="loadCatalog">法表加载失败，点击重试</view>
+          <view v-else-if="!catalog.length" class="muted">正在读取法表…</view>
+          <template v-else>
+            <view v-if="preparesFromList">
+              <view v-if="!plan.maxLevel" class="muted">2 级起可准备圣武士法术。</view>
+              <template v-else>
+                <view class="muted">{{ preparationHint(plan.spells, card.className) }}</view>
+                <view v-if="grants.length" class="muted">{{ isDruid ? '结社法术' : wisdomCaster ? '领域赠予' : '誓言法术' }} · 始终可用，不占名额
+                  <view v-for="spell in grants" :key="spell.name">{{ oathDisplayName(spell.name) }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</view>
+                </view>
+                <button v-if="!editing" class="spell-button" @tap="beginPreparation">长休后重新准备</button>
+                <view v-else class="preparation">
+                  <view>已准备 {{ picks.length }} / {{ plan.spells }} · {{ picks.join('、') }}</view>
+                  <button class="rank-button" :disabled="saving" @tap="editing = false">取消</button>
+                  <button class="rank-button active" :disabled="saving || picks.length !== plan.spells"
+                    @tap="savePreparation">保存准备法术</button>
+                </view>
+              </template>
+            </view>
+            <view class="catalog-ranks">
+              <button v-for="rank in ranks" :key="rank" class="rank-button"
+                :class="{ active: rank === catalogRank }" @tap="catalogRank = rank">{{ rankLabel(rank) }}</button>
+            </view>
+            <view class="muted">{{ editing ? '点击卡片选择或取消，赠予法术已单列' : '仅供查阅 · 高亮为角色已有法术' }}，扩展按团规选用</view>
+            <SpellList :key="catalogRank" :spells="catalogRows" :caster="card.className" :browse="!editing"
+              @pick="togglePreparation($event.name)" />
+          </template>
+        </view>
+      </template>
       <view v-for="group in spellGroups" :key="group.label" class="spell-group">
         <view class="spell-level muted">{{ group.label }}</view>
         <view class="spell-items">
           <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
-            <button class="spell-button" @tap="openSpell(spell)">{{ spell.name }}</button>
-            <text v-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
+            <button class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
+            <text v-if="card.className === '法师' && isBookSpell(spell)" class="muted spell-note">
+              · {{ isSignature(card, spell) ? '招牌法术 · 始终准备' : spell.note || '未准备' }}
+            </text>
+            <text v-else-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
           </view>
         </view>
       </view>
@@ -212,7 +251,8 @@ import type { Weapon } from '../../utils/dndEquipment'
 import { feats, featTitle, readFeats } from '../../utils/feats'
 import { formatDateTime } from '../../utils/format'
 import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
-import { spellLevelLabel } from '../../utils/spellProgression'
+import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
+import { spellLevelLabel, spellProgression } from '../../utils/spellProgression'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import CardResourcePanel from '../../components/CardResourcePanel/CardResourcePanel.vue'
 import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
@@ -220,6 +260,9 @@ import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 import QuantityLabel from '../../components/QuantityLabel/QuantityLabel.vue'
 import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'
+import WizardBook from '../../components/WizardBook/WizardBook.vue'
+import { isBookSpell, isSignature } from '../../utils/wizardSpells'
+import SpellList from '../../components/create/steps/SpellList.vue'
 import SpellCastModal from '../../components/SpellCastModal/SpellCastModal.vue'
 import WeaponAttackModal from '../../components/WeaponAttackModal/WeaponAttackModal.vue'
 
@@ -242,6 +285,102 @@ async function loadEquipmentCatalog(): Promise<void> {
 }
 
 const actionSpells = ref<SpellOption[]>([])
+const ritualNames = computed(() => new Set(actionSpells.value.filter(spell => spell.ritual).map(spell => spell.name)))
+const catalogOpen = ref(false)
+const catalogError = ref(false)
+const catalog = ref<SpellOption[]>([])
+const isDruid = computed(() => card.value?.className === '德鲁伊')
+const wisdomCaster = computed(() => isDruid.value || card.value?.className === '牧师')
+const preparedClass = computed(() => isDruid.value ? 'druid' : wisdomCaster.value ? 'cleric' : 'paladin')
+const preparesFromList = computed(() => card.value?.systemCode === 'dnd5e' && (wisdomCaster.value || card.value.className === '圣武士'))
+const editing = ref(false)
+const saving = ref(false)
+const picks = ref<string[]>([])
+const catalogRank = ref(0)
+const plan = computed(() => {
+  const [key, label] = wisdomCaster.value ? ['WIS', '感知'] : ['CHA', '魅力']
+  const score = card.value?.sheet.attributes.find(row => row.key === key || row.label === label)?.value ?? 10
+  return spellProgression(preparedClass.value, '', card.value?.level ?? 0,
+    isDruid.value ? 2 : wisdomCaster.value ? 3 : 0, Math.floor((score - 10) / 2))
+})
+const grants = computed(() => preparesFromList.value ? grantedSpells(card.value?.className, card.value?.subclassName, card.value?.level ?? 0, card.value?.sheet.featureChoices?.circleLand) : [])
+const ranks = computed(() => editing.value
+  ? Array.from({ length: plan.value.maxLevel }, (_, i) => i + 1)
+  : preparesFromList.value && !wisdomCaster.value ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+const rankLabel = (rank: number) => spellLevelLabel(rank).replace('法术', '')
+const choices = computed(() => catalog.value.filter(spell => spell.level > 0 && spell.level <= plan.value.maxLevel &&
+  !grants.value.some(oath => oath.name === spell.name)))
+const catalogRows = computed(() => {
+  const known = new Set(editing.value ? picks.value : card.value?.sheet.spells?.map(spell => spell.name))
+  return (editing.value ? choices.value : catalog.value).filter(spell => spell.level === catalogRank.value)
+    .map(spell => ({ ...spell, chosen: known.has(spell.name) }))
+})
+
+function toggleCatalog(): void {
+  if (saving.value) return
+  editing.value = false
+  catalogRank.value = preparesFromList.value ? 1 : 0
+  catalogOpen.value = !catalogOpen.value
+  if (catalogOpen.value && !catalog.value.length) void loadCatalog()
+}
+
+async function loadCatalog(): Promise<void> {
+  catalogError.value = false
+  try {
+    const caster = preparesFromList.value ? preparedClass.value : card.value?.className === '吟游诗人' ? 'bard' : 'sorcerer'
+    catalog.value = await request<SpellOption[]>({
+      url: '/api/generator/spells?systemCode=dnd5e&classId=' + caster, auth: false, silent: true,
+    })
+    catalogError.value = !catalog.value.length
+  } catch {
+    catalogError.value = true
+  }
+}
+
+function beginPreparation(): void {
+  const current = new Set(card.value?.sheet.spells?.filter(isPreparedPick).map(spell => spell.name))
+  picks.value = choices.value.filter(spell => current.has(spell.name)).map(spell => spell.name)
+  catalogRank.value = 1
+  editing.value = true
+}
+
+function togglePreparation(name: string): void {
+  if (saving.value || !editing.value) return
+  if (picks.value.includes(name)) picks.value = picks.value.filter(item => item !== name)
+  else if (picks.value.length < plan.value.spells) picks.value.push(name)
+  else uni.showToast({ title: '名额已满，请先取消一项', icon: 'none' })
+}
+
+async function savePreparation(): Promise<void> {
+  const current = card.value
+  if (!current || !preparesFromList.value || !editing.value || saving.value) return
+  const prepared = choices.value.filter(spell => picks.value.includes(spell.name))
+  if (prepared.length !== plan.value.spells) return
+  const spells = [
+    ...(current.sheet.spells ?? []).filter(spell => !isPreparedPick(spell) &&
+      !['誓言法术', '领域法术', '领域戏法', '结社法术'].includes(spell.note ?? '') &&
+      !(!spell.note && grants.value.some(grant => grant.name === spell.name))),
+    ...grants.value,
+    ...prepared.map(({ name, level }) => ({ name, level })),
+  ]
+  saving.value = true
+  try {
+    const updated = await request<CharacterDetail>({
+      url: '/api/characters/' + current.id, method: 'PUT',
+      data: { sheet: { ...current.sheet, spells }, expectedUpdatedAt: current.updatedAt },
+    })
+    card.value = updated
+    editing.value = false
+    catalogOpen.value = false
+    await loadActionSpells(updated)
+    uni.showToast({ title: '已更新准备法术', icon: 'none' })
+  } catch {
+    // 请求层已提示错误，保留当前选择以便重试。
+  } finally {
+    saving.value = false
+  }
+}
+
 const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
 const resources = computed(() => card.value ? cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')) : [])
 const otherItems = computed(() => {
@@ -404,6 +543,7 @@ async function load(): Promise<void> {
 
   try {
     const detail = await request<CharacterDetail>({ url: `/api/characters/${cardId.value}` })
+    editing.value = false
     card.value = detail
     actionSpells.value = []
     if (detail.systemCode === 'dnd5e') {
@@ -417,16 +557,26 @@ async function load(): Promise<void> {
   }
 }
 
+function updateBook(updated: CharacterDetail): void {
+  card.value = updated
+  void loadActionSpells(updated)
+}
+
 async function loadActionSpells(detail: CharacterDetail): Promise<void> {
   const names = actionSpellNames(detail)
   if (!names.length) return
 
-  const query = names.map(name => `name=${encodeURIComponent(name)}`).join('&')
-  const spells = await request<SpellOption[]>({
-    url: `/api/generator/spells?systemCode=dnd5e&${query}`,
-    auth: false,
-    silent: true,
-  }).catch(() => [])
+  // 法术书可以远超升级所得的法术数，避免按名称构造过长的 URL。
+  const queries: string[] = []
+  if (detail.className === '法师') queries.push('classId=wizard')
+  const extras = detail.className === '法师'
+    ? (detail.sheet.spells ?? []).filter(s => s.note && !isBookSpell(s)).map(s => catalogSpellName(s.name)) : names
+  for (let i = 0; i < extras.length; i += 30) {
+    queries.push(extras.slice(i, i + 30).map(name => 'name=' + encodeURIComponent(name)).join('&'))
+  }
+  const spells = (await Promise.all(queries.map(query => request<SpellOption[]>({
+    url: '/api/generator/spells?systemCode=dnd5e&' + query, auth: false, silent: true,
+  }).catch(() => [])))).flat()
   if (card.value?.id === detail.id && card.value.updatedAt === detail.updatedAt) {
     actionSpells.value = spells
   }
@@ -611,6 +761,27 @@ onShow(() => {
 }
 
 .spell-button::after { border: 0; }
+.preparation {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  > view { grid-column: 1 / -1; }
+}
+.catalog-ranks {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8rpx;
+  margin: 18rpx 0;
+}
+.rank-button {
+  width: 100%;
+  padding: 0;
+  font-size: 24rpx;
+  color: $trpg-accent-deep;
+  background: #f5eee4;
+}
+.rank-button.active { color: white; background: $trpg-accent-deep; }
 
 .spell-note {
   font-size: 20rpx;

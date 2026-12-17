@@ -31,9 +31,9 @@ SPELL_DIR = os.path.join(ROOT, "tools", "spell_data")
 
 SPELL_COLUMNS = [
     "systemId", "classId", "name", "level", "school", "castingTime",
-    "range", "components", "duration", "description", "ritual", "concentration",
+    "range", "components", "duration", "description", "ritual", "concentration", "source",
 ]
-SPELL_WIDTHS = [12, 12, 20, 8, 10, 16, 14, 22, 14, 70, 8, 12]
+SPELL_WIDTHS = [12, 12, 20, 8, 10, 16, 14, 22, 14, 70, 8, 12, 16]
 
 CLASS_SPELL_COLUMNS = ["cantripsKnown", "spellsKnown", "preparedStat"]
 
@@ -105,6 +105,25 @@ def write_spells_workbook(data: list[dict], check: bool) -> int:
                     spell.get("duration", ""), spell.get("description", ""),
                     "是" if spell.get("ritual") else "否", "是" if spell.get("concentration") else "否",
                 ])
+
+    # 来源记录授予职业使用权的书，其他职业的同名基础法术不受影响。
+    extensions = {}
+    for class_id in ("sorcerer", "paladin", "wizard", "cleric", "druid", "bard"):
+        with open(os.path.join(SPELL_DIR, f"{class_id}_extensions.json"), encoding="utf-8") as source:
+            supplement = json.load(source)
+        for row in rows:
+            if row[1] == class_id:
+                row[9] = supplement.get("descriptions", {}).get(row[2], row[9])
+        # 各职业共享的扩展法术只维护一份描述。
+        shared = [extensions[name] for name in supplement.get("shared", [])]
+        for spell in sorted(shared + supplement["spells"], key=lambda item: item["level"]):
+            extensions[spell["name"]] = spell
+            rows.append([
+                "dnd5e", class_id, spell["name"], spell["level"], spell["school"],
+                spell["castingTime"], spell["range"], spell["components"], spell["duration"],
+                spell["description"], "是" if spell["ritual"] else "否",
+                "是" if spell["concentration"] else "否", spell["source"],
+            ])
 
     if check:
         return len(rows)

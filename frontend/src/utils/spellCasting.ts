@@ -62,6 +62,15 @@ const rules: Record<string, CastingRule> = {
   荆棘之鞭: cantripAttack(melee, 6, '穿刺'),
   魔能爆: { attack: ranged, dice: { count: 1, sides: 10, type: '力场', characterScaling: 'beams', per: '每束' } },
   酸液飞溅: cantripSave('敏捷', 6, '强酸'),
+  原初蛮击: cantripAttack(melee, 10, '强酸', '5 尺'),
+  创造篝火: cantripSave('敏捷', 8, '火焰'),
+  霜噬: { ...cantripSave('体质', 6, '寒冷'), condition: '豁免失败时，目标在其下回合结束前进行的下一次武器攻击检定具有劣势。' },
+  鸣雷破: cantripSave('体质', 6, '雷鸣'),
+  虫群孳生: cantripSave('体质', 6, '毒素'),
+  魔石术: { attack: ranged, dice: { count: 1, sides: 6, type: '钝击', modifier: 'ability' }, range: '投掷 60 尺' },
+  治愈之魂: { noCheck: true, dice: { count: 1, sides: 6, type: '治疗', healing: true, upcastDice: 1, per: '每次治疗' } },
+  亡者丧钟: cantripSave('感知', 8, '暗蚀'),
+  光耀祷词: cantripSave('体质', 6, '光耀'),
   圣火术: { ...cantripSave('敏捷', 8, '光耀'), condition: '目标的这次豁免不受掩护增益。' },
   毒气喷涌: cantripSave('体质', 12, '毒素'),
   恶言相加: cantripSave('感知', 4, '心灵'),
@@ -97,6 +106,8 @@ const rules: Record<string, CastingRule> = {
     noCheck: true, condition: '标记后对目标的武器攻击须照常判定命中。此处只掷印记的额外伤害。',
     dice: { count: 1, sides: 6, type: '额外伤害', per: '每次武器命中' },
   },
+  治疗祷言: healing(8, 2, '每名目标'),
+  群体疗伤术: healing(8, 3, '每名目标'),
   疗伤术: healing(8),
   治愈真言: healing(4),
   睡眠术: { noCheck: true, dice: { count: 5, sides: 8, upcastDice: 2, type: '可影响的生命值' }, condition: '骰值是可影响的生命值总量，按目标当前生命值由低到高扣除。' },
@@ -176,7 +187,7 @@ export function signedSpellValue(value: number): string {
   return value >= 0 ? `+${value}` : String(value)
 }
 
-export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: SpellOption | undefined, selectedSlot?: number) {
+export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: SpellOption | undefined, selectedSlot?: number, wounded = false) {
   const rule = rules[spell?.name ?? known.name]
   const origin = spellOrigin(card, known)
   const abilityLabel = origin.ability ? abilityNames[origin.ability] : undefined
@@ -195,7 +206,11 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
   const slots = canUpcast ? Array.from({ length: maxSlot - known.level + 1 }, (_, index) => known.level + index) : [baseSlot]
   const slot = selectedSlot !== undefined && slots.includes(selectedSlot) ? selectedSlot : baseSlot
 
-  const effect = rule?.dice
+  const effect = wounded && known.name === '亡者丧钟' && rule?.dice
+    ? { ...rule.dice, sides: 12 } : rule?.dice
+  const life = effect?.healing && card.subclassName === '生命领域'
+  const maximize = life && card.level >= 17
+  const selfHealing = life && card.level >= 6 && known.level > 0 ? slot + 2 : 0
   let dice
   if (effect && (effect.modifier !== 'ability' || modifier !== undefined)) {
     const tier = 1 + Number(card.level >= 5) + Number(card.level >= 11) + Number(card.level >= 17)
@@ -211,7 +226,11 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
       invocations.some(([, choices]) => choices?.split('|').includes('苦痛魔爆'))) {
       bonuses.push({ label: '苦痛魔爆', value: modifier })
     }
-    if (effect.healing && card.subclassName === '生命领域' && known.level > 0) {
+    if (!known.level && !origin.fixed && origin.casterId === 'cleric' && !effect.healing &&
+      ['光明领域', '知识领域'].includes(card.subclassName ?? '') && card.level >= 8 && (modifier ?? 0) > 0) {
+      bonuses.push({ label: '强力施法', value: modifier ?? 0 })
+    }
+    if (life && known.level > 0) {
       bonuses.push({ label: '生命门徒', value: slot + 2 })
     }
     if (!effect.per && spell?.school === '塑能' && card.subclassName === '塑能学派' &&
@@ -229,11 +248,11 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
     if (effect.characterScaling === 'beams') per = `每束；本次 ${tier} 束`
     if (known.name === '魔法飞弹') per = `每枚；本次 ${3 + upcast} 枚`
     if (known.name === '灼热射线') per = `每束；本次 ${3 + upcast} 束`
-    dice = { ...effect, count, flat, expression, per, bonuses, min: Math.max(0, count + flat), max: Math.max(0, count * effect.sides + flat) }
+    dice = { ...effect, count, flat, expression, per, bonuses, min: Math.max(0, (maximize ? count * effect.sides : count) + flat), max: Math.max(0, count * effect.sides + flat) }
   }
 
   return {
-    rule, origin, ability, abilityLabel, modifier, proficiency, attackBonus, dc, dice, slot, slots, pact,
+    maximize, selfHealing, rule, origin, ability, abilityLabel, modifier, proficiency, attackBonus, dc, dice, slot, slots, pact,
     range: rule?.range || spell?.range,
   }
 }

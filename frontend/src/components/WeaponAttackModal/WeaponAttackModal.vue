@@ -100,6 +100,43 @@
             <text class="cast-meta">{{ damageRoll.detail }}</text>
           </view>
         </view>
+        <view v-if="strikeTypes.length" class="cast-block">
+          <view class="cast-block-title">神圣打击 · 自己回合内武器攻击命中生物后，限一次</view>
+          <view v-if="strikeTypes.length > 1" class="cast-pills">
+            <button v-for="(type, index) in strikeTypes" :key="type" class="cast-pill"
+              :class="{ 'cast-pill-on': strikeIndex === index }" :disabled="busy" @tap="strikeIndex = index">{{ type }}</button>
+          </view>
+          <view class="cast-calculation">{{ strikeDice }} {{ strikeTypes[strikeIndex] }}{{ outcome.critical ? ' · 重击' : '' }}</view>
+          <button class="cast-roll" :disabled="busy || outcome.miss || outOfRange" @tap="rollStrike">掷神圣打击</button>
+          <view v-if="strikeRoll" class="cast-roll-result">
+            <text>{{ strikeRoll.total }} · {{ strikeTypes[strikeIndex] }}伤害</text>
+            <text class="cast-meta">{{ strikeRoll.detail }}</text>
+          </view>
+        </view>
+        <view v-if="smiteSlots.length" class="cast-block">
+          <view class="cast-block-title">至圣斩 · 近战武器攻击命中生物后</view>
+          <view class="cast-meta">光耀伤害单独掷骰，消耗的法术位请在资源栏手动扣除。</view>
+          <view class="cast-pills">
+            <button v-if="improved" class="cast-pill" :class="{ 'cast-pill-on': !smiteRank }"
+              :disabled="busy" @tap="smiteRank = 0">仅精通至圣斩</button>
+            <button v-for="rank in smiteSlots" :key="rank" class="cast-pill"
+              :class="{ 'cast-pill-on': smiteRank === rank }" :disabled="busy"
+              @tap="smiteRank = rank">{{ rank }} 环</button>
+          </view>
+          <button v-if="smiteRank" class="cast-pill" :class="{ 'cast-pill-on': unholy }"
+            :disabled="busy" @tap="unholy = !unholy">亡灵或邪魔 +1d8</button>
+          <view class="cast-roll-row">
+            <view>
+              <view class="cast-calculation">{{ radiantDice }} 光耀{{ outcome.critical ? ' · 重击' : '' }}</view>
+              <view v-if="improved" class="cast-meta">已包含精通至圣斩的 1d8</view>
+            </view>
+            <button class="cast-roll" :disabled="busy || outcome.miss || outOfRange" @tap="rollRadiant">掷光耀伤害</button>
+          </view>
+          <view v-if="radiantRoll" class="cast-roll-result">
+            <text>{{ radiantRoll.total }} · 光耀伤害</text>
+            <text class="cast-meta">{{ radiantRoll.detail }}</text>
+          </view>
+        </view>
         <view v-if="error" class="cast-error" role="alert">{{ error }}</view>
         <view v-if="properties.length || specialRule || needsFreeHand" class="cast-description">
           <view v-if="properties.length"><KeywordText :text="properties.map(property => '[' + property + ']').join(' · ')" /></view>
@@ -116,6 +153,7 @@ import { computed, ref, watch } from 'vue'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem } from '../../api/types'
 import { attackOutcome, rollCombatDice, rollModes, signedBonus, type CombatRoll, type RollMode } from '../../utils/combatRoll'
 import { dualWieldEligible, equipmentArmor, equipmentSlot, equipmentWeapon, specialWeaponRules, type Weapon } from '../../utils/dndEquipment'
+import { spellSlotsForClass } from '../../utils/spellProgression'
 import { readFeats } from '../../utils/feats'
 import { usePopupMotion } from '../../utils/popupMotion'
 import { preferredWeaponAbility, rageDamageBonus, singleHandedMeleeWeapon, weaponAbilityModifier, weaponAttack, weaponDamage, weaponDamageModifiers,
@@ -171,6 +209,40 @@ const busy = ref(false)
 const error = ref('')
 const attack = computed(() => weaponAttack(props.card, props.item, props.weapon, use.value, ability.value))
 const outcome = computed(() => attackOutcome(hit.value, targetAc.value))
+const strikeTypes = computed(() => {
+  if (props.card.className !== '牧师' || props.card.level < 8) return []
+  const types: Record<string, string[]> = {
+    生命领域: ['光耀'], 风暴领域: ['雷鸣'], 自然领域: ['寒冷', '火焰', '闪电'],
+    战争领域: [props.weapon.damageType], 诡术领域: ['毒素'],
+  }
+  return types[props.card.subclassName ?? ''] ?? []
+})
+const strikeIndex = ref(0)
+const strikeRoll = ref<CombatRoll>()
+const strikeDice = computed(() => (props.card.level >= 14 ? 2 : 1) * (outcome.value.critical ? 2 : 1) + 'd8')
+watch([hit, targetAc, use, strikeIndex], () => { strikeRoll.value = undefined })
+async function rollStrike(): Promise<void> {
+  if (!strikeTypes.value.length || outcome.value.miss || outOfRange.value) return
+  strikeRoll.value = await roll(strikeDice.value)
+}
+
+const smiteSlots = computed(() => props.card.className === '圣武士' && ['melee', 'two-handed'].includes(use.value)
+  ? spellSlotsForClass('paladin', '', props.card.level).map((_, index) => index + 1) : [])
+const improved = computed(() => props.card.level >= 11)
+const smiteRank = ref(improved.value ? 0 : 1)
+const unholy = ref(false)
+const radiantRoll = ref<CombatRoll>()
+const radiantDice = computed(() => {
+  const active = smiteRank.value ? Math.min(5, smiteRank.value + 1) + Number(unholy.value) : 0
+  return (active + Number(improved.value)) * (outcome.value.critical ? 2 : 1) + 'd8'
+})
+watch([hit, targetAc, use, smiteRank, unholy], () => { radiantRoll.value = undefined })
+
+async function rollRadiant(): Promise<void> {
+  if (!smiteSlots.value.length || outcome.value.miss || outOfRange.value) return
+  radiantRoll.value = await roll(radiantDice.value)
+}
+
 const modifiers = computed(() => weaponDamageModifiers(props.weapon, use.value, grip.value, ability.value,
   attack.value.modifier, choices.value, attack.value.magic, canRage.value && raging.value ? rageBonus.value : 0))
 const damage = computed(() => weaponDamage(attack.value.damage, modifiers.value?.total, outcome.value.critical))

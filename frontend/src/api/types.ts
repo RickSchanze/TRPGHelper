@@ -325,6 +325,7 @@ export interface SpellOption {
   description: string
   ritual: boolean
   concentration: boolean
+  source?: string
 }
 
 export interface RaceOption {

@@ -270,7 +270,9 @@ public sealed class GeneratorCatalogService(AppDbContext db)
             return entries.Where(entry => requested.Contains(entry.Value))
                 .Select(ToSpellOption)
                 .GroupBy(spell => spell.Name, StringComparer.OrdinalIgnoreCase)
-                .Select(group => group.FirstOrDefault(spell => spell.CastingTime.Length > 0) ?? group.First())
+                .Select(group => group.OrderByDescending(spell => spell.CastingTime.Length > 0)
+                    .ThenByDescending(spell => !string.IsNullOrWhiteSpace(spell.Description))
+                    .First())
                 .ToList();
         }
 
@@ -290,7 +292,8 @@ public sealed class GeneratorCatalogService(AppDbContext db)
             ReadString(extra, "duration") ?? string.Empty,
             ReadString(extra, "description") ?? string.Empty,
             ReadBool(extra, "ritual") ?? false,
-            ReadBool(extra, "concentration") ?? false);
+            ReadBool(extra, "concentration") ?? false,
+            ReadString(extra, "source") ?? string.Empty);
     }
 
     public async Task<IReadOnlyList<AlignmentOptionDto>> AlignmentsAsync(

@@ -147,6 +147,7 @@ public static class ContentExporter
                     ReadString(extra, "description") ?? string.Empty,
                     ReadBool(extra, "ritual"),
                     ReadBool(extra, "concentration"),
+                    ReadString(extra, "source") ?? string.Empty,
                 };
             })
             .OrderBy(row => Convert.ToInt32(row[3]))
@@ -427,7 +428,7 @@ public static class ContentExporter
         using (var workbook = new XLWorkbook())
         {
             XlsxHelpers.WriteSheet(workbook, "spells",
-                ["systemId", "classId", "name", "level", "school", "castingTime", "range", "components", "duration", "description", "ritual", "concentration"],
+                ["systemId", "classId", "name", "level", "school", "castingTime", "range", "components", "duration", "description", "ritual", "concentration", "source"],
                 spellRows,
                 new Dictionary<string, double>
                 {
@@ -443,6 +444,7 @@ public static class ContentExporter
                     ["description"] = 64,
                     ["ritual"] = 8,
                     ["concentration"] = 12,
+                    ["source"] = 16,
                 },
                 new HashSet<string> { "description" });
             written.Add(Save(workbook, Path.Combine(dataPath, ContentPaths.SpellsFile)));

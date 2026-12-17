@@ -71,6 +71,7 @@ const descriptions = {
   'arcane-ward': '这是防护学派护盾剩余的生命值。护盾先替你承受伤害，之后每施展一道一环或更高环的防护法术，都能补充护盾。',
   'benign-transposition': '用动作传送到附近的空位，或和同意换位的小型或中型生物交换位置。完成长休或再施放一道一环及以上的咒法法术后恢复。',
   portent: '长休后预先掷好的 d20。你或可见生物做攻击检定、属性检定或豁免前，可以花费一枚预兆骰替换其掷骰结果。每个回合最多使用一枚。',
+  shapechanger: '无需法术位对自身施放变形术，限挑战等级不超过 1 的野兽。短休或长休后恢复。普通施放仍须准备并消耗法术位。',
   'third-eye': '用动作选择一种强化感官，例如黑暗视觉、看见无形物体或读懂文字。效果持续到你失能或完成短休或长休，完成休息后可以重新选择。',
   'illusory-self': '当可见生物攻击你时，用反应制造替身，让这次攻击自动失手。完成短休或长休后恢复。',
   overchannel: '让一道一至五环、能造成伤害的法师法术直接造成最大伤害。每次长休后的首次使用没有反噬，之后再用会使自己受到暗蚀伤害。',
@@ -163,6 +164,7 @@ const features: Record<string, FeatureResource[]> = {
     } },
     { key: 'benign-transposition', label: '王车易位', subclass: '咒法学派', level: 6 },
     { key: 'portent', label: '预兆骰', subclass: '预言学派', level: 2, uses: level => level >= 14 ? 3 : 2 },
+    { key: 'shapechanger', label: '变形生物', subclass: '变化学派', level: 10 },
     { key: 'third-eye', label: '天眼通', subclass: '预言学派', level: 10 },
     { key: 'illusory-self', label: '幻影化形', subclass: '幻术学派', level: 10 },
     { key: 'overchannel', label: '超限导能（安全次数）', subclass: '塑能学派', level: 14 },
@@ -172,6 +174,30 @@ const features: Record<string, FeatureResource[]> = {
 const limitedInvocations = new Set(['惑人低语', '恐惧箴言', '混沌手下', '心灵泥沼', '重塑血肉', '凶兆符记', '五运窃贼'])
 const invocationDescriptions = new Map(careerChoices.find(rule => rule.id === 'invocations')?.options
   ?.map(option => [option.name, option.description]))
+
+function inspirationRules(level: number, college?: string | null): string {
+  const rules = ['每个生物同时只能持有一枚。', level >= 5 ? '完成短休或长休后恢复。' : '完成长休后恢复。']
+  if (level >= 3 && college === '勇气学院') rules.push('战斗激励也可加到武器伤害掷骰，或用反应加到对一次攻击的 AC。')
+  if (level >= 3 && college === '逸闻学院') rules.push('语出惊人可用反应扣减敌人的攻击、属性检定或伤害掷骰。')
+  if (level >= 14 && college === '逸闻学院') rules.push('超凡技艺可将激励骰加到自己的属性检定。')
+  if (level >= 20) rules.push('掷先攻时若没有激励骰，恢复一枚。')
+  return rules.join('')
+}
+
+function wildShapeRules(level: number, moon: boolean): string {
+  const cr = moon ? Math.max(1, Math.floor(level / 3)) : level >= 8 ? 1 : level >= 4 ? '1/2' : '1/4'
+  const movement = level < 4 ? '不能有飞行或游泳速度' : level < 8 ? '不能有飞行速度' : '可以有游泳和飞行速度'
+  const casting = level < 18 ? '变形后不能施法，但可维持专注。'
+    : level < 20 ? '可施展无需材料成分的德鲁伊法术。'
+    : '施展德鲁伊法术可忽略言语、姿势和无标价且不消耗的材料成分。'
+  return [
+    `可变成见过的挑战等级至多 ${cr} 的野兽，${movement}。每次至多持续 ${Math.floor(level / 2)} 小时。`,
+    moon ? '可用动作或附赠动作变形。变形中可用附赠动作消耗一个法术位，每环恢复 1d8 点生命值。' : '用动作变形。',
+    moon && level >= 6 ? '野兽形态攻击在克服抗性和免疫时视为魔法攻击。' : '',
+    moon && level >= 10 ? '可同时消耗两次变为气、土、火或水元素。' : '',
+    casting,
+  ].join('')
+}
 
 export function cardResources(card: CharacterDetail, canUseBonus: boolean): CardResource[] {
   if (card.systemCode !== 'dnd5e') return []
@@ -211,8 +237,10 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     if (level < feature.level || (feature.subclass && feature.subclass !== subclassName)) continue
     const maximum = feature.uses ? feature.uses(level, modifier) : 1
     if (maximum === undefined) continue
-    const description = descriptions[feature.key] + (feature.key === 'bardic-inspiration'
-      ? (level >= 5 ? '完成短休或长休后恢复。' : '完成长休后恢复。') : '')
+    const description = descriptions[feature.key] + (feature.key === 'wild-shape'
+      ? wildShapeRules(level, subclassName === '月亮结社')
+      : feature.key === 'natural-recovery' ? `本级可恢复合计至多 ${Math.ceil(level / 2)} 环。`
+      : feature.key === 'bardic-inspiration' ? inspirationRules(level, subclassName) : '')
     const label = feature.dice ? `${feature.label} ${feature.dice(level)}` : feature.label
     add(feature.key, label, maximum, description)
   }

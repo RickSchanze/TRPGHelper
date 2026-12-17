@@ -660,6 +660,7 @@ public static class ContentLoader
                     description = row["description"].Trim(),
                     ritual = row.Bool("ritual", false),
                     concentration = row.Bool("concentration", false),
+                    source = row["source"].Trim(),
                 }, JsonOptions),
                 (index + 1) * 10));
             index += 1;
