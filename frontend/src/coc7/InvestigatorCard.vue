@@ -148,6 +148,7 @@ async function test(name: string, n: number) {
     </view>
     <view class="paper">
       <view class="title">资产与装备</view>
+      <view class="between slot"><text>信用评级</text><text class="total">{{ cr }}%</text></view>
       <template v-if="c">
         <view class="between slot" v-for="(value, k) in wealth" :key="k"
           ><text>{{ k }}</text

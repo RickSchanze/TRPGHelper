@@ -19,7 +19,11 @@ export function useWizardNavigation(options: WizardOptions) {
   const step = computed(() => draft.value.step)
   const currentStep = computed(() => steps.value[step.value - 1] ?? null)
   const completed = computed(() => steps.value.map((_, index) => isDone(index)))
+  // COC7 的前两步可独立填写，分配技能才需要两步的结果。
+  const independentPair = computed(() => draft.value.systemCode === 'coc7' && !upgrade.value)
   const firstMissing = computed(() => completed.value.indexOf(false))
+  const reachable = computed(() => firstMissing.value < 0 ? steps.value.length - 1
+    : Math.max(step.value - 1, firstMissing.value, independentPair.value ? 1 : 0))
   const canNext = computed(() => !busy() && !!completed.value[step.value - 1])
   const isLastStep = computed(() => steps.value.length > 0 && step.value === steps.value.length)
 
@@ -48,7 +52,7 @@ export function useWizardNavigation(options: WizardOptions) {
   function jumpToStep(index: number) {
     if (busy() || !steps.value[index] || index === step.value - 1) return
     const missing = firstMissing.value
-    if (index >= step.value && missing >= 0 && missing < index) {
+    if (index > reachable.value) {
       uni.showToast({ title: '请先完成「' + steps.value[missing].title + '」', icon: 'none' })
       if (missing < step.value - 1) moveTo(missing)
       return
@@ -58,7 +62,11 @@ export function useWizardNavigation(options: WizardOptions) {
 
   function next() {
     if (!canNext.value) return
-    if (isLastStep.value) {
+    if (independentPair.value && step.value <= 2) {
+      if (!completed.value[0]) moveTo(0)
+      else if (!completed.value[1]) moveTo(1)
+      else moveTo(2)
+    } else if (isLastStep.value) {
       if (firstMissing.value >= 0) jumpToStep(firstMissing.value)
       else void options.finish()
     } else jumpToStep(step.value)
@@ -76,5 +84,5 @@ export function useWizardNavigation(options: WizardOptions) {
     }
   }
 
-  return { step, currentStep, completed, canNext, isLastStep, restoreStep, jumpToStep, next, prev }
+  return { step, currentStep, completed, reachable, canNext, isLastStep, restoreStep, jumpToStep, next, prev }
 }

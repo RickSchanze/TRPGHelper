@@ -15,11 +15,7 @@
 import { computed } from 'vue'
 import type { CreationStep } from '../../api/types'
 
-const props = defineProps<{ steps: CreationStep[]; step: number; completed: boolean[] }>()
+const props = defineProps<{ steps: CreationStep[]; step: number; completed: boolean[]; reachable: number }>()
 const emit = defineEmits<{ select: [index: number] }>()
 const anchor = computed(() => 'stage-' + Math.max(0, props.step - 2))
-const reachable = computed(() => {
-  const first = props.completed.indexOf(false)
-  return first < 0 ? props.steps.length - 1 : Math.max(props.step - 1, first)
-})
 </script>

@@ -126,6 +126,10 @@ export function adjust(c: Investigator) {
   const a = ageRule(c.age),
     v: Points = { ...c.baseScores },
     log: string[] = []
+  if (!v.Luck) {
+    for (const key of Object.keys(labels)) v[key] = 0
+    return { v, log }
+  }
   for (const k of a.keys) v[k] -= c.loss[k] || 0
   v.APP = Math.max(0, v.APP - a.tier * 5)
   if (a.teen) {
@@ -221,6 +225,7 @@ export function sheet(c: Investigator) {
     }
   })
   const cr = (c.profession[credit] || 0) + (c.interest[credit] || 0)
+  const creditError = cr < range[0] || cr > range[1] ? '请将信用评级调整至 ' + range.join('–') : ''
   const used = fields.filter((k) => c.story[k]?.trim())
   const budgetError = purchaseError(c, pts)
   const errors = [
@@ -247,8 +252,8 @@ export function sheet(c: Investigator) {
             : '',
     left < 0 || free < 0
       ? '已超出技能点预算，请减少投入'
-      : cr < range[0] || cr > range[1]
-        ? '请将信用评级调整至 ' + range.join('–')
+      : creditError
+        ? creditError
         : skills.some((s) => s.total > 99)
           ? '单项技能不能超过 99%'
           : '',
@@ -275,6 +280,7 @@ export function sheet(c: Investigator) {
     work,
     hobby,
     cr,
+    creditError,
     range,
     taken,
     errors,

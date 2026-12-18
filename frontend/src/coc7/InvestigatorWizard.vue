@@ -25,6 +25,7 @@ import {
 import NumberBox from './NumberBox.vue'
 
 const props = defineProps<{ c: Investigator; step: number }>()
+const emit = defineEmits<{ select: [index: number] }>()
 const c = computed(() => props.c)
 const s = computed(() => sheet(c.value))
 const titles = ['属性与年龄', '决定职业', '分配技能', '创造背景', '资产与装备']
@@ -227,7 +228,7 @@ watch(
         ><text class="heading">{{ titles[step - 1] }}</text
         ><text>{{ c.modern ? '现代' : '1920 年代' }}</text></view
       >
-      <view class="subtitle" v-if="step > 1"
+      <view class="subtitle" v-if="step > 1 && !s.errors[0]"
         >{{ c.name || '未命名' }}　·　{{ c.age }} 岁　·　{{
           c.job === custom ? c.customName : c.job || '待定职业'
         }}</view
@@ -240,6 +241,10 @@ watch(
           ><button :class="{ chosen: !c.modern }" @tap="era(false)">1920 年代</button
           ><button :class="{ chosen: c.modern }" @tap="era(true)">现代</button></view
         >
+        <view class="between occupation-link">
+          <text>{{ c.job ? '职业 · ' + (c.customName && c.job === custom ? c.customName : c.job) : '职业和属性可任选一项先填' }}</text>
+          <button class="mini" @tap="emit('select', 1)">{{ c.job ? '查看职业' : '先选职业' }}</button>
+        </view>
         <view class="title">生成八项属性与幸运</view>
         <view class="hint">天命按属性掷骰，购点按本团约定分配。幸运单独掷骰。</view>
         <view class="row">
@@ -338,59 +343,74 @@ watch(
               :class="{ chosen: k === c.basis }"
               @tap="c.basis = k"
             >
-              {{ labels[k] }} {{ s.v[k] }}
+              {{ labels[k] }} {{ s.errors[0] ? '' : s.v[k] }}
             </button>
           </view>
           <view class="inset">
             <view class="between"
               ><text>{{ c.basis === 'EDU' ? '教育 × 4' : '教育 × 2 + ' + labels[c.basis] + ' × 2' }}</text
-              ><text class="total">{{ s.work }} 点</text></view
+              ><text v-if="!s.errors[0]" class="total">{{ s.work }} 点</text></view
             >
-            <view class="hint">信用评级 {{ s.range[0] }}–{{ s.range[1] }}　·　兴趣技能点 {{ s.hobby }}</view>
-          </view>
-          <view class="title">本职技能 {{ selectedCount }} / {{ s.job.slots.length }}</view>
-          <view class="hint">按职业选齐技能。专业项请结合学术方向或个人专长选择。</view>
-          <view v-for="(slot, i) in s.job.slots" :key="i" class="slot">
-            <view class="between">
-              <text class="flex">{{ i + 1 }}　{{ slot }}</text>
-              <text v-if="available[i].length === 1 && c.choices[i]" class="dim">固定</text>
-              <button v-else class="pick" @tap="openSlot(i)">
-                {{ c.choices[i] || '请选择' }} {{ picking === i ? '▴' : '▾' }}
-              </button>
-            </view>
-            <view v-if="picking === i" class="inset">
-              <input v-if="available[i].length > 10" v-model="keyword" placeholder="搜索可选技能" />
-              <scroll-view scroll-y class="options">
-                <view class="row wrap">
-                  <button
-                    v-for="n in choices"
-                    :key="n"
-                    class="mini"
-                    :class="{ chosen: c.choices[i] === n }"
-                    :disabled="c.choices[i] !== n && c.choices.includes(n)"
-                    @tap="changeSlot(i, n)"
-                  >
-                    {{ n }}
-                  </button>
-                </view>
-                <text v-if="!choices.length" class="hint">没有匹配的技能。可在下方新增专攻。</text>
-              </scroll-view>
-            </view>
+            <view v-if="!s.errors[0]" class="hint">兴趣技能点 {{ s.hobby }}</view>
+            <view v-else class="hint">填好属性与年龄后自动计算本职和兴趣技能点。</view>
           </view>
         </template>
       </view>
     </template>
-    <template v-if="step === 3">
-      <view class="balance">
-        <view class="between"
-          ><text
-            >本职剩余 <text class="amount">{{ s.left }}</text> / {{ s.work }}</text
-          ><text
-            >兴趣剩余 <text class="amount">{{ s.free }}</text> / {{ s.hobby }}</text
-          ></view
-        >
-        <view v-if="s.errors[2]" class="warn">{{ s.errors[2] }}</view>
+    <view v-if="step === 3" class="balance">
+      <view class="between">
+        <text>本职剩余 <text class="amount">{{ s.left }}</text> / {{ s.work }}</text>
+        <text>兴趣剩余 <text class="amount">{{ s.free }}</text> / {{ s.hobby }}</text>
       </view>
+      <view v-if="s.errors[2]" class="warn">{{ s.errors[2] }}</view>
+    </view>
+    <view v-if="(step === 2 || step === 3) && s.job" class="paper credit">
+      <view class="between">
+        <text class="title">信用评级</text>
+        <text class="total">{{ s.cr }}% · {{ s.wealth.生活水平 }}</text>
+      </view>
+      <view class="hint">职业范围 {{ s.range.join('–') }} · 基础值 0，投入从相应技能点中扣除。</view>
+      <view class="row">
+        <view class="flex">本职点<NumberBox v-model="c.profession[credit]" /></view>
+        <view class="flex">兴趣点<NumberBox v-model="c.interest[credit]" /></view>
+      </view>
+      <view v-if="step === 2 && s.creditError" class="hint">{{ s.creditError }}，也可在分配技能时填写。</view>
+      <view v-if="!s.creditError" class="hint">现金 {{ s.wealth.现金 }}　其他资产 {{ s.wealth.其他资产 }}</view>
+    </view>
+    <template v-if="step === 2">
+      <view class="paper" v-if="s.job">
+        <view class="title">本职技能 {{ selectedCount }} / {{ s.job.slots.length }}</view>
+        <view class="hint">按职业选齐技能。专业项请结合学术方向或个人专长选择。</view>
+        <view v-for="(slot, i) in s.job.slots" :key="i" class="slot">
+          <view class="between">
+            <text class="flex">{{ i + 1 }}　{{ slot }}</text>
+            <text v-if="available[i].length === 1 && c.choices[i]" class="dim">固定</text>
+            <button v-else class="pick" @tap="openSlot(i)">
+              {{ c.choices[i] || '请选择' }} {{ picking === i ? '▴' : '▾' }}
+            </button>
+          </view>
+          <view v-if="picking === i" class="inset">
+            <input v-if="available[i].length > 10" v-model="keyword" placeholder="搜索可选技能" />
+            <scroll-view scroll-y class="options">
+              <view class="row wrap">
+                <button
+                  v-for="n in choices"
+                  :key="n"
+                  class="mini"
+                  :class="{ chosen: c.choices[i] === n }"
+                  :disabled="c.choices[i] !== n && c.choices.includes(n)"
+                  @tap="changeSlot(i, n)"
+                >
+                  {{ n }}
+                </button>
+              </view>
+              <text v-if="!choices.length" class="hint">没有匹配的技能。可在下方新增专攻。</text>
+            </scroll-view>
+          </view>
+        </view>
+      </view>
+    </template>
+    <template v-if="step === 3">
       <view class="paper">
         <view class="between"
           ><text class="title">技能分配</text><button class="mini" @tap="resetPoints">退回点数</button></view
@@ -412,15 +432,6 @@ watch(
         <view class="skill stathead"
           ><text>技能 / 基础</text><text>本职 +</text><text>兴趣 +</text><text>合计</text></view
         >
-        <view class="skill credit">
-          <view
-            >信用评级<view class="small">范围 {{ s.range.join('–') }}</view></view
-          >
-          <NumberBox v-model="c.profession[credit]" /><NumberBox v-model="c.interest[credit]" /><text
-            class="total"
-            >{{ s.cr }}</text
-          >
-        </view>
         <view class="skill" v-for="x in list" :key="x.name">
           <view
             >{{ x.name }}<view class="small">基础 {{ x.base }} {{ x.work ? ' · 本职' : '' }}</view></view
@@ -522,6 +533,9 @@ watch(
 @use './sheet' as *;
 
 .coc {
+  .occupation-link { margin-top: 16px; font-size: 13px; }
+  .credit .title { margin: 0; }
+  .credit .row { margin-bottom: 0; }
   .budget .row { width: 106px; margin: 0; }
   .budget .excess { color: #9b4224; font-weight: 600; }
   .budget .mini { background: #fffdf8; }

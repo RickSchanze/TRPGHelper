@@ -118,10 +118,10 @@
         </view>
         <!-- #endif -->
 
-        <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" @select="jumpToStep" />
+        <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <InvestigatorWizard v-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" />
+        <InvestigatorWizard v-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
         <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
         <RaceStepPanel v-else-if="isRaceStep" />
@@ -593,7 +593,7 @@ const visibleSteps = computed(() =>
 const { persistDraft, saveFailed, completeDraft } = useDraftPersistence(
   draft, () => ready.value && !isUpgrade.value && !submitted.value,
 )
-const { step, currentStep, completed, canNext, isLastStep, restoreStep, jumpToStep, next, prev } =
+const { step, currentStep, completed, reachable, canNext, isLastStep, restoreStep, jumpToStep, next, prev } =
   useWizardNavigation({
     draft, steps: visibleSteps, ready, started, upgrade: isUpgrade,
     busy: () => finishing.value || submitted.value, isDone: isStepDone, persist: persistDraft, finish,
@@ -1291,6 +1291,8 @@ const railSelector = computed(() =>
 /** 只有流程就绪后才显示底部操作栏。 */
 const flowActive = computed(() => ready.value && started.value && visibleSteps.value.length > 0)
 const nextLabel = computed(() => {
+  if (isCoc.value && step.value === 2 && !completed.value[0]) return '填写属性与年龄'
+  if (isCoc.value && step.value === 1 && completed.value[1]) return '分配技能'
   if (!isLastStep.value) {
     return '下一步'
   }
@@ -1303,7 +1305,10 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
-  if (isCoc.value) return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
+  if (isCoc.value) {
+    if (index < 2) return cocErrors.value[index] === ''
+    return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
+  }
   const item = visibleSteps.value[index]
   if (!item) return false
   switch (item.kind) {
