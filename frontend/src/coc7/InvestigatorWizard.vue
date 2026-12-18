@@ -4,6 +4,9 @@ import {
   ageRule,
   custom,
   credit,
+  distribute,
+  matches,
+  validBudget,
   fields,
   generate,
   half,
@@ -33,13 +36,20 @@ const prompts: Record<string, string> = {
   宝贵之物: '它从何而来，为什么不能失去？',
   特质: '在压力下，你有什么习惯？',
 }
-const popular = jobs.filter((j) => ['记者', '私家侦探', '教授', '医生', '自定义'].includes(j.name))
-const jobIndex = computed(() =>
-  Math.max(
-    0,
-    options.value.findIndex((j) => j.name === c.value.job),
-  ),
-)
+const customJob = jobs.find((job) => job.name === custom)!
+const jobSearch = ref('')
+const browsingJobs = ref(false)
+const visibleJobs = computed(() => {
+  const term = jobSearch.value.trim()
+  return options.value.filter((job) =>
+    !term || job.name.includes(term) || job.slots.some((slot) =>
+      slot !== '自选' && slot !== '专业' && (slot.includes(term) || matches(slot, term))),
+  )
+})
+const budgetStatus = computed(() => {
+  const left = c.value.pointBudget - s.value.pts
+  return left === 0 ? '已分配完' : left > 0 ? '剩余 ' + left + ' 点' : '超出 ' + -left + ' 点'
+})
 const selectedCount = computed(() => c.value.choices.filter(Boolean).length)
 const q = ref(''),
   tab = ref('本职'),
@@ -91,6 +101,7 @@ function message(title: string) {
   uni.showToast({ title, icon: 'none' })
 }
 function reroll(method: string) {
+  if (rolled.value && method === 'buy' && c.value.method === 'buy') return
   if (!rolled.value) {
     generate(c.value, method)
     return
@@ -122,16 +133,21 @@ function era(modern: boolean) {
   })
 }
 function choose(j: Job) {
-  if (c.value.job === j.name) return
+  const apply = () => {
+    if (c.value.job !== j.name) setOccupation(c.value, j)
+    browsingJobs.value = false
+    jobSearch.value = ''
+  }
+  if (c.value.job === j.name) return apply()
   if (!c.value.job || !hasPoints()) {
-    setOccupation(c.value, j)
+    apply()
     return
   }
   uni.showModal({
     title: '更换职业',
     content: '原本的本职和兴趣技能点将退回，请重新分配。',
     success: (r) => {
-      if (r.confirm) setOccupation(c.value, j)
+      if (r.confirm) apply()
     },
   })
 }
@@ -196,6 +212,8 @@ watch(
   () => [props.step, c.value.job],
   () => {
     picking.value = -1
+    browsingJobs.value = false
+    jobSearch.value = ''
     filterTab('本职')
   },
 )
@@ -223,17 +241,27 @@ watch(
           ><button :class="{ chosen: c.modern }" @tap="era(true)">现代</button></view
         >
         <view class="title">生成八项属性与幸运</view>
-        <view class="hint">标准掷骰按属性分别投掷。购点是可选规则，使用前请与守秘人确认。</view>
-        <view class="row"
-          ><button class="roll" :class="{ chosen: c.method === 'roll' }" @tap="reroll('roll')">
-            {{ rolled && c.method === 'roll' ? '重新掷骰' : '标准掷骰' }}
+        <view class="hint">天命按属性掷骰，购点按本团约定分配。幸运单独掷骰。</view>
+        <view class="row">
+          <button class="roll" :class="{ chosen: rolled && c.method === 'roll' }" @tap="reroll('roll')">
+            {{ rolled && c.method === 'roll' ? '天命 · 重新掷骰' : '天命' }}
           </button>
-          <button :class="{ chosen: c.method === 'buy' }" @tap="reroll('buy')">460 点购点</button></view
-        >
+          <button :class="{ chosen: c.method === 'buy' }" @tap="reroll('buy')">购点</button>
+        </view>
         <view v-if="rolled">
-          <view class="hint" v-if="c.method === 'buy'"
-            >已分配 {{ s.pts }} / 460　·　智力、体型至少 40，其余 15–90。幸运单独掷骰。</view
-          >
+          <view v-if="c.method === 'buy'" class="inset budget">
+            <view class="between">
+              <text>本团购点总额</text>
+              <view class="row"><NumberBox v-model="c.pointBudget" :digits="3" hint="总点数" /> 点</view>
+            </view>
+            <view class="between">
+              <text>已分配 {{ s.pts }} 点</text>
+              <text v-if="validBudget(c.pointBudget)" :class="{ excess: s.pts > c.pointBudget }">{{ budgetStatus }}</text>
+            </view>
+            <view class="hint">体型、智力 40–90，其余 15–90。总额按年龄修正前的八项属性计算。</view>
+            <view v-if="s.errors[0] && !validBudget(c.pointBudget)" class="warn">{{ s.errors[0] }}</view>
+            <button class="mini" :disabled="!validBudget(c.pointBudget)" @tap="distribute(c)">均分八项属性</button>
+          </view>
           <view class="statline stathead"
             ><text>属性</text><text>基础</text><text>常规</text><text>困难</text><text>极难</text></view
           >
@@ -276,20 +304,26 @@ watch(
     <template v-if="step === 2">
       <view class="paper">
         <view class="title">调查员以什么谋生？</view>
-        <picker
-          :range="options"
-          range-key="name"
-          :value="jobIndex"
-          @change="choose(options[Number($event.detail.value)])"
-        >
-          <view class="pick">{{ c.job || '选择职业' }}　▾</view>
-        </picker>
-        <view class="row wrap popular"
-          ><button class="mini" v-for="j in popular" :key="j.name" @tap="choose(j)">
-            {{ j.name }}
-          </button></view
-        >
-        <view v-if="!c.modern" class="hint">现代专属职业和技能已隐藏。</view>
+        <view v-if="s.job" class="between current-job">
+          <text class="total">{{ c.job === custom ? c.customName || '自定义职业' : c.job }}</text>
+          <button class="mini" @tap="browsingJobs = !browsingJobs">{{ browsingJobs ? '收起列表' : '更换职业' }}</button>
+        </view>
+        <view v-if="!s.job || browsingJobs" class="job-browser">
+          <view class="row">
+            <input class="flex" v-model="jobSearch" placeholder="搜索职业或本职技能" maxlength="32" />
+            <button v-if="jobSearch" class="mini" @tap="jobSearch = ''">清空</button>
+          </view>
+          <view class="hint">共 {{ visibleJobs.length }} 项{{ c.modern ? '' : ' · 已隐藏现代专属职业' }}</view>
+          <view class="job-grid">
+            <button v-for="job in visibleJobs" :key="job.name" class="job-card"
+              :class="{ chosen: c.job === job.name }" @tap="choose(job)">
+              <view class="job-name">{{ job.name }}</view>
+              <view class="job-credit">{{ job.name === custom ? '自定技能与信用范围' : '信用 ' + job.min + '–' + job.max }}</view>
+            </button>
+          </view>
+          <view v-if="!visibleJobs.length" class="hint">没有匹配的职业，可换个关键词或直接自定义。</view>
+          <button v-if="!visibleJobs.length" class="mini" @tap="choose(customJob)">自定义职业</button>
+        </view>
         <template v-if="s.job">
           <template v-if="c.job === custom"
             ><input placeholder="自定义职业名称" v-model="c.customName" maxlength="40" />
@@ -486,4 +520,25 @@ watch(
 </template>
 <style scoped lang="scss">
 @use './sheet' as *;
+
+.coc {
+  .budget .row { width: 106px; margin: 0; }
+  .budget .excess { color: #9b4224; font-weight: 600; }
+  .budget .mini { background: #fffdf8; }
+  .job-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+    gap: 8px;
+  }
+  .job-card {
+    text-align: left;
+    min-width: 0;
+    width: 100%;
+    padding: 9px 12px;
+  }
+  .job-name { font-weight: 600; }
+  .job-credit { font-size: 12px; opacity: .82; }
+  .current-job { padding-bottom: 10px; border-bottom: 1px solid #ded6c6; }
+}
+
 </style>

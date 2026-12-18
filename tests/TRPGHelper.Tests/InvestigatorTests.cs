@@ -4,9 +4,9 @@ namespace TRPGHelper.Tests;
 
 public sealed class InvestigatorTests
 {
-    private static Investigator Journalist(int age = 25, string method = "roll") => new()
+    private static Investigator Journalist(int age = 25, string method = "roll", int budget = 460) => new()
     {
-        Age = age, Method = method,
+        Age = age, Method = method, PointBudget = budget,
         BaseScores = new()
         {
             ["STR"] = 55, ["CON"] = 55, ["SIZ"] = 55, ["DEX"] = 55, ["APP"] = 55,
@@ -80,9 +80,16 @@ public sealed class InvestigatorTests
     }
 
     [Fact]
-    public void PointBuyExcludesLuckAndRequiresExactly460()
+    public void OldCardsDefaultTo460() => Assert.Equal(460, new Investigator().PointBudget);
+
+    [Theory]
+    [InlineData(420)]
+    [InlineData(460)]
+    [InlineData(487)]
+    public void PointBuyExcludesLuckAndRequiresChosenBudget(int budget)
     {
-        var c = Journalist(method: "buy");
+        var c = Journalist(method: "buy", budget: budget);
+        c.BaseScores["CON"] += budget - 460;
         c.BaseScores["Luck"] = 90;
         Assert.Null(c.Apply(new CharacterSheet()));
         c.BaseScores["CON"]++;

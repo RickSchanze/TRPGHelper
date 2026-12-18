@@ -99,6 +99,7 @@ async function test(name: string, n: number) {
   <view class="coc">
     <view v-if="v.POW" class="paper">
       <view class="title">调查员状态</view>
+      <view v-if="c" class="hint">{{ c.method === 'buy' ? '购点 · ' + (c.pointBudget ?? 460) + ' 点' : '天命 · 标准掷骰' }}</view>
       <CardResourcePanel enforce-maximum :card-id="card.id" :resources="resources" @saved="$emit('resources', $event)" />
       <view class="stats"
         ><view>移动 MOV　{{ stats.MOV }}</view

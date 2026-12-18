@@ -30,6 +30,7 @@ export function newInvestigator() {
     modern: false,
     age: 25,
     method: 'roll',
+    pointBudget: 460,
     baseScores: {} as Points,
     loss: {} as Points,
     education: [] as number[],
@@ -56,6 +57,39 @@ export function newInvestigator() {
   }
 }
 export type Investigator = ReturnType<typeof newInvestigator>
+const minimum = (key: string) => (key === 'INT' || key === 'SIZ' ? 40 : 15)
+export const minBudget = traits.reduce((total, key) => total + minimum(key), 0)
+export const maxBudget = traits.length * 90
+export function validBudget(n: number) {
+  return Number.isInteger(n) && n >= minBudget && n <= maxBudget
+}
+
+// Fill the lowest scores first, without touching Luck or the age rolls.
+export function distribute(c: Investigator) {
+  if (!validBudget(c.pointBudget)) return
+  for (const key of traits) c.baseScores[key] = minimum(key)
+  let remaining = c.pointBudget - minBudget
+  for (let score = 15; remaining > 0; score++) {
+    for (const key of traits) {
+      if (remaining && c.baseScores[key] === score) {
+        c.baseScores[key]++
+        remaining--
+      }
+    }
+  }
+}
+
+function purchaseError(c: Investigator, pts: number) {
+  if (c.method !== 'buy') return ''
+  if (!validBudget(c.pointBudget)) return '购点总额须为 ' + minBudget + '–' + maxBudget + ' 的整数'
+  for (const key of traits) {
+    const value = c.baseScores[key]
+    if (!Number.isInteger(value) || value < minimum(key) || value > 90)
+      return labels[key] + '须为 ' + minimum(key) + '–90 的整数'
+  }
+  const left = c.pointBudget - pts
+  return left > 0 ? '还需分配 ' + left + ' 点' : left < 0 ? '已超出 ' + -left + ' 点' : ''
+}
 export function generate(c: Investigator, method: string) {
   const scores: Points = {}
   for (const k of traits) {
@@ -71,6 +105,7 @@ export function generate(c: Investigator, method: string) {
   scores.Luck = rollLuck()
   c.baseScores = scores
   c.method = method
+  if (method === 'buy' && c.pointBudget !== 460) distribute(c)
   c.loss = {}
   // Keep the same random draws across age edits and draft restores.
   c.education = Array.from({ length: 8 }, (_, i) => die(i % 2 ? 10 : 100))
@@ -187,17 +222,14 @@ export function sheet(c: Investigator) {
   })
   const cr = (c.profession[credit] || 0) + (c.interest[credit] || 0)
   const used = fields.filter((k) => c.story[k]?.trim())
+  const budgetError = purchaseError(c, pts)
   const errors = [
     !v.Luck
       ? '先生成调查员属性'
       : !Number.isInteger(c.age) || c.age < 15 || c.age > 89
         ? '标准年龄修正表适用 15 至 89 岁'
-        : c.method === 'buy' &&
-            (pts !== 460 ||
-              traits.some(
-                (k) => c.baseScores[k] > 90 || c.baseScores[k] < (['INT', 'SIZ'].includes(k) ? 40 : 15),
-              ))
-          ? '购点须合计 460，单项 15–90，智力与体型至少 40'
+        : budgetError
+          ? budgetError
           : taken !== a.cost
             ? '年龄扣点需要合计 ' + a.cost + ' 点'
             : a.keys.some((k) => v[k] < 1)

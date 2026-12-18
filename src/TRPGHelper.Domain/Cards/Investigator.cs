@@ -9,6 +9,8 @@ public sealed class Investigator
     public bool Modern { get; init; }
     public int Age { get; init; }
     public string Method { get; init; } = "roll";
+    // Cards created before configurable point buy used 460 points.
+    public int PointBudget { get; init; } = 460;
     public Dictionary<string, int> BaseScores { get; init; } = [];
     public Dictionary<string, int> Loss { get; init; } = [];
     public int[] Education { get; init; } = [];
@@ -73,8 +75,8 @@ public sealed class Investigator
                 return $"{key} 初始属性无效。";
             scores[key] = value;
         }
-        if (Method == "buy" && scores.Values.Sum() - scores["Luck"] != 460)
-            return "购点制八项属性须合计 460。";
+        if (Method == "buy" && scores.Values.Sum() - scores["Luck"] != PointBudget)
+            return $"购点制八项基础属性须合计 {PointBudget}，幸运单独掷骰。";
         var tier = Math.Max(Age / 10 - 3, 0);
         var cost = Age < 20 ? 5 : new[] { 0, 5, 10, 20, 40, 80 }[tier];
         string[] targets = Age < 20 ? ["STR", "SIZ"] : ["STR", "CON", "DEX"];
