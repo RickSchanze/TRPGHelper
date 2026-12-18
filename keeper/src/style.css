@@ -20,7 +20,29 @@
     sans-serif;
   background: var(--bg);
 }
+.icp-footer {
+  position: sticky;
+  left: 0;
+  width: 100vw;
+  text-align: center;
+  font: 12px/32px sans-serif;
+}
+.icp-footer a {
+  display: inline-block;
+  font: inherit;
+  color: var(--muted);
+  text-decoration: none;
+}
+.icp-footer a:hover,
+.icp-footer a:focus-visible {
+  text-decoration: underline;
+}
+
 body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
   min-width: 900px;
 }
 #app,
@@ -30,7 +52,7 @@ body {
   flex-direction: column;
 }
 #app {
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
 }
 .center {

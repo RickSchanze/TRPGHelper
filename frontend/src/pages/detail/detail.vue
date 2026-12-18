@@ -235,9 +235,15 @@
     </view>
     <view v-else class="muted">正在加载角色卡…</view>
   </view>
+  <!-- #ifdef H5 -->
+  <IcpFooter />
+  <!-- #endif -->
 </template>
 
 <script setup lang="ts">
+// #ifdef H5
+import IcpFooter from '../../components/IcpFooter.vue'
+// #endif
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import InvestigatorCard from '../../coc7/InvestigatorCard.vue'

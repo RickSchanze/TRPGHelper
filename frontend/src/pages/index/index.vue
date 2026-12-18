@@ -48,9 +48,15 @@
 
     <KeywordModal />
   </view>
+  <!-- #ifdef H5 -->
+  <IcpFooter />
+  <!-- #endif -->
 </template>
 
 <script setup lang="ts">
+// #ifdef H5
+import IcpFooter from '../../components/IcpFooter.vue'
+// #endif
 import { ref, watch, onUnmounted } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
@@ -211,6 +217,9 @@ onShow(() => {
   position: fixed;
   right: 40rpx;
   bottom: calc(24px + var(--window-bottom, 0px));
+  /* #ifdef H5 */
+  bottom: calc(48px + var(--window-bottom, 0px));
+  /* #endif */
   padding: 22rpx 40rpx;
   border-radius: 999rpx;
   background: $trpg-accent-deep;

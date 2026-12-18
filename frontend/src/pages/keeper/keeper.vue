@@ -78,9 +78,15 @@
       </view>
     </view>
   </view>
+  <!-- #ifdef H5 -->
+  <IcpFooter />
+  <!-- #endif -->
 </template>
 
 <script setup lang="ts">
+// #ifdef H5
+import IcpFooter from '../../components/IcpFooter.vue'
+// #endif
 import { computed, ref, watch } from 'vue'
 import { useKeeper, type Participant } from '../../stores/keeper'
 import { rollCombatDice } from '../../utils/combatRoll'
@@ -191,6 +197,10 @@ function confirmRemove(kind: 'actor' | 'clue', id: number) {
 
 <style lang="scss" scoped>
 .keeper {
+  /* #ifdef H5 */
+  min-height: 100vh;
+  box-sizing: border-box;
+  /* #endif */
   max-width: 1060px; margin: auto; padding: 24px 24px 64px;
   color: #243e37; font-size: 15px;
 }

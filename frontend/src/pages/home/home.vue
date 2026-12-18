@@ -31,9 +31,15 @@
       </view>
     </view>
   </view>
+  <!-- #ifdef H5 -->
+  <IcpFooter />
+  <!-- #endif -->
 </template>
 
 <script setup lang="ts">
+// #ifdef H5
+import IcpFooter from '../../components/IcpFooter.vue'
+// #endif
 import { session, isLoggedIn } from '../../stores/session'
 import { openCreateWizard } from '../../stores/createDraft'
 
@@ -110,6 +116,9 @@ button::after { border: 0; }
 }
 @media (max-width: 760px) {
   .hall { padding: calc(var(--status-bar-height, 0px) + 4px) 5vw 24px; }
+  /* #ifdef H5 */
+  .hall { padding-bottom: 48px; }
+  /* #endif */
   .mast { height: 60px; }
   .signature { font-size: 18px; }
   .ornament { margin-top: 16px; }

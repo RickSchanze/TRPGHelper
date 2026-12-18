@@ -20,9 +20,15 @@
     </view>
     <navigator class="back muted" open-type="reLaunch" url="/pages/home/home">返回首页</navigator>
   </view>
+  <!-- #ifdef H5 -->
+  <IcpFooter />
+  <!-- #endif -->
 </template>
 
 <script setup lang="ts">
+// #ifdef H5
+import IcpFooter from '../../components/IcpFooter.vue'
+// #endif
 import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { hasDraftConflict } from '../../stores/createDraft'

@@ -29,7 +29,25 @@ body,
   margin: 0;
 }
 
+.icp-footer {
+  text-align: center;
+  font: 12px/32px sans-serif;
+}
+.icp-footer a {
+  display: inline-block;
+  color: #746450;
+  text-decoration: none;
+}
+.icp-footer a:hover,
+.icp-footer a:focus-visible {
+  text-decoration: underline;
+}
+
 body {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
   color: var(--trpg-ink);
   background:
     radial-gradient(1200px 600px at 100% -10%, rgba(200, 169, 106, 0.18), transparent 60%),
@@ -42,7 +60,7 @@ body {
 /* ---------------- 外壳 ---------------- */
 
 .admin-shell {
-  height: 100vh;
+  height: 100%;
 }
 
 .admin-aside {
@@ -357,7 +375,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
   background: linear-gradient(135deg, #241a13, #3a2b1f 55%, #4a3524);
 }
