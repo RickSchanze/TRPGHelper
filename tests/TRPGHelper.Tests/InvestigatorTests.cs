@@ -23,6 +23,54 @@ public sealed class InvestigatorTests
         Key = "重要之人"
     };
 
+    [Fact]
+    public void SkillCapsUseTheOccupationAndIncludeBaseAndBothPools()
+    {
+        var c = Journalist();
+        c.Profession["侦查"] = 50;
+        c.Interest["游泳"] = 40;
+        var sheet = new CharacterSheet();
+        Assert.Null(c.Apply(sheet));
+        Assert.Equal(80, sheet.Skills.Single(s => s.Name == "侦查").Value);
+        Assert.Equal(60, sheet.Skills.Single(s => s.Name == "游泳").Value);
+        c.Interest["侦查"]++;
+        Assert.Contains("侦查", c.Apply(sheet));
+        c.Interest["侦查"]--;
+        c.Interest["游泳"]++;
+        Assert.Contains("游泳", c.Apply(sheet));
+        c.Choices[7] = "游泳";
+        Assert.Null(c.Apply(sheet));
+    }
+
+    [Fact]
+    public void HighNaturalSkillKeepsItsBaseButCannotReceiveExtraPoints()
+    {
+        var c = Journalist();
+        var sheet = new CharacterSheet();
+        Assert.Null(c.Apply(sheet));
+        Assert.Equal(85, sheet.Skills.Single(s => s.Name == "母语").Value);
+        c.Interest["母语"] = 1;
+        Assert.Contains("母语", c.Apply(sheet));
+    }
+
+    [Theory]
+    [InlineData(90, 70, true)]
+    [InlineData(89, 70, false)]
+    [InlineData(90, 69, false)]
+    [InlineData(100, 70, false)]
+    [InlineData(90, 100, false)]
+    [InlineData(0, 70, false)]
+    [InlineData(90, 0, false)]
+    public void AppliesPlayerSelectedCaps(int professionCap, int interestCap, bool valid)
+    {
+        var c = Journalist();
+        c.ProfessionCap = professionCap;
+        c.InterestCap = interestCap;
+        c.Profession["侦查"] = 60;
+        c.Interest["游泳"] = 50;
+        Assert.Equal(valid, c.Apply(new CharacterSheet()) is null);
+    }
+
     [Theory]
     [InlineData(15, 5, 70, 70, 8)]
     [InlineData(19, 5, 70, 70, 8)]
@@ -67,7 +115,7 @@ public sealed class InvestigatorTests
             c => c.Profession["游泳"] = 10,
             c => c.Profession["信用评级"] = 31,
             c => c.Profession["侦查"] = 70,
-            c => { c.Interest["游泳"] = 60; c.Interest["跳跃"] = 60; },
+            c => { c.Interest["游泳"] = 40; c.Interest["跳跃"] = 40; c.Interest["急救"] = 30; },
             c => { foreach (var key in c.Choices) c.Profession[key] = 50; },
             c => c.Story.Remove("重要之人")
         ];

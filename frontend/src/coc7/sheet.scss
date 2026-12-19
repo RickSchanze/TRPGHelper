@@ -29,8 +29,7 @@
     font-size: 13px;
     margin-top: 5px;
   }
-  .paper,
-  .balance {
+  .paper {
     padding: 16px 18px;
     margin-top: 14px;
     background: #fffdf8;
@@ -39,11 +38,18 @@
   }
   .balance {
     position: sticky;
-    top: 0;
+    top: var(--window-top, 0px);
     background: #e5eee6;
     z-index: 5;
-    border-color: #c2d1c5;
-    padding: 10px 14px;
+    margin: 12px -8px 0;
+    border-radius: 9px;
+    padding: 8px 8px 0;
+    .stathead {
+      border: 0;
+      color: #38564d;
+      background: transparent;
+      padding: 5px 0;
+    }
   }
   .title {
     font-weight: 650;
@@ -141,6 +147,38 @@
   }
   .skill {
     grid-template-columns: minmax(0, 2.3fr) minmax(0, 1.15fr) minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+  .caps {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0;
+  }
+  .caps > :nth-child(4) {
+    margin-left: 10px;
+  }
+  .skill-tabs button {
+    padding: 9px 2px;
+    white-space: nowrap;
+  }
+  .work-tag {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 4px;
+    font-size: 11px;
+    color: #185345;
+    background: #e5eee6;
+    border-radius: 4px;
+  }
+  .locked {
+    grid-column: span 2;
+  }
+  .skill.exceeded {
+    background: #fff0dd;
+    .total {
+      color: #93472d;
+    }
   }
   .checkline {
     grid-template-columns: 3fr repeat(3, 1fr);

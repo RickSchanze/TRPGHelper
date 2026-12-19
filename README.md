@@ -31,6 +31,8 @@ TRPGHelper/
 
 ## 快速开始
 
+使用 `global.json` 指定的 .NET 10 SDK，并在仓库根目录运行 `dotnet tool restore`。三个前端均可用 Node.js 24 和 npm 构建。管理台的 Vite 8 要求 Node.js 20.19 及以上的 20.x 版本，或 22.12 及以上版本。
+
 ### 1. 后端
 
 ```powershell
@@ -46,7 +48,7 @@ dotnet run --project src/TRPGHelper.Api
 
 ```powershell
 cd frontend
-npm install
+npm ci
 npm run dev:mp-weixin   # 开发产物在 frontend/dist/dev/mp-weixin，用微信开发者工具导入
 npm run build:mp-weixin # 正式产物在 frontend/dist/build/mp-weixin
 npm run dev:h5          # 浏览器预览 http://localhost:5173
@@ -68,7 +70,7 @@ H5 在桌面浏览器下也有适配：宽度 ≥ 900px 时使用居中版心（
 
 ```powershell
 cd admin
-npm install
+npm ci
 npm run dev        # http://localhost:5174，/api 代理到 5080
 npm run build      # 产物在 admin/dist
 ```
@@ -275,7 +277,9 @@ systemctl disable --now trpghelper-update.timer # 停止后续自动部署
 
 1. 选择 1920 年代或现代。天命按标准方式掷骰，购点可填写本团总额（默认 460）。八项基础属性合计须等于总额，幸运单独掷骰。年龄按 15–89 岁的修正表计算，改年龄时沿用原来的骰值。
 2. 按职业名或本职技能搜索并选择预设职业，也可自定义职业，按要求选择技能、专攻和职业点计算依据。信用评级可在选定职业后或分配技能时填写，两处共用同一份点数。
-3. 分配本职和兴趣点数，满足信用评级范围。输入框填写新增点数，合计包含基础值。确认保存后，剩余点数失效。
+3. 「分配技能」默认列出当前年代的全部技能。本职技能可分配本职点和兴趣点，非本职技能可分配兴趣点。输入框填写新增点数，两种点数分别扣减。确认保存后，剩余点数失效。
+   - 本职技能默认上限为 80%，非本职技能为 60%。玩家可分别设置为 1–99%，也可点「恢复默认」。上限按基础值和两种投入的合计计算，调低上限后会提示超出的点数。
+   - 母语以教育为基础，闪避以敏捷的一半为基础。基础值已达到或超过上限时保留原值，不能继续加点。信用评级单独遵循职业范围，克苏鲁神话在建卡时固定为 0。
 4. 填写姓名和至少三项背景，从已填写的背景中指定一项关键连接。
 5. 核对资产、衍生数值，记录物品与同伴。保存后可在调查员卡上投百分骰、更新生命、魔法、理智和幸运。
 

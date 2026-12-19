@@ -18,6 +18,7 @@ export const jobs = catalog.jobs
 export const myth = '克苏鲁神话'
 export const credit = '信用评级'
 export const custom = '自定义'
+export const defaultCaps = { professionCap: catalog.professionCap, interestCap: catalog.interestCap }
 export const die = (sides: number) => Math.floor(Math.random() * sides) + 1
 export const rollLuck = () => 5 * (die(6) + die(6) + die(6))
 export const half = (n: number) => Math.floor(n / 2)
@@ -41,6 +42,7 @@ export function newInvestigator() {
     customName: '',
     low: 0,
     high: 99,
+    ...defaultCaps,
     profession: {} as Points,
     interest: {} as Points,
     extra: [] as string[],
@@ -215,17 +217,25 @@ export function sheet(c: Investigator) {
   const skills = names.map((name) => {
     const p = c.profession[name] || 0,
       h = c.interest[name] || 0
+    const work = name === credit || c.choices.includes(name)
+    const cap = name === credit ? range[1] : name === myth ? 0 : work ? c.professionCap : c.interestCap
+    const total = base[name] + p + h
     return {
       name,
       base: base[name],
       p,
       h,
-      total: base[name] + p + h,
-      work: name === credit || c.choices.includes(name),
+      total,
+      work,
+      cap,
+      // A high natural score (e.g. EDU for 母语) is retained, but cannot be increased.
+      excess: Math.max(0, total - Math.max(base[name], cap)),
     }
   })
   const cr = (c.profession[credit] || 0) + (c.interest[credit] || 0)
   const creditError = cr < range[0] || cr > range[1] ? '请将信用评级调整至 ' + range.join('–') : ''
+  const over = skills.find((x) => x.excess > 0)
+  const invalidCap = [c.professionCap, c.interestCap].some((n) => !Number.isInteger(n) || n < 1 || n > 99)
   const used = fields.filter((k) => c.story[k]?.trim())
   const budgetError = purchaseError(c, pts)
   const errors = [
@@ -250,13 +260,15 @@ export function sheet(c: Investigator) {
           : new Set(c.choices).size !== c.choices.length
             ? '本职技能不能重复，请更换其中一项'
             : '',
-    left < 0 || free < 0
-      ? '已超出技能点预算，请减少投入'
-      : creditError
-        ? creditError
-        : skills.some((s) => s.total > 99)
-          ? '单项技能不能超过 99%'
-          : '',
+    invalidCap
+      ? '技能上限请填写 1–99 的整数'
+      : left < 0 || free < 0
+        ? (left < 0 ? '本职点超出 ' + -left : '兴趣点超出 ' + -free) + ' 点'
+        : creditError
+          ? creditError
+          : over
+            ? over.name + ' 上限 ' + over.cap + '%，请减少 ' + over.excess + ' 点'
+            : '',
     !c.name.trim()
       ? '请填写调查员姓名'
       : used.length < 3

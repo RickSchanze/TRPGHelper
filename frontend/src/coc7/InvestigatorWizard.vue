@@ -7,6 +7,7 @@ import {
   distribute,
   matches,
   validBudget,
+  defaultCaps,
   fields,
   generate,
   half,
@@ -53,7 +54,7 @@ const budgetStatus = computed(() => {
 })
 const selectedCount = computed(() => c.value.choices.filter(Boolean).length)
 const q = ref(''),
-  tab = ref('本职'),
+  tab = ref('全部'),
   spec = ref('其他语言'),
   extraName = ref('')
 const rolled = computed(() => !!c.value.baseScores.Luck)
@@ -87,15 +88,18 @@ const scores = computed(() =>
   })),
 )
 const list = computed(() => {
-  const visible = s.value.skills.filter(
-    (x) =>
-      x.name !== credit &&
-      x.name.includes(q.value.trim()) &&
-      (tab.value === '本职' ? x.work : tab.value === '已投入' ? x.p + x.h > 0 : true),
-  )
-  if (tab.value === '本职')
-    visible.sort((a, b) => c.value.choices.indexOf(a.name) - c.value.choices.indexOf(b.name))
-  return visible
+  const visible = s.value.skills.filter((x) => {
+    if (x.name === credit || !x.name.includes(q.value.trim())) return false
+    if (tab.value === '本职') return x.work
+    if (tab.value === '非本职') return !x.work
+    if (tab.value === '已投入') return x.p + x.h > 0
+    return true
+  })
+  const rank = (name: string) => {
+    const i = c.value.choices.indexOf(name)
+    return i < 0 ? c.value.choices.length : i
+  }
+  return visible.sort((a, b) => rank(a.name) - rank(b.name))
 })
 const extraHint = computed(() => (spec.value === '其他语言' ? '如 西班牙语' : '专攻名称'))
 function message(title: string) {
@@ -178,6 +182,9 @@ function addExtra() {
     q.value = full
   } else message('已加入可选技能')
 }
+function resetCaps() {
+  Object.assign(c.value, defaultCaps)
+}
 function resetPoints() {
   uni.showModal({
     title: '重新分配',
@@ -215,7 +222,7 @@ watch(
     picking.value = -1
     browsingJobs.value = false
     jobSearch.value = ''
-    filterTab('本职')
+    filterTab('全部')
   },
 )
 </script>
@@ -357,13 +364,19 @@ watch(
         </template>
       </view>
     </template>
-    <view v-if="step === 3" class="balance">
-      <view class="between">
-        <text>本职剩余 <text class="amount">{{ s.left }}</text> / {{ s.work }}</text>
-        <text>兴趣剩余 <text class="amount">{{ s.free }}</text> / {{ s.hobby }}</text>
+    <template v-if="step === 3">
+      <view class="paper">
+        <view class="between">
+          <text class="title">技能上限</text>
+          <button class="mini" @tap="resetCaps">恢复默认</button>
+        </view>
+        <view class="caps">
+          <text>本职</text><NumberBox v-model="c.professionCap" /><text>%</text>
+          <text>非本职</text><NumberBox v-model="c.interestCap" /><text>%</text>
+        </view>
+        <view class="hint">上限含基础值，可填 1–99。基础值已达上限时保留原值，不能再加点。</view>
       </view>
-      <view v-if="s.errors[2]" class="warn">{{ s.errors[2] }}</view>
-    </view>
+    </template>
     <view v-if="(step === 2 || step === 3) && s.job" class="paper credit">
       <view class="between">
         <text class="title">信用评级</text>
@@ -375,12 +388,13 @@ watch(
         <view class="flex">兴趣点<NumberBox v-model="c.interest[credit]" /></view>
       </view>
       <view v-if="step === 2 && s.creditError" class="hint">{{ s.creditError }}，也可在分配技能时填写。</view>
+      <view v-if="step === 3 && s.creditError" class="warn">{{ s.creditError }}</view>
       <view v-if="!s.creditError" class="hint">现金 {{ s.wealth.现金 }}　其他资产 {{ s.wealth.其他资产 }}</view>
     </view>
     <template v-if="step === 2">
       <view class="paper" v-if="s.job">
         <view class="title">本职技能 {{ selectedCount }} / {{ s.job.slots.length }}</view>
-        <view class="hint">按职业选齐技能。专业项请结合学术方向或个人专长选择。</view>
+        <view class="hint">选齐本职技能后，分配技能时还可以用兴趣点学习职业之外的技能。</view>
         <view v-for="(slot, i) in s.job.slots" :key="i" class="slot">
           <view class="between">
             <text class="flex">{{ i + 1 }}　{{ slot }}</text>
@@ -416,11 +430,11 @@ watch(
           ><text class="title">技能分配</text><button class="mini" @tap="resetPoints">退回点数</button></view
         >
         <view class="hint"
-          >输入新增点数。兴趣点也能提高本职技能。闪避随敏捷变化，母语随教育变化。克苏鲁神话初始为 0。</view
+          >输入新增点数。本职技能可用两种点数，非本职技能只用兴趣点。信用评级按职业范围分配。</view
         >
-        <view class="row"
+        <view class="row skill-tabs"
           ><button
-            v-for="t in ['本职', '全部', '已投入']"
+            v-for="t in ['全部', '本职', '非本职', '已投入']"
             :key="t"
             :class="{ chosen: t === tab }"
             @tap="filterTab(t)"
@@ -429,16 +443,28 @@ watch(
           </button></view
         >
         <input v-model="q" placeholder="在当前列表中搜索技能" />
-        <view class="skill stathead"
-          ><text>技能 / 基础</text><text>本职 +</text><text>兴趣 +</text><text>合计</text></view
-        >
-        <view class="skill" v-for="x in list" :key="x.name">
-          <view
-            >{{ x.name }}<view class="small">基础 {{ x.base }} {{ x.work ? ' · 本职' : '' }}</view></view
-          >
-          <NumberBox v-if="x.work" v-model="c.profession[x.name]" /><text v-else class="dim">—</text>
-          <NumberBox v-if="x.name !== myth" v-model="c.interest[x.name]" /><text v-else class="dim">—</text>
-          <view :class="x.total > 99 ? 'warn' : 'total'"
+        <view class="balance">
+          <view class="between">
+            <text>本职剩余 <text class="amount">{{ s.left }}</text> / {{ s.work }}</text>
+            <text>兴趣剩余 <text class="amount">{{ s.free }}</text> / {{ s.hobby }}</text>
+          </view>
+          <view v-if="s.errors[2]" class="warn">{{ s.errors[2] }}</view>
+          <view class="skill stathead">
+            <text>技能 / 基础</text><text>本职 +</text><text>兴趣 +</text><text>合计</text>
+          </view>
+        </view>
+        <view class="skill" v-for="x in list" :key="x.name" :class="{ exceeded: x.excess > 0 }">
+          <view>
+            {{ x.name }}<text v-if="x.work" class="work-tag">本职</text>
+            <view v-if="x.name === myth" class="small">建卡时不可加点</view>
+            <view v-else class="small">基础 {{ x.base }} · 上限 {{ x.cap }}</view>
+          </view>
+          <text v-if="x.base >= x.cap && !x.excess" class="dim locked">{{ x.name === myth ? '—' : '已达上限' }}</text>
+          <template v-else>
+            <NumberBox v-if="x.work" v-model="c.profession[x.name]" /><text v-else class="dim">—</text>
+            <NumberBox v-model="c.interest[x.name]" />
+          </template>
+          <view class="total"
             >{{ x.total }}<view class="small">{{ half(x.total) }} / {{ fifth(x.total) }}</view></view
           >
         </view>
@@ -526,7 +552,7 @@ watch(
         ></view
       >
     </view>
-    <view v-if="s.errors[step - 1]" class="warn">{{ s.errors[step - 1] }}</view>
+    <view v-if="step !== 3 && s.errors[step - 1]" class="warn">{{ s.errors[step - 1] }}</view>
   </view>
 </template>
 <style scoped lang="scss">

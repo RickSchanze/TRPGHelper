@@ -496,7 +496,9 @@ public static class CharacterEndpoints
         {
             if (card.System.Code != "coc7" || card.Level != 1 || investigator.Age != card.Age || investigator.Occupation != card.Occupation)
                 return Validation("investigator", "请使用正确的调查员年龄与职业，COC7 不使用等级升级。");
-            if (investigator.Apply(card.Sheet) is { } error) return Validation("investigator", error);
+            // Metadata edits should also work for investigators saved before skill caps were introduced.
+            if (request.Sheet is not null && investigator.Apply(card.Sheet) is { } error)
+                return Validation("investigator", error);
         }
         if ((request.Sheet is not null || request.Level is not null) &&
             StartingAttributeError(card.System.Code, card.Level, card.Sheet) is { } attributeError)

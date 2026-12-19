@@ -21,6 +21,8 @@ public sealed class Investigator
     public string CustomName { get; init; } = "";
     public int Low { get; init; }
     public int High { get; init; }
+    public int ProfessionCap { get; set; } = Rules.ProfessionCap;
+    public int InterestCap { get; set; } = Rules.InterestCap;
     public Dictionary<string, int> Profession { get; init; } = [];
     public Dictionary<string, int> Interest { get; init; } = [];
     public string[] Extra { get; init; } = [];
@@ -37,7 +39,7 @@ public sealed class Investigator
 
     private record JobRule(string Name, int Min, int Max, string[] Attributes, string[] Slots);
     private record Catalog(Dictionary<string, int> Skills, Dictionary<string, int> Specialties,
-        Dictionary<string, string[]> Groups, string[] Modern, JobRule[] Jobs);
+        Dictionary<string, string[]> Groups, string[] Modern, JobRule[] Jobs, int ProfessionCap, int InterestCap);
 
     private static readonly Catalog Rules = ReadCatalog();
     private static Catalog ReadCatalog()
@@ -122,6 +124,8 @@ public sealed class Investigator
         if (Choices.Length != job.Slots.Length || Choices.Distinct().Count() != Choices.Length ||
             Choices.Where((name, i) => name is null || !bases.ContainsKey(name) || !Matches(job.Slots[i], name)).Any())
             return "本职技能选择不符合职业要求。";
+        if (ProfessionCap is < 1 or > 99 || InterestCap is < 1 or > 99)
+            return "技能上限请填写 1–99 的整数。";
         bool Invalid(KeyValuePair<string, int> p) => !bases.ContainsKey(p.Key) ||
             p.Key == "克苏鲁神话" || p.Value is < 0 or > 99;
         if (Profession.Any(p => Invalid(p) || p.Key != "信用评级" && !Choices.Contains(p.Key))
@@ -135,9 +139,16 @@ public sealed class Investigator
             var work = Profession.GetValueOrDefault(name);
             var hobby = Interest.GetValueOrDefault(name);
             var total = start + work + hobby;
-            if (total > 99) return $"{name} 不能超过 99%。";
-            if (name == "信用评级" && (min < 0 || max > 99 || total < min || total > max))
-                return "信用评级超出职业范围。";
+            if (name == "信用评级")
+            {
+                if (min < 0 || max > 99 || total < min || total > max)
+                    return "信用评级超出职业范围。";
+            }
+            else
+            {
+                var cap = Choices.Contains(name) ? ProfessionCap : InterestCap;
+                if (total > Math.Max(start, cap)) return $"{name} 超出技能上限 {cap}%。";
+            }
             skills.Add(new() { Name = name, Value = total, Note = $"基础 {start} · 本职 {work} · 兴趣 {hobby}" });
         }
         string[] fields = ["形象描述", "思想与信念", "重要之人", "意义非凡之地", "宝贵之物", "特质"];

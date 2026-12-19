@@ -1,4 +1,6 @@
 {
+  "professionCap": 80,
+  "interestCap": 60,
   "skills": {
     "母语": 0,
     "闪避": 0,
