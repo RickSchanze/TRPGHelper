@@ -213,6 +213,17 @@ for (const r of races)
       r.traits.slice(traits[r.name] ? 0 : 2).join('、')
     )
   )
+for (const [name, hint] of Object.entries({
+  守序善良: '遵循准则，保护弱者。',
+  中立善良: '以帮助他人为先。',
+  混乱善良: '为善行打破不公的规矩。',
+  守序中立: '恪守职责和承诺。',
+  绝对中立: '视情况权衡各方立场。',
+  混乱中立: '珍视自由，随心而行。',
+  守序邪恶: '利用秩序谋取私利。',
+  中立邪恶: '为达目的不惜损害他人。',
+  混乱邪恶: '放任破坏与暴力的冲动。',
+})) add(entry('阵营', name, hint))
 for (const [name, hint] of Object.entries(skills))
   add(entry('技能', name, hint, labels[skillKeys[name]], '熟练后，相关检定加上熟练加值。'))
 for (const f of [...core.feats, ...books.feats]) {

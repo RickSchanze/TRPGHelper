@@ -83,9 +83,10 @@ for (const job of core.classes)
       const { errors, payload, sheet } = restored
       const pages = rules.heroPages(stages, restored)
       assert.equal(new Set(pages.map(p => p.id)).size, pages.length)
-      assert.ok(pages.every(p => !p.error && p.groups.length <= 2))
+      assert.equal(pages.length, 6)
+      assert.ok(pages.every(p => !p.error))
       assert.deepEqual(pages.flatMap(p => p.groups).map(g => g.title).sort(), restored.groups.map(g => g.title).sort())
-      assert.equal(pages.at(-1).title, '核对角色')
+      assert.equal(pages.at(-1).title, '起始装备')
       assert.deepEqual(errors, ['', '', '', '', ''], [h.job, h.origin, h.species, errors].join(' '))
       assert.equal(payload.systemCode, 'dnd5r')
       assert.equal(sheet.backgroundFeatureName, bg.feat)
@@ -100,6 +101,14 @@ for (const job of core.classes)
       count++
     }
 assert.equal(count, 1920)
+const wizardPages = rules.heroPages(stages, build({ ...newHero(), job: '法师', species: '精灵', origin: '农民' }))
+for (const [id, target] of [
+  ['5r-alignment', '5r-origin'],
+  ['5r-languages', '5r-origin'],
+  ['5r-pick-血系与传承', '5r-species'],
+  ['5r-pick-法术书', '5r-details'],
+  ['5r-gear', '5r-gear'],
+]) assert.equal(rules.heroDraftPage(wizardPages, id), target)
 const hero = { ...newHero(), job: '战士', origin: '农民', species: '矮人', bonuses: [2, 0, 1, 0, 0, 0] }
 assert.equal(build(hero).sheet.combat.hitPoints, 15)
 assert.equal(build(hero).errors[2], '')

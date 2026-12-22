@@ -3,10 +3,9 @@
     <view class="edition">DND 5R　/　2024　·　一级角色</view>
     <template v-if="page.kind === 'revisedClass'">
       <view class="heading">选择职业</view>
-      <view class="small">点卡片选择职业，点「详情」查看成长路线。</view>
+      <view class="small">职业决定你的战斗方式和擅长的属性。点「详情」查看成长路线。</view>
       <view class="grid"
         ><ChoiceCard
-          compact
           v-for="job in coreJobs"
           :key="job.name"
           role="tile"
@@ -15,8 +14,7 @@
           :selected="h.job === job.name"
           @pick="setJob"
       /></view>
-      <BookOptions compact kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
-      <view v-if="model.job" class="summary">{{ h.job }} · <RuleText :text="jobHint[h.job]" /></view>
+      <BookOptions kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
     </template>
     <template v-if="page.kind === 'revisedOrigin'">
       <view class="heading">战役设定</view>
@@ -31,22 +29,25 @@
         >
       </view>
       <view class="small">默认随背景采用专长所需设定。跨设定选项请与主持人确认。</view>
-      <view class="heading">背景</view>
-      <input v-model="bgQuery" class="field" placeholder="搜索背景、专长或熟练技能" />
-      <view class="hint" v-if="!coreBackgrounds.length && !extraBackgrounds.length">未找到背景，试试专长名。</view>
-      <view class="grid"
-        ><ChoiceCard
-          compact
-          v-for="b in coreBackgrounds"
-          :key="b.name"
-          kind="背景"
-          role="tile"
-          :item="b"
-          :selected="h.origin === b.name"
-          @pick="setOrigin"
-      /></view>
-      <BookOptions compact kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
+      <view class="heading">选择背景</view>
+      <view class="small">背景决定属性加值、起源专长和熟练项。</view>
+      <view v-if="!model.bg || changingBackground">
+        <input v-model="bgQuery" class="field" placeholder="搜索背景、专长或熟练技能" />
+        <view class="hint" v-if="!coreBackgrounds.length && !extraBackgrounds.length">未找到背景，试试专长名。</view>
+        <view class="grid"
+          ><ChoiceCard
+            v-for="b in coreBackgrounds"
+            :key="b.name"
+            kind="背景"
+            role="tile"
+            :item="b"
+            :selected="h.origin === b.name"
+            @pick="setOrigin"
+        /></view>
+        <BookOptions kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
+      </view>
       <view v-if="model.bg" class="summary">
+        <view class="change" @tap="changingBackground = !changingBackground">{{ changingBackground ? '收起' : '更换背景' }}</view>
         <view>{{ h.origin }} · 起源专长　<RuleText kind="专长" :text="model.bg.feat" /></view>
         <view class="small">{{
           originHint[model.bg.feat] ||
@@ -60,28 +61,28 @@
       </view>
     </template>
     <template v-if="page.kind === 'revisedSpecies'">
-      <view class="heading">物种</view>
-      <input v-model="raceQuery" class="field" placeholder="搜索物种或特性" />
-      <view class="hint" v-if="!coreRaces.length && !extraRaces.length">未找到物种，请更换关键词。</view>
-      <view class="grid"
-        ><ChoiceCard
-          compact
-          v-for="r in coreRaces"
-          :key="r.name"
-          kind="物种"
-          role="tile"
-          :item="r"
-          :selected="h.species === r.name"
-          @pick="h.species = $event"
-      /></view>
-      <BookOptions compact kind="物种" :options="extraRaces" :selected="[h.species]" @pick="h.species = $event" />
-      <view v-if="model.race" class="summary"
-        >{{ h.species }} · {{ model.race.sizes.join('或') }}　{{ model.race.speed }} 尺<view
+      <view class="heading">选择物种</view>
+      <view class="small">物种决定体型、速度和天生特性。</view>
+      <view v-if="!model.race || changingRace">
+        <input v-model="raceQuery" class="field" placeholder="搜索物种或特性" />
+        <view class="hint" v-if="!coreRaces.length && !extraRaces.length">未找到物种，请更换关键词。</view>
+        <view class="grid"
+          ><ChoiceCard
+            v-for="r in coreRaces"
+            :key="r.name"
+            kind="物种"
+            role="tile"
+            :item="r"
+            :selected="h.species === r.name"
+            @pick="setRace"
+        /></view>
+        <BookOptions kind="物种" :options="extraRaces" :selected="[h.species]" @pick="setRace" />
+      </view>
+      <view v-if="model.race" class="summary">
+        <view class="change" @tap="changingRace = !changingRace">{{ changingRace ? '收起' : '更换物种' }}</view>
+        {{ h.species }} · {{ model.race.sizes.join('或') }}　{{ model.race.speed }} 尺<view
           ><RuleText :text="model.race.traits.join('、')" /></view
       ></view>
-    </template>
-    <template v-if="page.kind === 'revisedLanguages'">
-      <view class="small">已掌握通用语，再选两门标准语言。</view>
     </template>
     <template v-if="page.kind === 'revisedScores'">
       <view class="heading">基础属性</view>
@@ -121,38 +122,47 @@
         <text v-else>—</text><text>{{ a.value }}</text>
       </view>
     </template>
-    <template v-if="page.kind === 'revisedAlignment'">
+    <template v-if="page.kind === 'revisedOrigin' && model.bg">
       <view class="heading">角色姓名</view>
       <input v-model="h.name" maxlength="40" placeholder="为冒险者起个名字" class="field" />
       <view class="heading">性格与经历</view>
       <textarea v-model="h.story" maxlength="500" placeholder="选填，描述你的冒险者" class="field story" />
     </template>
-    <view v-if="page.groups[0]?.title === '职业技能'" class="small">
-      背景已获得　<RuleText :text="model.bg?.skills.join('、')" />
-    </view>
-    <view v-for="group in groups" :key="group.title">
-      <view class="heading"
-        >{{ group.title }}　<text class="small">{{ group.selected.length }} / {{ group.count }}</text></view
-      >
-      <view v-if="group.options.length > 12">
-        <input v-model="search[group.title]" class="field" placeholder="输入名称筛选" />
-        <view class="small">已选　{{ group.selected.join('、') || '暂无' }}</view>
-        <view v-if="!group.shown.length" class="small">没有匹配项，请清空搜索。</view>
+    <template v-if="page.kind === 'revisedDetails'">
+      <view class="heading">技能与特性</view>
+      <view class="small">背景已获得　<RuleText :text="model.bg?.skills.join('、')" />。展开各组完成选择。</view>
+    </template>
+    <template v-if="page.kind === 'revisedGear'">
+      <view class="heading">起始装备</view>
+      <view class="small">职业和背景各选一套。选好后可在下方核对生命值和护甲等级。</view>
+    </template>
+    <view v-for="(group, index) in groups" :id="'hero-group-' + index" :key="group.title" class="group">
+      <view class="group-head" :aria-expanded="group.open" @tap="!group.fixed && toggleGroup(index)">
+        <text>{{ group.title }}</text>
+        <text class="count">{{ group.selected.length }} / {{ group.count }}　{{ group.fixed ? '' : group.open ? '▾' : '▸' }}</text>
       </view>
-      <view class="wrap">
-        <ChoiceCard
-          compact
-          v-for="option in group.core"
-          :key="option"
-          :kind="group.title"
-          role="tile"
-          :item="{ name: option }"
-          :selected="group.selected.includes(option)"
-          @pick="pick(group, $event)"
-      /></view>
-      <BookOptions compact :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
+      <view v-if="!group.open && group.selected.length" class="small">{{ group.selected.join('、') }}</view>
+      <template v-if="group.open">
+        <view v-if="group.hint" class="small">{{ group.hint }}</view>
+        <view v-if="group.options.length > 12">
+          <input v-model="search[group.title]" class="field" placeholder="输入名称筛选" />
+          <view class="small">已选　{{ group.selected.join('、') || '暂无' }}</view>
+          <view v-if="!group.shown.length" class="small">没有匹配项，请清空搜索。</view>
+        </view>
+        <view :class="page.kind === 'revisedGear' ? 'kits' : 'grid'">
+          <ChoiceCard
+            v-for="option in group.core"
+            :key="option"
+            :kind="group.title"
+            role="tile"
+            :item="{ name: option }"
+            :selected="group.selected.includes(option)"
+            @pick="pick(group, $event)"
+        /></view>
+        <BookOptions :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
+      </template>
     </view>
-    <view v-if="page.kind === 'revisedDetails'" class="summary">
+    <view v-if="page.kind === 'revisedGear' && !page.error" class="summary">
       <view class="heading">核对角色</view>
       <view>{{ h.name }}　{{ h.species }} · {{ h.job }} · {{ h.origin }}</view>
       <view>生命 {{ combat.hitPoints }}　护甲等级 {{ combat.armorClass }}　速度 {{ combat.speed }} 尺</view>
@@ -175,13 +185,21 @@
 <script setup lang="ts">
 import RuleText from './RuleText.vue'
 import ChoiceCard from './ChoiceCard.vue'
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { classes, backgrounds, races, labels, methods, costs, resetScores, type Hero, type build, type heroPages } from './rules'
 import BookOptions from './BookOptions.vue'
 import { bookOf, books } from './books'
-import { suggested, originHint, jobHint } from './guidance'
+import { suggested, originHint, groupHints } from './guidance'
 const props = defineProps<{ h: Hero; page: ReturnType<typeof heroPages>[number]; model: ReturnType<typeof build> }>()
 const expanded = ref(false)
+const changingRace = ref(false)
+const changingBackground = ref(false)
+const openGroup = ref<string>()
+function toggleGroup(index: number) {
+  const group = groups.value[index]
+  openGroup.value = group.open ? '' : group.title
+  if (!group.open) nextTick(() => uni.pageScrollTo({ selector: '#hero-group-' + index, offsetTop: -65, duration: 150 }))
+}
 const originBenefit = computed(() =>
   books.feats.find((f) => f.name === props.model.sheet.backgroundFeatureName)?.benefits.join('、')
 )
@@ -230,12 +248,20 @@ function pairedBonus() {
   props.h.bonuses = props.h.scores.map((_, i) => (i === choices[0].i ? 2 : i === choices[1].i ? 1 : 0))
 }
 const search = ref<Record<string, string>>({})
-const groups = computed(() =>
-  props.page.groups.map((g) => {
+const groups = computed(() => {
+  const page = props.page
+  if (page.kind === 'revisedOrigin' && !props.model.bg) return []
+  const firstMissing = page.groups.find(g => g.selected.length < g.count)
+  const current = openGroup.value ?? firstMissing?.title
+  const fixed = page.kind === 'revisedGear' || page.kind === 'revisedSpecies'
+  return page.groups.map((g) => {
     const shown =
       g.options.length <= 12 ? g.options : g.options.filter((x) => x.includes((search.value[g.title] || '').trim()))
     return {
       ...g,
+      fixed,
+      open: fixed || current === g.title,
+      hint: groupHints[g.title] || '',
       shown,
       core: shown.filter((x) => !bookOf(g.title, x)),
       extra: shown
@@ -243,7 +269,7 @@ const groups = computed(() =>
         .map((name) => ({ name, hint: books.feats.find((f) => f.name === name)?.benefits.join('、') })),
     }
   })
-)
+})
 const primary = computed(() => jobOptions.find((j) => j.name === props.h.job)?.primaryText)
 function recommend() {
   swap.value = -1
@@ -271,7 +297,12 @@ function setJob(name: string) {
   props.h.job = name
   Object.assign(props.h.picks, drafts[name] || {})
 }
+function setRace(name: string) {
+  changingRace.value = false
+  props.h.species = name
+}
 function setOrigin(name: string) {
+  changingBackground.value = false
   if (props.h.origin === name) return
   search.value = {}
   props.h.origin = name
@@ -303,6 +334,7 @@ function exchange(i: number) {
 }
 function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
   const { selected, count, title } = g
+  openGroup.value = title
   if (count === 1) props.h.picks[title] = [option]
   else if (selected.includes(option)) props.h.picks[title] = selected.filter((x) => x !== option)
   else if (selected.length < count) props.h.picks[title] = [...selected, option]
@@ -340,6 +372,31 @@ function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14rpx;
+}
+.change {
+  float: right;
+  color: #8a411d;
+  text-decoration: underline;
+}
+.group {
+  margin-top: 20rpx;
+  border-top: 1px solid #dcccb5;
+}
+.group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18rpx 0;
+  font-weight: 600;
+}
+.count {
+  color: #8a411d;
+  font-size: 25rpx;
+  white-space: nowrap;
+}
+.kits {
+  display: grid;
+  gap: 12rpx;
 }
 .score {
   display: grid;

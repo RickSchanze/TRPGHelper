@@ -123,7 +123,7 @@
         <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <HeroWizard v-if="isRevised && draft.hero && revised && revisedPages[step - 1]" :h="draft.hero" :model="revised" :page="revisedPages[step - 1]" />
+        <HeroWizard :key="currentStep?.id" v-if="isRevised && draft.hero && revised && revisedPages[step - 1]" :h="draft.hero" :model="revised" :page="revisedPages[step - 1]" />
         <InvestigatorWizard v-else-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
         <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
@@ -376,7 +376,7 @@ import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
 import LevelUp from '../../dnd5r/LevelUp.vue'
 import HeroWizard from '../../dnd5r/HeroWizard.vue'
-import { newHero, heroPages, build as buildHero } from '../../dnd5r/rules'
+import { newHero, heroPages, heroDraftPage, build as buildHero } from '../../dnd5r/rules'
 import InvestigatorWizard from '../../coc7/InvestigatorWizard.vue'
 import { newInvestigator, payload, sheet as investigatorSheet } from '../../coc7/rules'
 import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
@@ -1499,12 +1499,7 @@ async function init(): Promise<void> {
     await Promise.all([loadFlow(), isRevised.value || isCoc.value ? undefined : loadClasses()])
     started.value = !draft.value.atRulebook
 
-    if (visibleSteps.value.length) restoreStep(draft.value.stepId, draft.value.stepKind)
-    // 旧版「完善细节」草稿可能还没有完成拆出的选择。
-    if (isRevised.value) {
-      const missing = revisedPages.value.findIndex(page => page.error)
-      if (missing >= 0 && missing < step.value - 1) draft.value.step = missing + 1
-    }
+    if (visibleSteps.value.length) restoreCreationStep(draft.value.stepId, draft.value.stepKind)
   } else {
     draft.value.step = 1
   }
@@ -2963,12 +2958,19 @@ function pickSystem(system: GameSystem): void {
   }
 }
 
+function restoreCreationStep(id?: string, kind?: string) {
+  if (!isRevised.value) return restoreStep(id, kind)
+  restoreStep(heroDraftPage(revisedPages.value, id), kind)
+  const missing = revisedPages.value.findIndex(page => page.error)
+  if (missing >= 0 && missing < step.value - 1) draft.value.step = missing + 1
+}
+
 async function retryFlow() {
   const { stepId, stepKind } = draft.value
   await loadFlow()
   if (flowError.value) return
   if (draft.value.classCode) await restoreCatalogs()
-  restoreStep(stepId, stepKind)
+  restoreCreationStep(stepId, stepKind)
 }
 
 async function startFlow(): Promise<void> {

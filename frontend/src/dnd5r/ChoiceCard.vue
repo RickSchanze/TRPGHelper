@@ -13,8 +13,8 @@
         ><text class="r5-name">{{ item.label || item.name }}</text
         ><view v-if="info" class="inspect" @tap.stop="inspect">详情 ›</view></view
       >
-      <view v-if="meta" class="meta" :class="{ compact }">{{ meta }}</view>
-      <view v-if="brief && (!compact || !info)" class="brief">{{ brief }}</view>
+      <view v-if="meta" class="meta">{{ meta }}</view>
+      <view v-if="brief" class="brief">{{ brief }}</view>
       <view v-if="item.disabled && item.hint" class="reason">{{ item.hint }}</view>
     </view>
   </view>
@@ -24,10 +24,15 @@ import { computed } from 'vue'
 import type { Choice } from './books'
 import { guide } from './guide'
 import { openKeyword } from '../stores/keywords'
-const props = defineProps<{ kind: string; item: Choice; selected: boolean; role: string; compact?: boolean }>()
+const props = defineProps<{ kind: string; item: Choice; selected: boolean; role: string }>()
 const emit = defineEmits<{ (e: 'pick', name: string): void }>()
 const info = computed(() => guide(props.item.name, props.kind))
-const meta = computed(() => (['职业', '子职', '背景', '物种'].includes(props.kind) ? info.value?.meta : ''))
+const meta = computed(() => {
+  const entry = info.value
+  if (!entry) return ''
+  if (['职业', '子职', '背景', '物种'].includes(props.kind)) return entry.meta
+  return entry.key.startsWith('5R/技能/') || entry.key.startsWith('5R/法术/') ? entry.meta : ''
+})
 const brief = computed(() => info.value?.brief || (!props.item.disabled && props.item.hint))
 function inspect() {
   if (info.value) openKeyword(info.value.key, info.value)
@@ -114,11 +119,6 @@ function select() {
   font-size: 24rpx;
   margin-top: 5rpx;
   overflow-wrap: anywhere;
-}
-.meta.compact {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .meta {
   color: #8a411d;

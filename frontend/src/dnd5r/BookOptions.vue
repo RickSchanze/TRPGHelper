@@ -12,7 +12,6 @@
           v-for="item in group.items"
           :key="item.name"
           role="entry"
-          :compact="compact"
           :kind="kind"
           :item="item"
           :selected="selected.includes(item.name)"
@@ -26,7 +25,7 @@ import ChoiceCard from './ChoiceCard.vue'
 import { computed } from 'vue'
 import CollapingHeader from '../components/CollapingHeader/CollapingHeader.vue'
 import { grouped, type Choice } from './books'
-const props = defineProps<{ kind: string; options: Choice[]; compact?: boolean; selected: string[] }>()
+const props = defineProps<{ kind: string; options: Choice[]; selected: string[] }>()
 const emit = defineEmits<{ (e: 'pick', name: string): void }>()
 const groups = computed(() => grouped(props.kind, props.options, props.selected).filter((g) => g.id))
 </script>
