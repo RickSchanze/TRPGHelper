@@ -53,4 +53,7 @@
     </ItemGroup>
   </Target>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../../frontend/src/dnd5r/catalog.json;../../frontend/src/dnd5r/progression.json;../../frontend/src/dnd5r/books.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

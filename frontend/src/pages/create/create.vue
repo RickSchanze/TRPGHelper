@@ -7,6 +7,8 @@
       <view class="hero-zh">{{ isUpgrade ? upgradeCard?.name : isCoc && started ? '创建调查员' : '创建角色' }}</view>
     </view>
 
+    <LevelUp v-if="upgradeCard?.systemCode === 'dnd5r'" :card="upgradeCard" />
+    <template v-else>
     <view v-if="saveFailed" class="load-error">本机空间不足，草稿保存失败。请先保留本页。</view>
 
     <!-- 升级模式：同一套车卡流程，数据从原卡来，最后存回原卡 -->
@@ -105,7 +107,7 @@
       <template v-else>
         <!-- 开发者模式开关：H5 / App 才有，微信小程序里整块不编译 -->
         <!-- #ifndef MP-WEIXIN -->
-        <view v-if="allowDevMode && !isCoc" class="dev-mode-row">
+        <view v-if="allowDevMode && !isRevised && !isCoc" class="dev-mode-row">
           <view
             class="dev-mode-toggle"
             :class="{ 'dev-mode-on': devMode }"
@@ -121,7 +123,8 @@
         <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <InvestigatorWizard v-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
+        <HeroWizard v-if="isRevised && draft.hero && revised" :h="draft.hero" :model="revised" :step="step" />
+        <InvestigatorWizard v-else-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
         <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
         <RaceStepPanel v-else-if="isRaceStep" />
@@ -357,6 +360,7 @@
       :system-code="draft.systemCode"
       @close="detailVisible = false"
     />
+    </template>
   </view>
   <!-- #ifdef H5 -->
   <IcpFooter />
@@ -371,6 +375,9 @@ import { computed, nextTick, provide, ref, watch } from 'vue'
 import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
+import LevelUp from '../../dnd5r/LevelUp.vue'
+import HeroWizard from '../../dnd5r/HeroWizard.vue'
+import { newHero, build as buildHero } from '../../dnd5r/rules'
 import InvestigatorWizard from '../../coc7/InvestigatorWizard.vue'
 import { newInvestigator, payload, sheet as investigatorSheet } from '../../coc7/rules'
 import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
@@ -469,6 +476,8 @@ interface StatRow {
 }
 
 const draft = ref<CreateDraft>(emptyDraft())
+const isRevised = computed(() => draft.value.systemCode === 'dnd5r')
+const revised = computed(() => draft.value.hero && buildHero(draft.value.hero))
 const isCoc = computed(() => draft.value.systemCode === 'coc7')
 const cocErrors = computed(() => draft.value.investigator ? investigatorSheet(draft.value.investigator).errors : [])
 /** 升级模式：从哪张卡升上来（空 = 车新卡）；流程和排版与车卡完全同一套 */
@@ -1305,6 +1314,7 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
+  if (isRevised.value) return revised.value?.errors[index] === ''
   if (isCoc.value) {
     if (index < 2) return cocErrors.value[index] === ''
     return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
@@ -1485,7 +1495,7 @@ async function init(): Promise<void> {
   }
 
   if (draft.value.systemCode) {
-    await Promise.all([loadFlow(), isCoc.value ? undefined : loadClasses()])
+    await Promise.all([loadFlow(), isRevised.value || isCoc.value ? undefined : loadClasses()])
     started.value = !draft.value.atRulebook
 
     if (visibleSteps.value.length) restoreStep(draft.value.stepId, draft.value.stepKind)
@@ -1530,6 +1540,7 @@ async function initUpgrade(): Promise<void> {
   }
 
   upgradeCard.value = card
+  if (card.systemCode === 'dnd5r') return
   try {
     draft.value = await buildDraftFromCard(card)
   } catch (err) {
@@ -2909,6 +2920,7 @@ function pickSystem(system: GameSystem): void {
   }
 
   if (draft.value.systemCode !== system.code) {
+    draft.value.hero = system.code === 'dnd5r' ? newHero() : undefined
     draft.value.investigator = system.code === 'coc7' ? newInvestigator() : undefined
     draft.value.systemCode = system.code
     draft.value.classCode = null
@@ -2941,7 +2953,7 @@ function pickSystem(system: GameSystem): void {
     draft.value.selectedSpells = []
     draft.value.wizardPrepared = []
     void loadFlow()
-    if (!isCoc.value) void loadClasses()
+    if (!isRevised.value && !isCoc.value) void loadClasses()
   }
 }
 
@@ -2970,7 +2982,7 @@ async function startFlow(): Promise<void> {
     return
   }
 
-  if (!isCoc.value && !classes.value.length && !classesLoading.value) {
+  if (!isRevised.value && !isCoc.value && !classes.value.length && !classesLoading.value) {
     void loadClasses()
   }
 
@@ -3063,7 +3075,7 @@ function openDetail(option: ClassOption): void {
 
 async function finish(): Promise<void> {
   if (finishing.value || submitted.value) return
-  if (!isCoc.value && !draft.value.classCode) {
+  if (!isRevised.value && !isCoc.value && !draft.value.classCode) {
     toast('先选一个职业')
     return
   }
@@ -3080,6 +3092,13 @@ async function finish(): Promise<void> {
 
   finishing.value = true
   try {
+    if (isRevised.value && revised.value) {
+      const created = await request<CharacterDetail>({ url: '/api/characters', method: 'POST', data: revised.value.payload })
+      submitted.value = true
+      completeDraft()
+      uni.redirectTo({ url: '/pages/detail/detail?id=' + created.id })
+      return
+    }
     if (isCoc.value && draft.value.investigator) {
       const c = draft.value.investigator
       const { left, free } = investigatorSheet(c)

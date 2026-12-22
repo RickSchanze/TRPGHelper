@@ -19,12 +19,13 @@
     </view>
 
     <view class="actions">
-      <view v-if="card.systemCode !== 'coc7' && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
+      <view v-if="card.systemCode !== 'coc7' && (card.systemCode !== 'dnd5r' || canTrack) && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
     <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" />
     <template v-else>
+    <BattlePanel v-if="card.systemCode === 'dnd5r' && canTrack" :key="card.id" :card="card" @saved="updateBattle" />
     <view v-if="numbers.attributes.length" class="section">
       <view class="section-title">属性</view>
       <SheetNumbers :numbers="numbers.attributes" @inspect="showNumberSource" />
@@ -33,7 +34,7 @@
     <view v-if="numbers.skills.length" class="section">
       <view class="section-title">技能</view>
       <SheetNumbers :numbers="numbers.skills" @inspect="showNumberSource" />
-      <view v-if="card.className === '吟游诗人' && card.level >= 2" class="muted">
+      <view v-if="card.systemCode === 'dnd5e' && card.className === '吟游诗人' && card.level >= 2" class="muted">
         万事通 · 未计入熟练加值的属性检定额外 +{{ Math.floor((card.sheet.combat?.proficiencyBonus ?? 2) / 2) }}
       </view>
     </view>
@@ -70,7 +71,7 @@
         <text class="muted">背景</text><text>{{ card.sheet.backgroundName }}</text>
       </view>
       <view v-if="card.sheet.backgroundFeatureName" class="detail-row">
-        <text class="muted">背景特性</text>
+        <text class="muted">{{ card.systemCode === 'dnd5r' ? '起源专长' : '背景特性' }}</text>
         <text>{{ card.sheet.backgroundFeatureName }}{{ card.sheet.backgroundFeatureText ? `：${card.sheet.backgroundFeatureText}` : '' }}</text>
       </view>
       <view v-if="card.sheet.gender" class="detail-row">
@@ -130,8 +131,9 @@
 
     <view v-if="spellGroups.length || preparesFromList || card.className === '法师'" class="section">
       <view class="section-title">{{ card.className === '法师' ? '法术书' : card.className === '术士' || card.className === '吟游诗人' ? '已学法术' : '法术' }}</view>
-      <WizardBook v-if="card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
-      <template v-if="card.className === '术士' || card.className === '吟游诗人' || preparesFromList">
+      <Preparation v-for="track in preparedJobs" :job="track.name" :key="card.id+track.name" :card="card" @saved="updateBattle" />
+      <WizardBook v-if="card.systemCode === 'dnd5e' && card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
+      <template v-if="card.systemCode === 'dnd5e' && (card.className === '术士' || card.className === '吟游诗人' || preparesFromList)">
         <button class="spell-button" @tap="toggleCatalog">{{ catalogOpen ? '收起' : '查看' }}{{ card.className }}法表</button>
         <view v-if="catalogOpen" class="create-wizard">
           <view v-if="catalogError" class="muted" @tap="loadCatalog">法表加载失败，点击重试</view>
@@ -167,8 +169,9 @@
         <view class="spell-level muted">{{ group.label }}</view>
         <view class="spell-items">
           <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
-            <button class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
-            <text v-if="card.className === '法师' && isBookSpell(spell)" class="muted spell-note">
+            <text v-if="card.systemCode === 'dnd5r'">{{ spell.name }}</text>
+            <button v-else class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
+            <text v-if="card.systemCode === 'dnd5e' && card.className === '法师' && isBookSpell(spell)" class="muted spell-note">
               · {{ isSignature(card, spell) ? '招牌法术 · 始终准备' : spell.note || '未准备' }}
             </text>
             <text v-else-if="spell.note" class="muted spell-note"> · {{ spell.note }}</text>
@@ -246,6 +249,10 @@ import IcpFooter from '../../components/IcpFooter.vue'
 // #endif
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
+import { careers } from '../../dnd5r/combat'
+import {tracks,describe} from '../../dnd5r/multiclass'
+import Preparation from '../../dnd5r/Preparation.vue'
+import BattlePanel from '../../dnd5r/BattlePanel.vue'
 import InvestigatorCard from '../../coc7/InvestigatorCard.vue'
 import { request } from '../../api/http'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
@@ -388,12 +395,18 @@ async function savePreparation(): Promise<void> {
 }
 
 const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
+const preparedJobs=computed(()=>card.value?.systemCode==='dnd5r'?tracks(card.value).filter(t=>['法师','牧师','德鲁伊','游侠','圣武士','奇械师'].includes(t.name)):[])
+const canTrack=computed(()=>!!careers[card.value?.className||''] && (card.value?.sheet.combat.hitPoints||0)>0)
 const resources = computed(() => card.value ? cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')) : [])
 const otherItems = computed(() => {
   const counts = new Map<string, number>()
   for (const name of card.value?.sheet.items ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
   return Array.from(counts, ([name, count]) => ({ name, count }))
 })
+
+function updateBattle(updated:CharacterDetail) {
+  if(card.value?.id===updated.id) card.value=updated
+}
 
 function updateResources(result: { resourceValues: Record<string, number>; updatedAt: string }): void {
   if (!card.value) return
@@ -490,8 +503,10 @@ const featEntries = computed(() => savedFeats.value.map(selection => ({
   description: feats.find(feat => feat.id === selection.id)?.description,
 })))
 
+// 5R 法术、技能和阵营有单独的卡面区域，升级或重新准备后不展示一级草稿的旧快照。
+const separateEntries = new Set(['职业戏法','准备一环法术','法术书','已准备','职业技能','阵营'])
 const featureEntries = computed(() =>
-  Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) => !key.startsWith('feat:') && value?.trim()).map(([key, value]) => ({
+  Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) => !key.startsWith('feat:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key!=='职业等级' && (card.value?.systemCode!=='dnd5r'||!separateEntries.has(key)) && value?.trim()).map(([key, value]) => ({
     label: FEATURE_LABELS[key] ?? careerChoiceLabel(key) ?? key,
     value: splitCareerPicks(value).join('、'),
   })),
@@ -533,7 +548,7 @@ const hasDescription = computed(() => {
 
 /** 「系统 · 职业 · 子职 · 种族 · 亚种 · 阵营 · 职业 · 年龄」一行，交给关键词组件统一渲染。 */
 function metaText(detail: CharacterDetail): string {
-  const parts = [detail.systemName, detail.className, detail.subclassName, detail.raceName, detail.subraceName, detail.alignmentName, detail.occupation]
+  const parts = [detail.systemName, ...(detail.systemCode==='dnd5r'?[describe(detail)]:[detail.className,detail.subclassName]), detail.raceName, detail.subraceName, detail.alignmentName, detail.occupation]
     .filter((part): part is string => Boolean(part && part.trim()))
   const text = parts.join(' · ')
   return detail.age != null ? `${text} · ${detail.age} 岁` : text

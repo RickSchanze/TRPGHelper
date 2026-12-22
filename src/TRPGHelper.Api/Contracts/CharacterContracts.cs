@@ -66,7 +66,8 @@ public sealed record CharacterSummaryDto(
     int Level,
     bool IsFavorite,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? ClassProgression = null);
 
 public sealed record CardLogDto(Guid Id, string Action, string ActionLabel, string? Note, DateTimeOffset CreatedAt);
 
@@ -123,7 +124,8 @@ public sealed record UpdateCharacterRequest(
     CharacterSheetDto? Sheet,
     bool? IsFavorite,
     int? Level,
-    DateTimeOffset? ExpectedUpdatedAt = null);
+    DateTimeOffset? ExpectedUpdatedAt = null,
+    Dictionary<string, int>? ResourceChanges = null);
 
 public sealed record AddNoteRequest(string Note);
 

@@ -128,7 +128,7 @@ public static class CharacterEndpoints
         var cards = db.CharacterCards.Where(card => card.OwnerId == userId);
 
         var total = await cards.CountAsync(cancellationToken);
-        var highestLevel = await cards.Where(card => card.System.Code == "dnd5e")
+        var highestLevel = await cards.Where(card => card.System.Code == "dnd5e" || card.System.Code == "dnd5r")
             .MaxAsync(card => (int?)card.Level, cancellationToken) ?? 0;
 
         var createdLast30Days = await cards
@@ -213,6 +213,9 @@ public static class CharacterEndpoints
         }
 
         var sheet = request.Sheet is null ? new CharacterSheet() : Mappings.FromDto(request.Sheet);
+        if (system.Code == "dnd5r" && (level != 1 || !string.IsNullOrWhiteSpace(request.SubclassName) ||
+            sheet.FeatureChoices.Keys.Any(k => k.StartsWith("5r:", StringComparison.Ordinal))))
+            return Validation("level", "5R 从初始职业 1 级开始，请通过升级选择兼职和子职。");
         if (system.Code == "coc7" && sheet.Investigator is { } investigator)
         {
             if (level != 1 || investigator.Age != request.Age || investigator.Occupation != request.Occupation?.Trim())
@@ -307,8 +310,11 @@ public static class CharacterEndpoints
 
         if (request.ExpectedUpdatedAt is { } expected && expected.UtcDateTime != card.UpdatedAt)
         {
-            return Results.Conflict(new { message = "角色卡已更新，请重新打开后再升级。" });
+            return Results.Conflict(new { message = "角色卡已更新，请刷新后重试。" });
         }
+
+        if (card.System.Code == "dnd5r" && RevisedProgression.Validate(card, request) is { } progressionError)
+            return Validation("level", progressionError);
 
         var errors = new Dictionary<string, string[]>();
         if (request.Name is not null)
@@ -506,19 +512,48 @@ public static class CharacterEndpoints
             return attributeError;
         }
 
+        // 5R 伤害、休息、升级可能同时改变多项资源，随版本检查一次提交。
+        var resourceOnly = !changed && request.ResourceChanges is { Count: > 0 };
+        if (request.ResourceChanges is { } changes)
+        {
+            if (card.System.Code != "dnd5r" || request.ExpectedUpdatedAt is null || changes.Count > 128)
+                return Validation("resourceChanges", "请提供 5R 角色卡的最新版本。");
+            foreach (var (key, value) in changes)
+            {
+                var maximum = key switch
+                {
+                    "hp" => card.Sheet.Combat.HitPoints,
+                    _ when key == "dice" || key.StartsWith("dice:", StringComparison.Ordinal) => RevisedProgression.DiceLimit(card, key),
+                    "speed" => card.Sheet.Combat.Speed,
+                    "action" or "reaction" or "bonus" or "focus" or "inspiration" => 1,
+                    "death-ok" or "death-fail" => 3,
+                    "exhaustion" => 6,
+                    _ => 9999
+                };
+                if (string.IsNullOrWhiteSpace(key) || key.Length > 120 || key.Any(char.IsControl)
+                    || value < 0 || value > maximum)
+                    return Validation("resourceChanges", "资源名称或数值超出范围。");
+                card.Sheet.ResourceValues[key] = value;
+                changed = true;
+            }
+        }
+
         if (!changed)
         {
             return Results.Ok(Mappings.ToDetail(card, await LoadLogsAsync(db, card.Id, cancellationToken)));
         }
 
         card.UpdatedAt = now;
-        db.CardLogs.Add(new CardLog
+        if (!resourceOnly)
         {
-            CharacterCardId = card.Id,
-            Action = leveledUp ? CardAction.LeveledUp : CardAction.Updated,
-            Note = leveledUp ? $"升到 {card.Level} 级" : "更新角色卡资料",
-            CreatedAt = now,
-        });
+            db.CardLogs.Add(new CardLog
+            {
+                CharacterCardId = card.Id,
+                Action = leveledUp ? CardAction.LeveledUp : CardAction.Updated,
+                Note = leveledUp ? $"升到 {card.Level} 级" : "更新角色卡资料",
+                CreatedAt = now,
+            });
+        }
 
         await db.SaveChangesAsync(cancellationToken);
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
@@ -664,7 +699,7 @@ public static class CharacterEndpoints
 
     private static IResult? StartingAttributeError(string systemCode, int level, CharacterSheet sheet)
     {
-        if (systemCode != "dnd5e" || level != 1) return null;
+        if (systemCode is not ("dnd5e" or "dnd5r") || level != 1) return null;
         var overLimit = sheet.Attributes.FirstOrDefault(attribute => attribute.Value > 20);
         return overLimit is null ? null : Validation("sheet.attributes", $"一级角色的{overLimit.Label}计入加值后不能超过 20。");
     }

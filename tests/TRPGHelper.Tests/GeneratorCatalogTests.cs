@@ -41,7 +41,10 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
         await SyncContentAsync();
 
         var systems = await _db.GameSystems.OrderBy(system => system.SortOrder).ToListAsync();
-        Assert.Equal(2, systems.Count);
+        Assert.Equal(3, systems.Count);
+        Assert.Equal("dnd5r", systems[2].Code);
+        Assert.True(systems[2].IsAvailable);
+        Assert.Equal(systems[1].AttributeTemplateJson, systems[2].AttributeTemplateJson);
         Assert.Equal("coc7", systems[0].Code);
         Assert.Equal("{surname}{given}", systems[0].NameTemplate);
         Assert.Equal("dnd5e", systems[1].Code);
@@ -259,7 +262,7 @@ public sealed class GeneratorCatalogTests : IAsyncLifetime
 
         await SyncContentAsync();
 
-        Assert.Equal(2, await _db.GameSystems.CountAsync());
+        Assert.Equal(3, await _db.GameSystems.CountAsync());
         Assert.Equal(firstCount, await _db.GeneratorEntries.CountAsync());
     }
 

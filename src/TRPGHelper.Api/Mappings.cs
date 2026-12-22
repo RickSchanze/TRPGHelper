@@ -167,7 +167,8 @@ internal static class Mappings
         card.Level,
         card.IsFavorite,
         AsOffset(card.CreatedAt),
-        AsOffset(card.UpdatedAt));
+        AsOffset(card.UpdatedAt),
+        card.System?.Code == "dnd5r" ? card.Sheet.FeatureChoices.GetValueOrDefault("职业等级") : null);
 
     public static CharacterDetailDto ToDetail(CharacterCard card, IEnumerable<CardLog> logs)
     {

@@ -21,6 +21,16 @@ public static class CreationFlowEndpoints
                 CancellationToken cancellationToken) =>
             {
                 var system = await catalog.ResolveSystemAsync(systemCode, cancellationToken);
+                if (system?.Code == "dnd5r")
+                {
+                    return Results.Ok(new CreationFlowDto(system.Code, system.Name, [
+                        new("5r-class", "revisedClass", "选择职业", null),
+                        new("5r-origin", "revisedOrigin", "决定起源", null),
+                        new("5r-scores", "revisedScores", "分配属性", null),
+                        new("5r-alignment", "revisedAlignment", "姓名与阵营", null),
+                        new("5r-details", "revisedDetails", "完善细节", null)
+                    ]));
+                }
                 if (system?.Code == "coc7")
                 {
                     // Each step consumes the previous step's results. Do not use the D&D class flow.

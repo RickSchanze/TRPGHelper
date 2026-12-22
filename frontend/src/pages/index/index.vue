@@ -118,7 +118,7 @@ async function load(number: number): Promise<void> {
 
 /** 卡片的「系统 · 职业 · 种族 · 职业 · 年龄」一行，交给关键词组件统一渲染。 */
 function metaText(card: CharacterSummary): string {
-  const parts = [card.systemName, card.className, card.raceName, card.occupation]
+  const parts = [card.systemName, card.classProgression || card.className, card.raceName, card.occupation]
     .filter((part): part is string => Boolean(part && part.trim()))
   const text = parts.join(' · ')
   return card.age != null ? `${text} · ${card.age} 岁` : text

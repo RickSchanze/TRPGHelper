@@ -111,6 +111,7 @@ export interface CharacterSummary {
   name: string
   occupation?: string
   className?: string
+  classProgression?: string
   subclassName?: string
   raceName?: string
   subraceName?: string
