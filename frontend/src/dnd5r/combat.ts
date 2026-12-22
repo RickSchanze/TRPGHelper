@@ -1,4 +1,6 @@
 import type { CharacterDetail } from '../api/types'
+import { conditionsFor } from './conditions'
+import { companionPools } from './companions'
 import { classes } from './rules'
 import data from './progression.json'
 import { books } from './books'
@@ -116,6 +118,13 @@ export function pools(card: CharacterDetail) {
     for (let n = 1; n <= maxRank; n++) add('extra' + n, ranks[n] + '额外法术位', 9999, '长休清零', 0)
   }
   for (const entry of sheet.spells || []) {
+    if (entry.note?.endsWith('休免费'))
+      add(
+        'free:' + entry.note + entry.name,
+        entry.name + ' · ' + entry.note.split(' · ')[0],
+        entry.name === '疗伤术' && entry.note.startsWith('医疗龙纹') && feats.includes('高等医疗龙纹') ? pb : 1,
+        entry.note.endsWith('短休免费') ? '短休' : '长休'
+      )
     const spell = { ...entry, note: entry.note?.split(' · ').at(-1) }
     if (
       spell.level &&
@@ -466,6 +475,37 @@ export function pools(card: CharacterDetail) {
   if (feats.includes('扭曲命运之恩惠')) add('fate', '扭曲命运之恩惠', 1, '短休')
   if (feats.includes('仪式施法者')) add('ritual', '快速仪式')
   if (feats.includes('大厨')) add('snacks', '大厨点心', pb, '手动', 0)
+  for (const c of conditionsFor(sheet)) add(c.key, c.title, c.max, c.reset)
+  if (feats.includes('穿界者')) add('stepTurn', '穿界步 · 本回合', 1, '回合')
+  if (feats.includes('光明使者')) add('sunHeal', '日之疗愈', 1, '短休')
+  if (feats.includes('共生存在')) add('symbiote', '恒久共生', pb)
+  if (feats.includes('强效龙纹')) add('markSlot', '龙纹专用 · ' + ranks[Math.min(5, Math.ceil(l / 2))], 1, '短休')
+  if (feats.includes('异种龙纹')) add('fortitude', '异种坚韧', 1, feats.includes('高等异种龙纹') ? '短休' : '长休')
+  if (feats.includes('高等异种龙纹')) add('markHit', '灵感龙纹', pb)
+  if (feats.includes('咒火火花')) {
+    add('absorb', '魔法吸收', 1, '回合')
+    add('spark', '咒火之焰', pb)
+  }
+  if (feats.includes('咒火专家')) add('fuel', '咒火燎原', 1, '回合')
+  if (feats.includes('嗜血')) {
+    add('feast', '血腥饕宴', pb)
+    add('feastTurn', '饕宴 · 本回合', 1, '回合')
+  }
+  if (feats.includes('魔宠密友')) add('friend', '魔宠协助', pb)
+  if (feats.includes('尚武魔宠') || feats.includes('元素魔宠')) add('petReaction', '魔宠反应', 1, '回合')
+  if (feats.includes('紫龙指挥官')) add('encourage', '鼓励盟友', pb)
+  if (feats.includes('法术抗性')) add('resist', '法术抗性', pb)
+  if (feats.includes('生还者')) add('iron', '我心如铁')
+  if (feats.includes('吸血鬼猎人')) add('ward', '活力守御', 1, '短休')
+  if (feats.includes('寒地施法者')) add('chill', '寒冷命中', 1, '回合')
+  group = '子职'
+  if (progress.some((t) => t.sub === '战地匠师')) {
+    add('repair', '钢铁守卫 · 修理', 3)
+    add('guardReaction', '钢铁守卫 · 反应', 1, '回合')
+  }
+  if (progress.some((t) => t.sub === '苏生师')) add('createReborn', '苏生伴兵 · 免费')
+  if (progress.some((t) => t.sub === '创造学院' && t.level >= 6)) add('danceItem', '活化表演 · 免费')
+  rows.push(...companionPools(card))
   group = '自定义'
   for (const [key, entry] of Object.entries(choices)) {
     if (!key.startsWith('pool:')) continue
@@ -507,6 +547,7 @@ export function rebase(old: CharacterDetail, next: CharacterDetail): State {
       const source = classLevel(old, '牧师') >= 2 ? '牧师' : '圣武士'
       if (single && pool.key === 'channel:' + source) changes[pool.key] = single.current
     }
+    if (pool.key.startsWith('pet:') && !prev?.current) continue
     if (prev && prev.max !== pool.max && old.sheet.resourceValues?.[pool.key] != null)
       changes[pool.key] = Math.max(0, prev.current + pool.max - prev.max)
   }

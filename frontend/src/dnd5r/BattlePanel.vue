@@ -37,6 +37,61 @@
     </view>
     <view class="hint">短休时可逐颗掷生命骰治疗，再点短休恢复资源。点击中间数值可直接修改。</view>
     <view v-if="message" class="notice">{{ message }}</view>
+    <view v-for="note in triggers.notes" :key="note" class="notice">{{ note }}</view>
+    <view class="tools" v-if="triggers.actions.length">
+      <button @tap="showEvents = !showEvents">
+        {{ showEvents ? '收起' : '展开' }}条件触发 · {{ triggers.actions.length }}
+      </button>
+      <template v-if="showEvents">
+        <view class="hint">请先确认触发条件。点击后会掷骰并结算所列消耗。</view>
+        <view v-for="(event, i) in triggers.actions" :key="event.label">
+          <view class="hint">{{ event.hint }}</view>
+          <button :disabled="saving || event.disabled" @tap="trigger(i)">{{ event.label }}</button>
+        </view>
+      </template>
+    </view>
+    <view v-if="pets.length" class="tools">
+      <button @tap="showPets = !showPets">{{ showPets ? '收起' : '展开' }}伙伴与召唤 · {{ pets.length }}</button>
+      <template v-if="showPets">
+        <view class="hint">指挥一般消耗附赠动作。限时效果到期请结束召唤。非战斗施法需自行确认时间和材料。</view>
+        <view v-for="p in pets" :key="p.name" class="health">
+          <view>{{ p.name }}　{{ p.alive ? p.hp.label : '未在场' }}</view>
+          <view class="hint">{{ p.hint }}</view>
+          <view v-if="p.alive">
+            <view class="row"
+              ><text>{{ p.temporary ? '临时生命' : '生命' }} {{ p.hp.current }} / {{ p.hp.max }}</text>
+              <button :disabled="saving" @tap="edit(p.hp)">修改</button></view
+            >
+            <view class="row"
+              ><input type="number" v-model="damage[p.name]" placeholder="数值" />
+              <button :disabled="saving" @tap="petHp(p.name, -1)">扣除</button>
+              <button v-if="!p.temporary" :disabled="saving" @tap="petHp(p.name, 1)">恢复</button>
+            </view>
+          </view>
+          <view v-else-if="p.forms.length > 1" class="forms">
+            <button v-for="(f, i) in p.forms" :key="f.name" @tap="forms[p.name] = i">
+              {{ p.selected === i ? '✓ ' : '' }}{{ f.name }}
+            </button>
+          </view>
+          <view class="hint" v-if="!p.alive && !p.buttons.length">当前缺少动作、召唤次数或合适的法术位。</view>
+          <button
+            v-if="p.alive && p.name === '钢铁守卫'"
+            :disabled="saving || !repairLeft || p.hp.current === p.hp.max"
+            @tap="repair"
+          >
+            守卫自修 · 2d8 + 智力调整值
+          </button>
+          <button
+            v-for="b in p.buttons"
+            :key="b.label"
+            :disabled="saving"
+            @tap="save(b.changes, p.name + ' · ' + b.label)"
+          >
+            {{ b.label }}
+          </button>
+        </view>
+      </template>
+    </view>
     <view v-if="trades.length || slotSource" class="tools">
       <view class="tab" @tap="expanded = !expanded">职业恢复与资源转换　{{ expanded ? '收起' : '展开' }}</view>
       <template v-if="expanded">
@@ -109,6 +164,9 @@
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
+import { companions, companionActions, companionPools } from './companions'
+import { events } from './triggers'
+import { featNames } from './featRules'
 import { classLevel, hasPath } from './multiclass'
 import { pools, recover, changeHp, modifier, type Pool, type State } from './combat'
 import { recoveryActions, recoverSlots, startCombat } from './recovery'
@@ -122,7 +180,9 @@ const dice = computed(() => rows.value.filter((x) => x.key === 'dice' || x.key.s
 
 const percent = computed(() => (100 * hp.value.current) / hp.value.max)
 const active = ref('战斗')
-const tabs = computed(() => [...new Set([...rows.value.map((x) => x.group), '自定义'])])
+const tabs = computed(() => [
+  ...new Set([...rows.value.filter((r) => r.group !== '伙伴状态').map((x) => x.group), '自定义']),
+])
 const visible = computed(() =>
   rows.value.filter(
     (x) =>
@@ -152,13 +212,77 @@ function initiative() {
   const first = d20()
   const advantage = classLevel(props.card, '野蛮人') >= 7 || hasPath(props.card, '勇士')
   const roll = advantage ? Math.max(first, d20()) : first
-  const score = roll + props.card.sheet.combat.initiative - 2 * find('exhaustion').current
-  const text = '先攻 ' + score + '（' + (advantage ? '优势取高 ' : '掷出 ') + roll + '）'
-  void save(startCombat(props.card, rows.value), text)
+  const feats = featNames(props.card.sheet)
+  function resolve(value: number, rerolled = false) {
+    const score = value + props.card.sheet.combat.initiative - 2 * find('exhaustion').current
+    const text =
+      '先攻 ' +
+      score +
+      '（' +
+      (rerolled ? '重掷 ' : advantage ? '优势取高 ' : '掷出 ') +
+      value +
+      '）' +
+      (find('trigger:重整姿态')?.current ? ' · 可在条件触发中使用重整姿态' : '')
+    void save(startCombat(props.card, rows.value), text)
+  }
+  if (roll <= 9 && feats.includes('生还者')) {
+    uni.showModal({
+      title: '杯弓蛇影',
+      content: '先攻骰为 ' + roll + '。是否重掷并采用新结果？',
+      success: (r) => (r.confirm ? resolve(d20(), true) : resolve(roll)),
+    })
+  } else resolve(roll)
 }
 const saving = ref(false)
 const amount = ref('')
 const valid = computed(() => /^\d+$/.test(amount.value) && Number(amount.value) > 0)
+const showEvents = ref(false),
+  showPets = ref(false)
+const forms = ref<Record<string, number>>({}),
+  damage = ref<Record<string, string>>({})
+const triggers = computed(() => events(props.card, rows.value, valid.value ? Number(amount.value) : 0))
+async function trigger(i: number) {
+  const event = triggers.value.actions[i]
+  if (!event || event.disabled || saving.value) return
+  const { changes, text } = event.run()
+  if ((await save(changes, text)) && ['魔法吸收', '活力守御'].includes(event.label)) amount.value = ''
+}
+const pets = computed(() =>
+  companions(props.card)
+    .filter((p) => p.name !== '魔宠' || !find('pet:战斗魔宠:hp')?.current)
+    .map((p) => {
+      const hp = find('pet:' + p.name + ':hp')
+      const selected = forms.value[p.name] || 0
+      return {
+        ...p,
+        selected,
+        temporary: p.name === '战斗魔宠' && !!find('pet:魔宠:hp')?.current,
+        hp,
+        alive: !!hp.current,
+        buttons: companionActions(props.card, rows.value, p, selected),
+      }
+    })
+)
+async function petHp(name: string, sign: number) {
+  const p = pets.value.find((x) => x.name === name),
+    n = Number(damage.value[name])
+  if (!p || !Number.isInteger(n) || n < 1) return
+  if (await save({ [p.hp.key]: Math.min(p.hp.max, Math.max(0, p.hp.current + n * sign)) }, name + ' · 生命已更新'))
+    damage.value[name] = ''
+}
+const repairLeft = computed(() => find('repair')?.current || 0)
+function repair() {
+  const target = find('pet:钢铁守卫:hp')
+  if (!target.current || !repairLeft.value || saving.value) return
+  const amount = Math.max(
+    0,
+    2 + Math.floor(Math.random() * 8) + Math.floor(Math.random() * 8) + modifier(props.card, 'INT')
+  )
+  void save(
+    { repair: repairLeft.value - 1, [target.key]: Math.min(target.max, target.current + amount) },
+    '钢铁守卫自修 · 恢复 ' + Math.min(amount, target.max - target.current) + ' 点生命'
+  )
+}
 const message = ref('')
 const status = ref('')
 const undo = ref<State | null>(null)
@@ -230,10 +354,28 @@ function removeCustom() {
 }
 async function save(changes: State, text = '', reverting = false) {
   if (saving.value) return false
+  changes = { ...changes }
+  const planned = companions(props.card)
+  if (!reverting)
+    for (const p of planned) {
+      const key = 'pet:' + p.name
+      if (changes[key + ':hp'] === 0) {
+        changes[key] = 0
+        if (p.focus && changes.focus !== 1) changes.focus = 0
+      }
+      if (p.focus && changes.focus === 0 && find(key).current) {
+        changes[key] = 0
+        changes[key + ':hp'] = 0
+      }
+    }
+  const caps = companionPools({
+    ...props.card,
+    sheet: { ...props.card.sheet, resourceValues: { ...props.card.sheet.resourceValues, ...changes } },
+  })
   const previous: State = {}
   for (const [key, value] of Object.entries(changes)) {
     const r = find(key)
-    const limit = key === 'speed' ? props.card.sheet.combat.speed : r?.max
+    const limit = key === 'speed' ? props.card.sheet.combat.speed : (caps.find((x) => x.key === key)?.max ?? r?.max)
     if (!r || limit === undefined || !Number.isInteger(value) || value < 0 || value > limit) return false
     if (r.current !== value) previous[key] = r.current
   }
@@ -277,8 +419,12 @@ async function apply(sign: number) {
   if (await save(changes, text)) amount.value = ''
 }
 function spendDie(d: Pool) {
-  const roll = 1 + Math.floor(Math.random() * Number(d.label.split('d').pop()))
-  const heal = Math.max(0, roll + modifier(props.card, 'CON'))
+  const sides = Number(d.label.split('d').pop())
+  const roll = featNames(props.card.sheet).includes('生机勃发之恩惠') ? sides : 1 + Math.floor(Math.random() * sides)
+  const heal = Math.max(
+    0,
+    (featNames(props.card.sheet).includes('嗜血') ? Math.max(3, roll) : roll) + modifier(props.card, 'CON')
+  )
   const changes = changeHp(rows.value, heal)
   void save(
     { ...changes, [d.key]: d.current - 1 },
@@ -321,6 +467,17 @@ function rest(mode: (typeof modes)[number]) {
     success: (res) => {
       if (!res.confirm) return
       const changes = recover(rows.value, mode)
+      for (const p of companions(props.card)) {
+        const key = 'pet:' + p.name
+        if ((p.timed && find(key).current) || (mode === '长休' && p.name === '苏生伴兵')) {
+          changes[key] = 0
+          changes[key + ':hp'] = 0
+        }
+        if (mode === '长休' && p.permanent && p.name !== '魔宠') {
+          changes[key] = 1
+          changes[key + ':hp'] = p.forms[0].hp
+        }
+      }
       if (mode === '长休') changes.speed = Math.max(0, props.card.sheet.combat.speed - 5 * changes.exhaustion)
       void save(changes, '已完成' + mode)
     },
@@ -328,6 +485,22 @@ function rest(mode: (typeof modes)[number]) {
 }
 </script>
 <style scoped>
+.forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.forms button {
+  margin: 0;
+}
+.health input {
+  min-width: 0;
+  flex: 1;
+  background: white;
+  border-radius: 10rpx;
+  padding: 10rpx;
+}
+
 .battle {
   padding: 26rpx;
   border-radius: 22rpx;

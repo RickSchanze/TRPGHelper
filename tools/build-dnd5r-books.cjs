@@ -222,6 +222,46 @@ const feats = read('feats')
       source: x.source,
       name: x.name,
       category: x.category,
+      benefits: (x.entries || []).map((e) => e.name).filter(Boolean),
+      conditions: p.map((r) => ({
+        level: r.level || 1,
+        campaign: r.campaign || [],
+        feats: (r.feat || []).map(label),
+        category: r.featCategory || [],
+        exclusive: r.exclusiveFeatCategory || [],
+        features: r.feature || [],
+        martial: !!r.proficiency?.some((t) => t.weaponGroup === 'martial'),
+        caster: !!r.spellcasting2020,
+      })),
+      spells: (x.additionalSpells || []).map((block) => {
+        const rules = []
+        for (const kind of ['known', 'prepared', 'innate', 'expanded']) {
+          for (const [at, group] of Object.entries(block[kind] || {})) {
+            function collect(items, reset = '') {
+              if (Array.isArray(items)) {
+                for (const item of items)
+                  rules.push({
+                    kind,
+                    at,
+                    reset,
+                    name: typeof item === 'string' ? label(item) : '',
+                    choose: item.choose || '',
+                    count: item.count || 1,
+                  })
+              } else
+                for (const [key, value] of Object.entries(items))
+                  collect(value, ['rest', 'daily', 'will'].includes(key) ? key : reset)
+            }
+            collect(group)
+          }
+        }
+        return {
+          name: block.name || '',
+          ability: block.ability?.choose || [],
+          fixed: typeof block.ability === 'string' ? block.ability : '',
+          rules,
+        }
+      }),
       epic: x.category === 'EB',
       stats: (a.choose?.from || Object.keys(a))
         .map((k) => k.toUpperCase())

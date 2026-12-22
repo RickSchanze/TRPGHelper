@@ -1,6 +1,7 @@
 import type { CharacterDetail, SheetSpell } from '../api/types'
 import { instruments, keys, labels, languages, styles, skillKeys, artisans, classes } from './rules'
-import { careers, hitDie, modifier, pools, proficiency, ranks, rebase, slots, values } from './combat'
+import { featNote, prerequisite, featNames, featSpells, expandedList, campaignFor } from './featRules'
+import { sharedSlots, careers, hitDie, modifier, pools, proficiency, ranks, rebase, slots, values } from './combat'
 import { classLevel, tracks, jobOptions, hasPath, partition, describe } from './multiclass'
 import { books, spellList, bookOf, bookTitle } from './books'
 import data from './progression.json'
@@ -98,35 +99,43 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   }
   const stat = (key: string) => sheet.attributes.find((x) => x.key === key)?.value ?? 10
   const statName = (name: string) => keys.find((k) => labels[k] === name) || ''
-  const feats = values(old, '专长')
+  const feats = featNames(old.sheet)
+  const locked: { name: string; disabled: boolean; hint: string }[] = []
   let feat = '',
     featKey = ''
   if (features.includes('属性值提升') || features.includes('传奇恩惠')) {
-    const options = [
-      ...data.feats,
-      ...books.feats
-        .filter(
-          (f) =>
-            ['G', 'EB'].includes(f.category) &&
-            f.level <= total &&
-            (!f.requires.length || f.requires.some((n) => feats.includes(n) || sheet.backgroundFeatureName === n))
-        )
-        .map((f) => ({ ...f, armor: '' })),
-    ].filter(
+    const caster = tracks(next).some((t) => careers[t.name].type || careers[t.name].paths[t.sub]?.type)
+    const options: { name: string; stats: string[]; epic: boolean }[] = data.feats.filter(
       (f) =>
         (!f.epic || total >= 19) &&
         !feats.includes(f.name) &&
-        (!f.magic || rank > 0 || tracks(old).some((t) => careers[t.name].type || careers[t.name].paths[t.sub]?.type)) &&
+        (!f.magic || caster) &&
         (!f.armor || prof.armor.includes(armorNames[f.armor])) &&
         (!f.needs.length || f.needs.some((k) => stat(k) >= 13))
     )
+    for (const f of books.feats.filter((f) => ['G', 'EB'].includes(f.category))) {
+      const reason = prerequisite(
+        f,
+        feats,
+        total,
+        choices.战役设定 || campaignFor(sheet.backgroundFeatureName || ''),
+        caster,
+        prof.weapons.includes('军用')
+      )
+      if (reason) locked.push({ name: f.name, disabled: true, hint: reason === '已获得' ? reason : '需要 ' + reason })
+      else if (f.name === '强效龙纹') {
+        const mark = feats.find((n) => books.feats.some((x) => x.category === 'D' && x.name === n))
+        const key = statName(choices[mark + ' · 施法属性'])
+        options.push({ ...f, stats: key ? [key] : mark === '异种龙纹' ? ['CON'] : ['INT', 'WIS', 'CHA'] })
+      } else options.push(f)
+    }
     const choice = one(
       '专长',
       [
         ...(keys.reduce((n, k) => n + Math.max(0, 20 - stat(k)), 0) >= 2 ? ['属性值提升'] : []),
         ...options.map((x) => x.name),
       ],
-      l === 19 ? '可选传奇恩惠，或改选符合条件的专长。' : '选择属性值提升可分配两点，也可以选择一项通用专长。'
+      total >= 19 ? '可选传奇恩惠，或改选符合条件的专长。' : '选择属性值提升可分配两点，也可以选择一项通用专长。'
     )
     if (choice === '属性值提升') {
       for (const title of ['第一点', '第二点']) {
@@ -298,6 +307,8 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     }
     if (sub === '刺客') prof.tools.push('易容工具', '毒药工具')
     if (sub === '妖精漫游者') train('妖冶娴都', 1, list('欺瞒 表演 游说'))
+    if (sub === '契灵宗主') one('契灵类型', list('天族 邪魔 亡灵'))
+    if (sub === '龙兽守卫') one('龙兽精华', list('强酸 寒冷 火焰 闪电 毒素'))
     if (sub === '驯兽师') one('原初伴侣', list('大地野兽 海洋野兽 天空野兽'))
     if (sub === '猎人') one('猎杀技艺', list('巨像屠夫 灭族者'))
   }
@@ -314,6 +325,8 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
         2
       )
     )
+  if (feat === '高等招待龙纹') one('宾至如归属性', list('智力 感知 魅力'))
+  if (feat === '龙之瘢') one('伤害抗性', list('强酸 寒冷 火焰 闪电 毒素'))
   if (feat === '观察力' || feat === '敏锐心灵') {
     const possible = feat === '观察力' ? list('洞悉 调查 察觉') : list('奥秘 历史 调查 自然 宗教')
     const skill = one('专长技能', possible, '已有熟练则改为获得专精。')
@@ -452,6 +465,14 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   }
   if (sub === '战斗大师' && [3, 7, 10, 15].includes(l)) options('战技', 'MV:B', l === 3 ? 3 : 2)
   if (features.includes('超魔法')) options('超魔法', 'MM', 2)
+  const highest = Math.max(
+    sharedSlots(next).filter(Boolean).length,
+    slots('pact', classLevel(next, '魔契师')).findIndex((n) => n > 0) + 1
+  )
+  featSpells(featNames(sheet), total, highest, choices, (sheet.spells ??= []), (title, options, count) =>
+    select(title, options, count, '', [], false)
+  )
+  const fixedByFeat = new Set(sheet.spells.filter((s) => featNote(s.note)).map((s) => s.name))
   const split = partition(next, job)
   const spells = split.own
   function grant(names: string[], note: string) {
@@ -520,7 +541,10 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   if (cast?.type && cast.ability) {
     const from = cast.type === '1/3' ? '法师' : job
     const sources = job === '吟游诗人' && l >= 10 ? [job, '牧师', '德鲁伊', '法师'] : [from]
-    const eligible = spellList.filter((s) => s.level <= rank && s.classes.some((c) => sources.includes(c)))
+    const expanded = expandedList(feats, rank)
+    const eligible = spellList.filter(
+      (s) => s.level <= rank && (expanded.includes(s.name) || s.classes.some((c) => sources.includes(c)))
+    )
     const known = (name: string) => spells.some((x) => x.name === name)
     const cantrips =
       (cast.cantrips?.[l - 1] || 0) +
@@ -595,6 +619,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     const needed = cast.prepared?.[l - 1] || 0
     const isBook = (s: SheetSpell) => ['已准备', '法术书', '招牌法术', '法术精通'].includes(s.note || '') && s.level > 0
     const granted = (name: string) =>
+      fixedByFeat.has(name) ||
       spells.some((x) => x.name === name && ['子职', '始终准备', '招牌法术', '法术精通'].includes(x.note || ''))
     if (job === '法师') {
       const school = schools[sub]
@@ -682,7 +707,10 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   // A spell granted by a path no longer needs to occupy a prepared slot.
   if (job === '法师')
     for (const spell of spells) {
-      if (spell.note === '已准备' && spells.some((x) => x.name === spell.name && x.note === '子职'))
+      if (
+        spell.note === '已准备' &&
+        (fixedByFeat.has(spell.name) || spells.some((x) => x.name === spell.name && x.note === '子职'))
+      )
         spell.note = '法术书'
     }
   sheet.spells = split.combine(spells)
@@ -700,6 +728,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
       choices[t.name === next.className ? '职业施法' : t.name + '施法'] =
         labels[a] + '，豁免 DC ' + (8 + pb + mod(a)) + '，攻击调整值 ' + (pb + mod(a))
   }
+
   const missing = groups.filter((g) => g.selected.length !== g.count)
   const previous = pools(old)
   const increases = pools(next)
@@ -716,6 +745,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     fixed,
     rank,
     resourceChanges,
+    locked,
     ready: !missing.length && (l < 3 || !!path),
   }
 }

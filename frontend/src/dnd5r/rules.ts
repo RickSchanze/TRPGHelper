@@ -1,4 +1,5 @@
 // 2024 PHB 一级选项。catalog.json 仅取 https://5e.kiwee.top/ 的 XPHB 数据。
+import { featSpells, expandedList, campaignFor } from './featRules'
 import { books, spellList, jobs, allBackgrounds, allRaces, bookOf, bookTitle } from './books'
 import type { CharacterSheet, SheetSpell } from '../api/types'
 
@@ -20,6 +21,8 @@ export const methods = ['标准数组', '27 点购点', '掷骰']
 export function newHero() {
   return {
     job: '',
+    campaign: '',
+    jobPicks: {} as Record<string, Record<string, string[]>>,
     origin: '',
     species: '',
     name: '',
@@ -131,6 +134,9 @@ export function build(h: Hero) {
       )
     )
 
+  const required = campaignFor(feats[0] || '')
+  if (h.campaign || required) choices.战役设定 = h.campaign || required
+  if (required && choices.战役设定 !== required) errors[1] = '此起源专长需要' + required + '战役，请更换背景或设定。'
   const left = 27 - h.scores.reduce((sum, v) => sum + costs[v - 8], 0)
   const validScores =
     h.scores.length === 6 &&
@@ -267,6 +273,21 @@ export function build(h: Hero) {
     3 * feats.filter((x) => x === '熟习').length
   )
   skilled.forEach((x) => (skillKeys[x] ? trained : knownTools).push(x))
+  if (feats.includes('穿界者')) one(5, '异界抗性', words('暗蚀 心灵 光耀'))
+  if (feats.includes('紫龙新兵')) {
+    const skills = words('洞悉 表演 游说').filter((x) => !trained.includes(x))
+    trained.push(...choose(5, '待人接物', skills.length ? skills : untrained()))
+  }
+  if (feats.includes('竖琴手特工')) {
+    if (!langs.includes('盗贼黑话')) langs.push('盗贼黑话')
+    knownTools.push(
+      ...choose(
+        5,
+        '乐器训练',
+        instruments.filter((x) => !knownTools.includes(x))
+      )
+    )
+  }
   const expert = h.job === '游荡者' ? choose(5, '专精', trained, 2) : []
   const armor = [...(job?.armor || [])]
   const weapons = [...(job?.weapons || [])]
@@ -306,18 +327,38 @@ export function build(h: Hero) {
   if (grant) add([grant], 1, '始终准备')
   if (h.job === '奇械师') add(['修复术'], 0, '工艺魔法')
   const caster = casting[h.job]
+  featSpells([...feats, choices.战斗风格], 1, caster ? 1 : 0, choices, spells, (title, options, count) =>
+    choose(5, title, options, count)
+  )
+  const granted = new Set(spells.map((s) => s.name))
   if (job && caster) {
     const [cantrips, count, key] = caster
     choices.职业施法 = labels[key] + '，豁免 DC ' + (10 + mod(key)) + '，攻击调整值 ' + (2 + mod(key))
-    add(choose(5, '职业戏法', job.cantrips, cantrips + extra), 0, '职业')
+    add(
+      choose(
+        5,
+        '职业戏法',
+        job.cantrips.filter((s) => !granted.has(s)),
+        cantrips + extra
+      ),
+      0,
+      '职业'
+    )
     const book = h.job === '法师'
     const list = choose(
       5,
       book ? '法术书' : '准备一环法术',
-      job.spells.filter((s) => s !== grant),
+      [...new Set([...job.spells, ...expandedList(feats, 1)])].filter((s) => !granted.has(s)),
       count
     )
-    const prepared = book ? choose(5, '已准备', list, 4) : list
+    const prepared = book
+      ? choose(
+          5,
+          '已准备',
+          list.filter((s) => !granted.has(s)),
+          4
+        )
+      : list
     for (const spell of list) add([spell], 1, prepared.includes(spell) ? '已准备' : '法术书')
   }
   if (choices.魔能祈唤 === '链之魔契') add(['寻获魔宠'], 1, '链之魔契')
@@ -413,7 +454,10 @@ export function build(h: Hero) {
     initiative: dex + (feats.includes('警觉') || h.species === '兔人' ? 2 : 0),
     proficiencyBonus: 2,
     speed:
-      (race?.speed || 30) + (lineage === '木精灵' ? 5 : 0) - (items.has('链甲') && attributes[0].value < 13 ? 10 : 0),
+      (race?.speed || 30) +
+      ((feats.includes('万化本质') ? 5 : 0) + (feats.includes('通行龙纹') ? 5 : 0)) +
+      (lineage === '木精灵' ? 5 : 0) -
+      (items.has('链甲') && attributes[0].value < 13 ? 10 : 0),
     passivePerception: 10 + (skills.find((x) => x.name === '察觉')?.value ?? mod('WIS')),
     savingThrows: Object.fromEntries((job?.saves || []).map((key) => [labels[key], mod(key) + 2])),
   }

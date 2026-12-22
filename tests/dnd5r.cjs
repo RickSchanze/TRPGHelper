@@ -4,7 +4,18 @@ const { buildSync } = require('../frontend/node_modules/esbuild')
 const compiled = {}
 const bundle = buildSync({
   stdin: {
-    contents: ['rules', 'growth', 'combat', 'guidance', 'recovery', 'multiclass', 'books']
+    contents: [
+      'rules',
+      'growth',
+      'combat',
+      'guidance',
+      'recovery',
+      'multiclass',
+      'books',
+      'companions',
+      'triggers',
+      'featRules',
+    ]
       .map((name) => "export * from './" + name + "'")
       .join('\n'),
     resolveDir: require('node:path').resolve(__dirname, '../frontend/src/dnd5r'),
@@ -222,3 +233,122 @@ assert.equal(fourth.sheet.combat.hitPoints - fighter.sheet.combat.hitPoints, 15)
 const touched = levelUp(fighter, '战斗大师', { 专长: ['妖精触碰'] })
 assert.equal(pools(touched).filter((x) => x.key.startsWith('妖精触碰')).length, 2)
 console.log(paths, 'subclass paths to level 20 passed')
+
+// Optional content must preserve alternative prerequisites and the actual source of a feat.
+const check = (name, owned = [], caster = false, martial = false, level = 4, campaign = '') =>
+  rules.prerequisite(
+    rules.books.feats.find((f) => f.name === name),
+    owned,
+    level,
+    campaign,
+    caster,
+    martial
+  )
+assert.ok(check('咒火专家'))
+assert.equal(check('咒火专家', [], true), '')
+assert.equal(check('咒火专家', ['咒火火花']), '')
+assert.equal(check('紫龙指挥官', [], false, true), '')
+assert.equal(check('魔法行家', ['魔法学徒·法师']), '')
+assert.ok(check('强效龙纹'))
+assert.equal(check('强效龙纹', ['医疗龙纹']), '')
+assert.ok(check('哨戒龙纹', ['医疗龙纹'], false, false, 4, '艾伯伦'))
+assert.ok(check('西伯瑞斯之恩惠', [], true, false, 19))
+assert.equal(check('西伯瑞斯之恩惠', [], true, false, 19, '艾伯伦'), '')
+for (const feat of rules.books.feats) {
+  const choices = {},
+    spells = []
+  rules.featSpells([feat.name, '魔法学徒·法师'], 20, 9, choices, spells, (title, options, count) => {
+    assert.ok(options.length >= count, title)
+    return options.slice(0, count)
+  })
+  assert.ok(!feat.spells.length || spells.length, feat.name)
+}
+function fromBook(origin, job = '战士') {
+  const bg = backgrounds.find((x) => x.name === origin)
+  const h = {
+    ...newHero(),
+    job,
+    origin,
+    species: '矮人',
+    name: '测试',
+    bonuses: keys.map((k) => Number(bg.abilities.includes(k))),
+  }
+  for (let n = 0; n < 10; n++) {
+    const model = build(h)
+    if (!model.errors.some(Boolean)) return model.payload
+    for (const g of model.groups) h.picks[g.title] = g.options.slice(0, g.count)
+  }
+  throw Error(origin)
+}
+const marked = levelUp(levelUp(fromBook('梅丹尼家族后裔', '法师')), '防护师')
+assert.ok(marked.sheet.spells.some((s) => s.name === '识破隐形' && s.note.includes('侦测龙纹')))
+const greater = levelUp(marked, undefined, { 专长: ['强效龙纹'] })
+assert.ok(greater.sheet.spells.some((s) => s.name === '鉴定术' && s.note === '侦测龙纹 · 始终准备'))
+assert.equal(recover(pools(greater), '短休').markSlot, 1)
+const owner = fromBook('魔宠训练家')
+assert.ok(owner.sheet.spells.some((s) => s.name === '寻获魔宠'))
+const petActions = (card, name, i = 0) =>
+  rules.companionActions(
+    card,
+    pools(card),
+    rules.companions(card).find((p) => p.name === name),
+    i
+  )
+const summoned = petActions(owner, '魔宠').find((a) => a.label.includes('魔宠密友'))
+assert.equal(summoned.changes['pet:魔宠:hp'], 4)
+owner.sheet.resourceValues = { ...summoned.changes }
+assert.ok(!rules.events(owner, pools(owner), 0).actions.find((x) => x.label === '魔宠协助').disabled)
+const steel = levelUp(levelUp(qualify('奇械师')), '战地匠师')
+assert.equal(pools(steel).find((r) => r.key === 'pet:钢铁守卫:hp').max, 20)
+assert.equal(petActions(steel, '钢铁守卫')[0].changes.bonus, 0)
+steel.sheet.resourceValues = { 'pet:钢铁守卫:hp': 0 }
+const revive = petActions(steel, '钢铁守卫')[0].changes
+assert.equal(revive.action, 0)
+assert.equal(revive.slot1, 2)
+assert.equal(revive['pet:钢铁守卫:hp'], 20)
+const caster = levelUp(levelUp(qualify('法师')), '防护师')
+caster.sheet.spells.push({ name: '野兽召唤术', level: 2, note: '已准备' })
+const beast = petActions(caster, '野兽召唤术', 1)[0]
+assert.equal(beast.changes.focus, 1)
+assert.equal(beast.changes.slot2, 1)
+assert.equal(beast.changes['pet:野兽召唤术:hp'], 20)
+const spark = fromBook('咒火学徒')
+const absorb = rules
+  .events(spark, pools(spark), 6, () => 4)
+  .actions.find((x) => x.label === '魔法吸收')
+  .run()
+assert.equal(absorb.changes.absorb, 0)
+assert.equal(absorb.changes.hp, spark.sheet.combat.hitPoints - 2)
+spark.sheet.resourceValues = absorb.changes
+assert.ok(rules.events(spark, pools(spark), 6).actions.find((x) => x.label === '魔法吸收').disabled)
+assert.equal(recover(pools(spark), '回合').absorb, 1)
+const phase = fromBook('魔宠训练家')
+phase.sheet.spells.push({ name: '寻获魔宠', level: 1, note: '链之魔契' })
+const familiar = rules.companions(phase).find((p) => p.name === '魔宠')
+assert.equal(familiar.forms.length, 19)
+const imp = petActions(phase, '魔宠', 11).find((b) => b.label.includes('链之魔契'))
+assert.equal(imp.changes.action, 0)
+phase.sheet.resourceValues = imp.changes
+assert.equal(pools(phase).find((x) => x.key === 'pet:魔宠:hp').max, 23)
+const walker = base('战士')
+walker.sheet.featureChoices.人类起源专长 = '穿界者'
+const jump = rules.events(walker, pools(walker), 0).actions.find((x) => x.label === '穿界步')
+assert.equal(jump.run().changes.speed, walker.sheet.combat.speed - 15)
+walker.sheet.resourceValues = jump.run().changes
+assert.ok(rules.events(walker, pools(walker), 0).actions.find((x) => x.label === '穿界步').disabled)
+assert.equal(recover(pools(walker), '回合').stepTurn, 1)
+const expert = levelUp(levelUp(levelUp(fromBook('异种后裔')), '勇士'), undefined, { 专长: ['高等异种龙纹'] })
+assert.equal(recover(pools(expert), '短休').fortitude, 1)
+assert.equal(
+  rules
+    .events(expert, pools(expert), 0, (s) => s)
+    .actions.find((x) => x.label === '异种坚韧')
+    .run().text,
+  '异种坚韧 · 豁免 +6'
+)
+const companion = levelUp(levelUp(qualify('游侠')), '龙兽守卫')
+assert.equal(pools(companion).find((r) => r.key === 'pet:龙兽伙伴:hp').max, 20)
+assert.deepEqual(advance(marked, { 专长: ['强效龙纹'] }).groups.find((x) => x.title === '专长属性').options, [
+  marked.sheet.featureChoices['侦测龙纹 · 施法属性'],
+])
+console.log('Expansion feats, granted spells, summons and triggers passed')

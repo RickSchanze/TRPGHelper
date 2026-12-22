@@ -3093,6 +3093,8 @@ async function finish(): Promise<void> {
   finishing.value = true
   try {
     if (isRevised.value && revised.value) {
+      const missing=revised.value.errors.findIndex(Boolean)
+      if(missing>=0){toast(revised.value.errors[missing]);jumpToStep(missing+1);return}
       const created = await request<CharacterDetail>({ url: '/api/characters', method: 'POST', data: revised.value.payload })
       submitted.value = true
       completeDraft()

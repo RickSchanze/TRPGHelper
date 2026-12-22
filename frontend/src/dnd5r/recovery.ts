@@ -73,7 +73,7 @@ export function startCombat(card: CharacterDetail, rows: Pool[]): State {
   const changes: State = {}
   const level = (name: string) => classLevel(card, name)
   for (const r of rows) {
-    if (r.recovery === '回合') changes[r.key] = r.max
+    if (r.recovery === '回合' || r.key === 'trigger:法术过载') changes[r.key] = r.max
     if (r.key === 'bard' && level('吟游诗人') >= 18) changes.bard = Math.min(r.max, Math.max(r.current, 2))
     if (r.key === 'ki' && level('武僧') >= 15) changes.ki = Math.max(r.current, 4)
     if (r.key === 'wild' && level('德鲁伊') >= 20) changes.wild = Math.max(r.current, 1)

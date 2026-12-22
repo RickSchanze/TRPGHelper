@@ -122,11 +122,13 @@ const current = computed(() => choices.value.filter((x) => classLevel(props.card
 const fresh = computed(() => choices.value.filter((x) => !classLevel(props.card, x.name)))
 const available = computed(() => fresh.value.filter((x) => !bookOf('职业', x.name)))
 const extraJobs = computed(() => fresh.value.filter((x) => bookOf('职业', x.name)))
+const drafts = new Map<string, { roll: number; picks: Picks }>()
 function chooseJob(name: string) {
   if (saving.value || name === job.value) return
+  drafts.set(job.value, { roll: roll.value, picks: picks.value })
   job.value = name
-  roll.value = 0
-  picks.value = {}
+  roll.value = drafts.get(name)?.roll || 0
+  picks.value = drafts.get(name)?.picks || {}
   search.value = {}
 }
 const sides = computed(() => hitDie(job.value))
@@ -134,6 +136,7 @@ const result = computed(() => advance(props.card, picks.value, roll.value, job.v
 const combat = computed(() => result.value.next.sheet.combat)
 const featHint = computed(() => {
   const feat = [...data.feats, ...books.feats].find((x) => x.name === picks.value.专长?.[0])
+  if (feat?.name === '强效龙纹') return '龙纹施法属性 +1。获得龙纹专用法术位，短休或长休恢复。'
   return feat?.stats.length
     ? (feat.epic ? '传奇恩惠' : '通用专长') + '　' + feat.stats.map((k) => labels[k]).join('、') + '中一项 +1'
     : ''
@@ -141,7 +144,7 @@ const featHint = computed(() => {
 const pending = computed(() => result.value.missing.map((x) => x.title).join('、'))
 const gains = computed(() =>
   result.value.increases
-    .filter((p) => p.key !== 'hp')
+    .filter((p) => p.key !== 'hp' && p.group !== '伙伴状态')
     .map((p) => p.label + ' × ' + p.max)
     .join('、')
 )
@@ -163,12 +166,22 @@ const extraPaths = computed(() =>
 const visible = computed(() =>
   result.value.groups.map((g) => {
     const items = g.options
-      .map((name) => ({ name, label: spellLabel(name), active: g.selected.includes(name) }))
+      .map((name) => ({
+        name,
+        label: g.title === '专长' ? name : spellLabel(name),
+        hint: g.title === '专长' ? books.feats.find((f) => f.name === name)?.benefits.join('、') : '',
+        active: g.selected.includes(name),
+      }))
       .filter((x) => x.label.includes((search.value[g.title] || '').trim()))
     return {
       ...g,
       shown: items.filter((x) => !bookOf(g.title, x.name)),
-      extra: items.filter((x) => bookOf(g.title, x.name)),
+      extra: [
+        ...items.filter((x) => bookOf(g.title, x.name)),
+        ...(g.title === '专长'
+          ? result.value.locked.filter((x) => x.name.includes((search.value[g.title] || '').trim()))
+          : []),
+      ],
     }
   })
 )

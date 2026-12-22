@@ -24,6 +24,7 @@ import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { careers, slots, ranks } from './combat'
+import { featNote, expandedList, featNames } from './featRules'
 import { spellList, bookOf } from './books'
 import { partition, classLevel } from './multiclass'
 import BookOptions from './BookOptions.vue'
@@ -42,10 +43,12 @@ const changed = computed(() => original.value.filter((name) => !selected.value.i
 const available = computed(() => {
   const job = props.job!
   const max = slots(careers[job].type, classLevel(props.card, job)).filter((n) => n > 0).length
+  const expanded = expandedList(featNames(props.card.sheet), max)
   const source = book.value
     ? current.value.filter((s) => s.note === '已准备' || s.note === '法术书')
-    : spellList.filter((s) => s.classes.includes(job) && s.level <= max)
+    : spellList.filter((s) => (s.classes.includes(job) || expanded.includes(s.name)) && s.level <= max)
   const fixed = current.value.filter((s) => s.note === '子职' || s.note === '始终准备').map((s) => s.name)
+  fixed.push(...(props.card.sheet.spells || []).filter((s) => featNote(s.note)).map((s) => s.name))
   return source
     .filter((s) => s.level > 0 && !fixed.includes(s.name))
     .map((s) => ({ name: s.name, level: s.level, label: ranks[s.level] + ' · ' + s.name }))
