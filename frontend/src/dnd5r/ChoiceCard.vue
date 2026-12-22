@@ -1,7 +1,7 @@
 <template>
   <view
     class="choice"
-    :class="[role, { creation, simple: !brief && !meta, active: selected, illustrated: info?.imageUrl, disabled: item.disabled, wide: kind === '子职' }]"
+    :class="[role, { active: selected, illustrated: info?.imageUrl, disabled: item.disabled, wide: kind === '子职' }]"
     @tap="select"
   >
     <view class="frame" v-if="info?.imageUrl">
@@ -24,7 +24,7 @@ import { computed } from 'vue'
 import type { Choice } from './books'
 import { guide } from './guide'
 import { openKeyword } from '../stores/keywords'
-const props = defineProps<{ creation?: boolean; kind: string; item: Choice; selected: boolean; role: string }>()
+const props = defineProps<{ kind: string; item: Choice; selected: boolean; role: string }>()
 const emit = defineEmits<{ (e: 'pick', name: string): void }>()
 const info = computed(() => guide(props.item.name, props.kind))
 const meta = computed(() => {
@@ -149,69 +149,6 @@ function select() {
 @media (min-width: 650px) {
   .wide .frame {
     max-width: 310px;
-  }
-}
-@media (max-width: 600px) {
-  .creation {
-    min-height: 44px;
-    border-radius: 12px;
-  }
-  .creation .copy {
-    padding: 0 12px 10px;
-  }
-  .creation.simple .copy {
-    padding: 6px 12px;
-  }
-  .creation.simple .caption {
-    min-height: 32px;
-  }
-  .creation .caption {
-    min-height: 44px;
-  }
-  .creation .r5-name {
-    font-size: 16px;
-    line-height: 1.4;
-  }
-  .creation .inspect {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 52px;
-    min-height: 44px;
-    padding: 0 4px;
-    margin: 0 -8px 0 0;
-    font-size: 14px;
-  }
-  .creation .meta, .creation .brief {
-    font-size: 14px;
-    line-height: 1.5;
-    margin-top: 0;
-  }
-  .creation .meta {
-    margin-top: -4px;
-    margin-bottom: 4px;
-  }
-  .creation.illustrated {
-    display: grid;
-    grid-template-columns: 35% minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    column-gap: 12px;
-    padding: 6px 12px 10px 10px;
-  }
-  .creation.illustrated .copy {
-    display: contents;
-  }
-  .creation.illustrated .frame {
-    grid-row: 1 / 3;
-    align-self: center;
-    border-radius: 7px;
-  }
-  .creation.illustrated .brief {
-    grid-column: 1 / -1;
-    margin-top: 6px;
-  }
-  .creation .mark {
-    font-size: 12px;
   }
 }
 </style>

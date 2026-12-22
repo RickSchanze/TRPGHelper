@@ -1858,8 +1858,60 @@
       font-weight: 600;
       color: $trpg-accent-deep;
     }
-    .panel.revised {
+    .panel {
       padding: 12px;
+    }
+    .class-detail, .bg-card-detail, .choice-details, .attr-chip, .skill-chip, .desc-random {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      min-width: 44px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    .class-sub, .class-desc, .race-desc, .bg-card-desc, .option-hint, .attr-choice-hint,
+    .option-count, .feature, .spell-meta, .spell-desc, .equip-kit-line, .attr-name {
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .class-name, .race-name, .bg-card-name, .spell-name, .bg-block-title {
+      font-size: 17px;
+    }
+    .attr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .attr-card { padding: 8px; }
+    .attr-card-head { flex-wrap: wrap; }
+    .attr-snap-link, .skill-ability, .attr-final-hint, .attr-final-label, .attr-snap-label, .equip-stat,
+    .race-speed, .race-badge, .bg-field-tip, .desc-label { font-size: 13px; }
+    .equip-row, .equip-kit-name, .attr-final-title { font-size: 15px; }
+    .equip-row { justify-content: space-between; overflow-wrap: anywhere; }
+    .equip-row text:first-child { width: auto; }
+    .equip-stat-value, .attr-final-value, .attr-snap-value { font-size: 18px; }
+    .attr-final-head { flex-wrap: wrap; }
+    .attr-final-hint { flex: auto; text-align: left; }
+    .skill-chip { padding: 4px 10px; }
+    .skill-chosen .skill-ability { color: inherit; }
+    .skill-chip .choice-details {
+      border: 0;
+      margin-right: -6px;
+      padding: 0 5px;
+      font-size: 13px;
+      text-decoration: underline dotted;
+      text-underline-offset: 3px;
+    }
+    .skill-chip .choice-details::after { border: 0; }
+    .desc-input, .desc-textarea {
+      box-sizing: border-box;
+      min-height: 44px;
+      font-size: 16px;
+    }
+    .background-search, .feature-block .desc-input { margin: 8px 0; border: 1px solid $trpg-line; padding: 0 10px; }
+    .feature-block .bg-block-title {
+      position: sticky;
+      top: var(--window-top, 0px);
+      z-index: 3;
+      padding: 8px 0;
+      background: #fffdf8;
     }
     .wizard-dock {
       gap: 8px;

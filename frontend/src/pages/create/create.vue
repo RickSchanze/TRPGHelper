@@ -121,12 +121,21 @@
         <!-- #endif -->
 
         <WizardProgress
-          :short-labels="isRevised ? ['职业', '物种', '背景', '属性', '特性', '装备'] : undefined"
+          :short-labels="isRevised ? revisedLabels : undefined"
           :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep"
         />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <HeroWizard :key="currentStep?.id" v-if="isRevised && draft.hero && revised && revisedPages[step - 1]" :h="draft.hero" :model="revised" :page="revisedPages[step - 1]" />
+        <template v-if="isRevised && draft.hero && revised && revisedPage">
+          <RevisedClassStepPanel v-if="revisedPage.kind === 'revisedClass'" />
+          <RevisedRaceStepPanel v-else-if="revisedPage.kind === 'revisedSpecies'" />
+          <RevisedSubraceStepPanel v-else-if="revisedPage.kind === 'revisedLineage'" />
+          <RevisedBackgroundStepPanel v-else-if="revisedPage.kind === 'revisedOrigin'" />
+          <RevisedAttributesStepPanel v-else-if="revisedPage.kind === 'revisedScores'" />
+          <RevisedSkillsStepPanel v-else-if="revisedPage.kind === 'revisedDetails'" />
+          <RevisedEquipmentStepPanel v-else-if="revisedPage.kind === 'revisedGear'" />
+          <view v-if="revisedPage.error" class="load-error" role="status">{{ revisedPage.error }}</view>
+        </template>
         <InvestigatorWizard v-else-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
         <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
@@ -205,10 +214,10 @@
 
         <view class="align-grid">
           <view
-            v-for="item in alignments"
+            v-for="item in alignmentOptions"
             :key="item.code"
             class="align-cell"
-            :class="{ 'align-cell-selected': draft.alignmentCode === item.code }"
+            :class="{ 'align-cell-selected': selectedAlignment === item.code }"
             :style="{ borderTopColor: item.accent || DEFAULT_ACCENT }"
             @tap="pickAlignment(item)"
           >
@@ -232,7 +241,7 @@
               class="align-info"
               @tap.stop="openAlignmentKeyword(item)"
             >i</view>
-            <view v-if="draft.alignmentCode === item.code" class="align-check">✓</view>
+            <view v-if="selectedAlignment === item.code" class="align-check">✓</view>
           </view>
         </view>
       </view>
@@ -378,8 +387,15 @@ import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
 import LevelUp from '../../dnd5r/LevelUp.vue'
-import HeroWizard from '../../dnd5r/HeroWizard.vue'
-import { newHero, heroPages, heroDraftPage, build as buildHero } from '../../dnd5r/rules'
+import RevisedClassStepPanel from '../../dnd5r/create/ClassStepPanel.vue'
+import RevisedRaceStepPanel from '../../dnd5r/create/RaceStepPanel.vue'
+import RevisedSubraceStepPanel from '../../dnd5r/create/SubraceStepPanel.vue'
+import RevisedBackgroundStepPanel from '../../dnd5r/create/BackgroundStepPanel.vue'
+import RevisedAttributesStepPanel from '../../dnd5r/create/AttributesStepPanel.vue'
+import RevisedSkillsStepPanel from '../../dnd5r/create/SkillsStepPanel.vue'
+import RevisedEquipmentStepPanel from '../../dnd5r/create/EquipmentStepPanel.vue'
+import { creationKey, railClasses, railSpecies, details as revisedDetails } from '../../dnd5r/create/useCreation'
+import { newHero, creationPages, heroDraftPage, build as buildHero } from '../../dnd5r/rules'
 import InvestigatorWizard from '../../coc7/InvestigatorWizard.vue'
 import { newInvestigator, payload, sheet as investigatorSheet } from '../../coc7/rules'
 import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
@@ -588,7 +604,12 @@ const subclassStepHidden = computed(() => {
  * 这样 draft.step 始终是可见步骤的序号；开发者模式打开时它才回到流程里。
  * 升级模式再把已经定下来的步骤（职业 / 种族 / 亚种 / 背景）整步去掉，只留下会变的部分。
  */
-const revisedPages = computed(() => isRevised.value && revised.value ? heroPages(steps.value, revised.value) : [])
+const revisedPages = computed(() => isRevised.value && revised.value ? creationPages(steps.value, revised.value) : [])
+const shortTitles: Record<string, string> = {
+  revisedClass: '职业', revisedSpecies: '物种', revisedLineage: '血系', revisedOrigin: '背景',
+  revisedScores: '属性', revisedDetails: '特性', revisedGear: '装备',
+}
+const revisedLabels = computed(() => revisedPages.value.map(p => shortTitles[p.kind]))
 const visibleSteps = computed(() =>
   isRevised.value ? revisedPages.value : steps.value.filter((item) => {
     if (item.kind === 'subclass' && subclassStepHidden.value) {
@@ -611,6 +632,12 @@ const { step, currentStep, completed, reachable, canNext, isLastStep, restoreSte
     draft, steps: visibleSteps, ready, started, upgrade: isUpgrade,
     busy: () => finishing.value || submitted.value, isDone: isStepDone, persist: persistDraft, finish,
   })
+const revisedPage = computed(() => revisedPages.value[step.value - 1])
+provide(creationKey, {
+  h: computed(() => draft.value.hero!),
+  model: computed(() => revised.value!),
+  page: revisedPage,
+})
 const isRaceStep = computed(() => currentStep.value?.kind === 'race')
 const isSubraceStep = computed(() => currentStep.value?.kind === 'subrace')
 const isBackgroundStep = computed(() => currentStep.value?.kind === 'background')
@@ -1268,6 +1295,11 @@ const pickedAlignment = computed<AlignmentOption | null>(() => {
 })
 /** 右侧卡片进度条：职业、种族、亚种都用同一套 */
 const railOptions = computed(() => {
+  switch (revisedPage.value?.kind) {
+    case 'revisedClass': return railClasses
+    case 'revisedSpecies': return railSpecies
+    case 'revisedLineage': return revisedPage.value.groups[0].options.map(name => ({ name, code: name }))
+  }
   if (isClassStep.value) {
     return classes.value
   }
@@ -1284,6 +1316,11 @@ const railOptions = computed(() => {
 })
 watch(railOptions, () => { void nextTick(measureRail) })
 const railSelectedCode = computed(() => {
+  switch (revisedPage.value?.kind) {
+    case 'revisedClass': return draft.value.hero?.job
+    case 'revisedSpecies': return draft.value.hero?.species
+    case 'revisedLineage': return revisedPage.value.groups[0].selected[0]
+  }
   if (isClassStep.value) {
     return draft.value.classCode
   }
@@ -1299,7 +1336,8 @@ const railSelectedCode = computed(() => {
   return null
 })
 const railSelector = computed(() =>
-  isClassStep.value ? '.class-card' : isRaceStep.value ? '.race-card' : '.subrace-card',
+  isClassStep.value || revisedPage.value?.kind === 'revisedClass' ? '.class-card'
+    : isRaceStep.value || revisedPage.value?.kind === 'revisedSpecies' ? '.race-card' : '.subrace-card',
 )
 /** 只有流程就绪后才显示底部操作栏。 */
 const flowActive = computed(() => ready.value && started.value && visibleSteps.value.length > 0)
@@ -1318,10 +1356,7 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
-  if (isRevised.value) {
-    const page = revisedPages.value[index]
-    return page?.error === '' && (page.kind !== 'revisedDetails' && page.kind !== 'revisedGear' || page.groups.length > 0)
-  }
+  if (isRevised.value) return revisedPages.value[index]?.error === ''
   if (isCoc.value) {
     if (index < 2) return cocErrors.value[index] === ''
     return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
@@ -1773,7 +1808,22 @@ async function loadAlignments(): Promise<void> {
   }
 }
 
+const alignmentIcons: Record<string, string> = {
+  守序善良: 'lawful-good', 中立善良: 'neutral-good', 混乱善良: 'chaotic-good',
+  守序中立: 'lawful-neutral', 绝对中立: 'true-neutral', 混乱中立: 'chaotic-neutral',
+  守序邪恶: 'lawful-evil', 中立邪恶: 'neutral-evil', 混乱邪恶: 'chaotic-evil',
+}
+const alignmentOptions = computed<AlignmentOption[]>(() => {
+  if (!isRevised.value) return alignments.value
+  const group = revisedPage.value?.groups.find(g => g.title === '阵营')
+  return group?.options.map(name => ({ code: name, name, iconUrl: '/static/alignments/' + alignmentIcons[name] + '.svg' })) ?? []
+})
+const selectedAlignment = computed(() => isRevised.value ? revised.value?.payload.alignmentName : draft.value.alignmentCode)
 function openAlignmentSheet(): void {
+  if (isRevised.value) {
+    alignmentSheetVisible.value = true
+    return
+  }
   if (!alignments.value.length) {
     void loadAlignments()
     return
@@ -1789,17 +1839,22 @@ function closeAlignmentSheet(): void {
 }
 
 function pickAlignment(option: AlignmentOption): void {
-  draft.value.alignmentCode = option.code
-  draft.value.alignmentName = option.name
+  if (isRevised.value && draft.value.hero) {
+    draft.value.hero.picks.阵营 = [option.name]
+  } else {
+    draft.value.alignmentCode = option.code
+    draft.value.alignmentName = option.name
+  }
   alignmentSheetVisible.value = false
   persistDraft()
 }
 
 function hasAlignmentKeyword(name: string): boolean {
-  return Boolean(findKeyword(name))
+  return isRevised.value || Boolean(findKeyword(name))
 }
 
 function openAlignmentKeyword(option: AlignmentOption): void {
+  if (isRevised.value) return revisedDetails(option.name, '阵营')
   if (!findKeyword(option.name)) {
     return
   }
@@ -2888,12 +2943,13 @@ function setDraftAge(value: string): void {
 async function randomCharacterName(): Promise<void> {
   try {
     const names = await request<string[]>({
-      url: `/api/generator/names?systemCode=${draft.value.systemCode}&count=1`,
+      url: `/api/generator/names?systemCode=${isRevised.value ? 'dnd5e' : draft.value.systemCode}&count=1`,
       auth: false,
     })
     if (names[0]) {
-      draft.value.characterName = names[0]
-    }
+      if (isRevised.value && draft.value.hero) draft.value.hero.name = names[0]
+      else draft.value.characterName = names[0]
+    } else toast('暂无可用姓名')
   } catch {
     toast('名字生成失败')
   }
@@ -3112,7 +3168,15 @@ async function finish(): Promise<void> {
         toast(revisedPages.value[missing].error)
         return
       }
-      const created = await request<CharacterDetail>({ url: '/api/characters', method: 'POST', data: revised.value.payload })
+      const { age, gender, height, weight, appearance, ideal, bond, flaw } = draft.value
+      const { sheet, ...character } = revised.value.payload
+      const created = await request<CharacterDetail>({
+        url: '/api/characters', method: 'POST',
+        data: {
+          ...character, age,
+          sheet: { ...sheet, gender, height, weight, appearance, personality: { ...sheet.personality, ideal, bond, flaw } },
+        },
+      })
       submitted.value = true
       completeDraft()
       uni.redirectTo({ url: '/pages/detail/detail?id=' + created.id })

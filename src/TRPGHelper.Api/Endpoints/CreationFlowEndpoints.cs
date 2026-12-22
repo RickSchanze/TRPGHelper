@@ -25,10 +25,12 @@ public static class CreationFlowEndpoints
                 {
                     return Results.Ok(new CreationFlowDto(system.Code, system.Name, [
                         new("5r-class", "revisedClass", "选择职业", null),
-                        new("5r-origin", "revisedOrigin", "决定起源", null),
-                        new("5r-scores", "revisedScores", "分配属性", null),
-                        new("5r-alignment", "revisedAlignment", "姓名与阵营", null),
-                        new("5r-details", "revisedDetails", "完善细节", null)
+                        new("5r-species", "revisedSpecies", "选择物种", null),
+                        new("5r-lineage", "revisedLineage", "血系与传承", null),
+                        new("5r-origin", "revisedOrigin", "决定背景", null),
+                        new("5r-scores", "revisedScores", "决定属性", null),
+                        new("5r-details", "revisedDetails", "技能与特性", null),
+                        new("5r-gear", "revisedGear", "起始装备", null)
                     ]));
                 }
                 if (system?.Code == "coc7")
