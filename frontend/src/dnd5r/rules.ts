@@ -1,7 +1,7 @@
 // 2024 PHB 一级选项。catalog.json 仅取 https://5e.kiwee.top/ 的 XPHB 数据。
 import { featSpells, expandedList, campaignFor } from './featRules'
 import { books, spellList, jobs, allBackgrounds, allRaces, bookOf, bookTitle } from './books'
-import type { CharacterSheet, SheetSpell } from '../api/types'
+import type { CharacterSheet, CreationStep, SheetSpell } from '../api/types'
 
 export const classes = jobs,
   backgrounds = allBackgrounds,
@@ -90,7 +90,8 @@ export function build(h: Hero) {
   const job = classes.find((x) => x.name === h.job)
   const bg = backgrounds.find((x) => x.name === h.origin)
   const race = races.find((x) => x.name === h.species)
-  const errors = [job ? '' : '请选择职业', bg && race ? '' : '请选择背景和物种', '', '', '']
+  const errors = [job ? '' : '请选择职业', bg ? '' : '请选择背景', '', '', '']
+  const speciesError = race ? '' : '请选择物种'
   const groups: Group[] = []
   const choices: Record<string, string> = {}
   function choose(step: number, title: string, options: string[], count = 1) {
@@ -100,7 +101,6 @@ export function build(h: Hero) {
       .filter((x) => options.includes(x))
       .slice(0, count)
     groups.push({ step, title, options, count, selected })
-    if (selected.length !== count) errors[step - 1] ||= '请选择' + count + '项「' + title + '」'
     if (selected.length) choices[title] = selected.join('、')
     return selected
   }
@@ -482,7 +482,12 @@ export function build(h: Hero) {
     featureChoices: choices,
     spells,
   }
+  const baseErrors = [...errors]
+  errors[1] ||= speciesError
+  for (const group of groups) errors[group.step - 1] ||= missingChoice(group)
   return {
+    baseErrors,
+    speciesError,
     errors,
     groups,
     job,
@@ -500,4 +505,53 @@ export function build(h: Hero) {
       sheet,
     },
   }
+}
+
+function missingChoice(group: Group) {
+  const remaining = group.count - group.selected.length
+  return remaining ? '「' + group.title + '」还需选 ' + remaining + ' 项' : ''
+}
+
+// 接口返回五个固定阶段。把随角色变化的选项拆成独立页面，用选项名定位草稿。
+export function heroPages(stages: CreationStep[], model: ReturnType<typeof build>) {
+  const pages: (CreationStep & { groups: Group[]; error: string })[] = []
+  function add(step: CreationStep, error = '', groups: Group[] = []) {
+    pages.push({ ...step, groups, error: error || groups.map(missingChoice).find(Boolean) || '' })
+  }
+  function choices(group: Group) {
+    const id = '5r-pick-' + group.title
+    add({ id, kind: id, title: group.title }, '', [group])
+  }
+  const origin = model.groups.filter(g => g.step === 2)
+  const details = model.groups.filter(g => g.step === 5)
+  for (const stage of stages) {
+    switch (stage.kind) {
+      case 'revisedClass':
+        add(stage, model.baseErrors[0])
+        break
+      case 'revisedOrigin':
+        add({ ...stage, title: '选择背景' }, model.baseErrors[1])
+        origin.filter(g => g.title === '黑暗赠礼').forEach(choices)
+        add({ id: '5r-species', kind: 'revisedSpecies', title: '选择物种' }, model.speciesError)
+        for (const g of origin) {
+          if (g.title !== '黑暗赠礼' && !g.title.includes('语言')) choices(g)
+        }
+        add({ id: '5r-languages', kind: 'revisedLanguages', title: '选择语言' }, '',
+          origin.filter(g => g.title.includes('语言')))
+        break
+      case 'revisedScores':
+        add(stage, model.baseErrors[2])
+        break
+      case 'revisedAlignment':
+        add(stage, model.baseErrors[3], model.groups.filter(g => g.step === 4))
+        break
+      case 'revisedDetails':
+        details.filter(g => !g.title.endsWith('装备')).forEach(choices)
+        add({ id: '5r-gear', kind: 'revisedGear', title: '起始装备' }, model.baseErrors[0] || model.baseErrors[1],
+          details.filter(g => g.title.endsWith('装备')))
+        add({ ...stage, title: '核对角色' }, model.errors.find(Boolean))
+        break
+    }
+  }
+  return pages
 }

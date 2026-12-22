@@ -1,14 +1,12 @@
 <template>
   <view class="panel revised">
     <view class="edition">DND 5R　/　2024　·　一级角色</view>
-    <template v-if="step === 1">
+    <template v-if="page.kind === 'revisedClass'">
       <view class="heading">选择职业</view>
-      <view class="small"
-        >先选初始职业。升级时可兼职，新旧职业的主要属性都要达到 13，战士的力量或敏捷满足一项即可。</view
-      >
-      <view class="small">点卡片选择，点「详情」看成长路线。下划线词语可点开查看。</view>
+      <view class="small">点卡片选择职业，点「详情」查看成长路线。</view>
       <view class="grid"
         ><ChoiceCard
+          compact
           v-for="job in coreJobs"
           :key="job.name"
           role="tile"
@@ -17,22 +15,10 @@
           :selected="h.job === job.name"
           @pick="setJob"
       /></view>
-      <BookOptions kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
-      <view v-if="model.job" class="summary"
-        >{{ h.job }} · <RuleText :text="model.job.features.join('、')" /><view
-          >豁免熟练　<RuleText :text="saves"
-        /></view>
-        <view><RuleText :text="jobHint[h.job]" /></view>
-        <view class="small"
-          >职业技能选 {{ model.job.count }} 项 · <RuleText :text="model.job.skills.join('、')"
-        /></view>
-        <view class="small"
-          >护甲训练 · {{ model.job.armor.join('、') || '无' }}　武器 · {{ model.job.weapons.join('、') }}</view
-        >
-        <view class="small">职业 3 级可选 {{ pathCount }} 个子职，含扩展书</view></view
-      >
+      <BookOptions compact kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
+      <view v-if="model.job" class="summary">{{ h.job }} · <RuleText :text="jobHint[h.job]" /></view>
     </template>
-    <template v-if="step === 2">
+    <template v-if="page.kind === 'revisedOrigin'">
       <view class="heading">战役设定</view>
       <view class="wrap">
         <view
@@ -50,6 +36,7 @@
       <view class="hint" v-if="!coreBackgrounds.length && !extraBackgrounds.length">未找到背景，试试专长名。</view>
       <view class="grid"
         ><ChoiceCard
+          compact
           v-for="b in coreBackgrounds"
           :key="b.name"
           kind="背景"
@@ -58,24 +45,27 @@
           :selected="h.origin === b.name"
           @pick="setOrigin"
       /></view>
-      <BookOptions kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
+      <BookOptions compact kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
       <view v-if="model.bg" class="summary">
         <view>{{ h.origin }} · 起源专长　<RuleText kind="专长" :text="model.bg.feat" /></view>
         <view class="small">{{
           originHint[model.bg.feat] ||
           originBenefit ||
           (model.bg.feat.startsWith('魔法学徒')
-            ? '在完善细节时选择施法属性、两道戏法和一道一环法术。'
+            ? '稍后选择施法属性、两道戏法和一道一环法术。'
             : '扩展背景会记录此专长，请与主持人确认适用的设定与效果。')
         }}</view>
         <view>可加属性　<RuleText :text="abilities" /></view>
         <view>熟练　<RuleText :text="model.bg.skills.join('、')" />、{{ model.bg.tool }}</view>
       </view>
+    </template>
+    <template v-if="page.kind === 'revisedSpecies'">
       <view class="heading">物种</view>
       <input v-model="raceQuery" class="field" placeholder="搜索物种或特性" />
       <view class="hint" v-if="!coreRaces.length && !extraRaces.length">未找到物种，请更换关键词。</view>
       <view class="grid"
         ><ChoiceCard
+          compact
           v-for="r in coreRaces"
           :key="r.name"
           kind="物种"
@@ -84,14 +74,16 @@
           :selected="h.species === r.name"
           @pick="h.species = $event"
       /></view>
-      <BookOptions kind="物种" :options="extraRaces" :selected="[h.species]" @pick="h.species = $event" />
+      <BookOptions compact kind="物种" :options="extraRaces" :selected="[h.species]" @pick="h.species = $event" />
       <view v-if="model.race" class="summary"
         >{{ h.species }} · {{ model.race.sizes.join('或') }}　{{ model.race.speed }} 尺<view
           ><RuleText :text="model.race.traits.join('、')" /></view
       ></view>
+    </template>
+    <template v-if="page.kind === 'revisedLanguages'">
       <view class="small">已掌握通用语，再选两门标准语言。</view>
     </template>
-    <template v-if="step === 3">
+    <template v-if="page.kind === 'revisedScores'">
       <view class="heading">基础属性</view>
       <view class="small">{{ h.job }}建议优先提升<RuleText :text="primary" />。</view>
       <view class="wrap">
@@ -129,30 +121,16 @@
         <text v-else>—</text><text>{{ a.value }}</text>
       </view>
     </template>
-    <template v-if="step === 4">
+    <template v-if="page.kind === 'revisedAlignment'">
       <view class="heading">角色姓名</view>
       <input v-model="h.name" maxlength="40" placeholder="为冒险者起个名字" class="field" />
       <view class="heading">性格与经历</view>
       <textarea v-model="h.story" maxlength="500" placeholder="选填，描述你的冒险者" class="field story" />
     </template>
-    <view v-if="step === 5" class="summary">
-      <view>{{ h.job }}　<RuleText :text="model.job?.features.join('、')" /></view>
-      <view>背景技能　<RuleText :text="model.bg?.skills.join('、')" /></view>
-      <view
-        >起源专长　<RuleText kind="专长" :text="model.sheet.backgroundFeatureName" />　{{
-          model.sheet.featureChoices.战役设定
-        }}</view
-      >
-      <view class="small">已计入背景技能。多选满后，再点一次可取消。</view>
-      <view class="hint">{{ pending ? '点击下方待选项可跳到对应位置。' : '选择已完成，请核对下方卡面。' }}</view>
+    <view v-if="page.groups[0]?.title === '职业技能'" class="small">
+      背景已获得　<RuleText :text="model.bg?.skills.join('、')" />
     </view>
-    <view v-if="pending && step === 5" class="wrap">
-      <view v-for="g in unfinished" :key="g.title" class="tile" @tap="locate(g.id)"
-        >{{ g.title }} · 缺 {{ g.count - g.selected.length }}</view
-      >
-    </view>
-    <view v-for="group in groups" :key="group.title" :id="group.id">
-      <view class="edition" v-if="group.section">{{ group.section }}</view>
+    <view v-for="group in groups" :key="group.title">
       <view class="heading"
         >{{ group.title }}　<text class="small">{{ group.selected.length }} / {{ group.count }}</text></view
       >
@@ -163,6 +141,7 @@
       </view>
       <view class="wrap">
         <ChoiceCard
+          compact
           v-for="option in group.core"
           :key="option"
           :kind="group.title"
@@ -171,22 +150,25 @@
           :selected="group.selected.includes(option)"
           @pick="pick(group, $event)"
       /></view>
-      <BookOptions :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
+      <BookOptions compact :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
     </view>
-    <view v-if="step === 5" class="summary">
+    <view v-if="page.kind === 'revisedDetails'" class="summary">
+      <view class="heading">核对角色</view>
       <view>{{ h.name }}　{{ h.species }} · {{ h.job }} · {{ h.origin }}</view>
       <view>生命 {{ combat.hitPoints }}　护甲等级 {{ combat.armorClass }}　速度 {{ combat.speed }} 尺</view>
       <view>先攻 {{ combat.initiative }}　被动察觉 {{ combat.passivePerception }}</view>
+      <view>起源专长　<RuleText kind="专长" :text="model.sheet.backgroundFeatureName" /></view>
       <view>{{ model.sheet.featureChoices.职业施法 }}</view>
       <view class="small">属性　{{ summary.stats }}</view>
-      <view class="small">技能　<RuleText :text="summary.skills" /></view>
-      <view class="small">装备　{{ summary.gear || '待选' }}</view>
-      <view v-if="summary.spells" class="small">法术　<RuleText :text="summary.spells" /></view>
-      <view v-if="model.sheet.featureChoices.扩展来源" class="small"
-        >扩展　{{ model.sheet.featureChoices.扩展来源 }}</view
-      >
+      <view class="reroll" @tap="expanded = !expanded">{{ expanded ? '收起明细' : '查看技能、装备与法术' }}</view>
+      <template v-if="expanded">
+        <view class="small">技能　<RuleText :text="summary.skills" /></view>
+        <view class="small">装备　{{ summary.gear }}</view>
+        <view v-if="summary.spells" class="small">法术　<RuleText :text="summary.spells" /></view>
+        <view v-if="model.sheet.featureChoices.扩展来源" class="small">扩展　{{ model.sheet.featureChoices.扩展来源 }}</view>
+      </template>
     </view>
-    <view v-if="model.errors[step - 1]" class="hint">{{ model.errors[step - 1] }}</view>
+    <view v-if="page.error" class="hint">{{ page.error }}</view>
   </view>
 </template>
 
@@ -194,12 +176,12 @@
 import RuleText from './RuleText.vue'
 import ChoiceCard from './ChoiceCard.vue'
 import { computed, ref } from 'vue'
-import { classes, backgrounds, races, labels, methods, costs, resetScores, type Hero, type build } from './rules'
+import { classes, backgrounds, races, labels, methods, costs, resetScores, type Hero, type build, type heroPages } from './rules'
 import BookOptions from './BookOptions.vue'
 import { bookOf, books } from './books'
-import { careers } from './combat'
 import { suggested, originHint, jobHint } from './guidance'
-const props = defineProps<{ h: Hero; step: number; model: ReturnType<typeof build> }>()
+const props = defineProps<{ h: Hero; page: ReturnType<typeof heroPages>[number]; model: ReturnType<typeof build> }>()
+const expanded = ref(false)
 const originBenefit = computed(() =>
   books.feats.find((f) => f.name === props.model.sheet.backgroundFeatureName)?.benefits.join('、')
 )
@@ -228,7 +210,6 @@ const coreRaces = computed(() => matchingRaces.value.filter((x) => !bookOf('物�
 const extraRaces = computed(() =>
   matchingRaces.value.filter((x) => bookOf('物种', x.name)).map((x) => ({ name: x.name, hint: x.traits.join('、') }))
 )
-const pathCount = computed(() => Object.keys(careers[props.h.job]?.paths || {}).length)
 const summary = computed(() => {
   const s = props.model.sheet
   return {
@@ -238,11 +219,6 @@ const summary = computed(() => {
     spells: s.spells?.map((x) => x.name + '（' + x.note + '）').join('、'),
   }
 })
-const section = (title: string) =>
-  /装备/.test(title) ? '起始装备' : /法术|施法|戏法|契约|已准备|一环/.test(title) ? '施法与准备' : '熟练与特性'
-function locate(id: string) {
-  uni.pageScrollTo({ selector: '#' + id, duration: 220, offsetTop: -70 })
-}
 function pairedBonus() {
   const order = (props.model.bg?.abilities || []).map((k) => labels[k])
   const choices = props.model.sheet.attributes
@@ -255,31 +231,20 @@ function pairedBonus() {
 }
 const search = ref<Record<string, string>>({})
 const groups = computed(() =>
-  props.model.groups
-    .filter((g) => g.step === props.step)
-    .map((g, i, all) => {
-      const shown =
-        g.options.length <= 12 ? g.options : g.options.filter((x) => x.includes((search.value[g.title] || '').trim()))
-      return {
-        ...g,
-        id: 'r5-choice-' + i,
-        section: props.step === 5 && (!i || section(g.title) !== section(all[i - 1].title)) ? section(g.title) : '',
-        shown,
-        core: shown.filter((x) => !bookOf(g.title, x)),
-        extra: shown
-          .filter((x) => bookOf(g.title, x))
-          .map((name) => ({ name, hint: books.feats.find((f) => f.name === name)?.benefits.join('、') })),
-      }
-    })
+  props.page.groups.map((g) => {
+    const shown =
+      g.options.length <= 12 ? g.options : g.options.filter((x) => x.includes((search.value[g.title] || '').trim()))
+    return {
+      ...g,
+      shown,
+      core: shown.filter((x) => !bookOf(g.title, x)),
+      extra: shown
+        .filter((x) => bookOf(g.title, x))
+        .map((name) => ({ name, hint: books.feats.find((f) => f.name === name)?.benefits.join('、') })),
+    }
+  })
 )
-const unfinished = computed(() => groups.value.filter((g) => g.selected.length < g.count))
 const primary = computed(() => jobOptions.find((j) => j.name === props.h.job)?.primaryText)
-const pending = computed(() =>
-  groups.value
-    .filter((g) => g.count !== g.selected.length)
-    .map((g) => g.title)
-    .join('、')
-)
 function recommend() {
   swap.value = -1
   props.h.scores = [...suggested[props.h.job]]
@@ -288,7 +253,6 @@ function evenBonus() {
   props.h.bonuses = props.model.sheet.attributes.map((a) => Number(props.model.bg?.abilities.includes(a.key)))
 }
 const combat = computed(() => props.model.sheet.combat)
-const saves = computed(() => props.model.job?.saves.map((k) => labels[k]).join('、'))
 const abilities = computed(() => props.model.bg?.abilities.map((k) => labels[k]).join('、'))
 const buy = computed(() => props.h.method === methods[1])
 const swap = ref(-1)

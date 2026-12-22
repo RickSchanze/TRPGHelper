@@ -62,6 +62,11 @@ assert.deepEqual(
     .map((x) => x.text),
   ['附赠动作', '动作']
 )
+const stages = ['Class', 'Origin', 'Scores', 'Alignment', 'Details'].map(name => ({
+  id: '5r-' + name.toLowerCase(),
+  kind: 'revised' + name,
+  title: name,
+}))
 let count = 0
 const core = require('../frontend/src/dnd5r/catalog.json')
 for (const job of core.classes)
@@ -74,7 +79,13 @@ for (const job of core.classes)
         if (!model.errors.some(Boolean)) break
         for (const g of model.groups) h.picks[g.title] = g.options.slice(0, g.count)
       }
-      const { errors, payload, sheet } = build(JSON.parse(JSON.stringify(h)))
+      const restored = build(JSON.parse(JSON.stringify(h)))
+      const { errors, payload, sheet } = restored
+      const pages = rules.heroPages(stages, restored)
+      assert.equal(new Set(pages.map(p => p.id)).size, pages.length)
+      assert.ok(pages.every(p => !p.error && p.groups.length <= 2))
+      assert.deepEqual(pages.flatMap(p => p.groups).map(g => g.title).sort(), restored.groups.map(g => g.title).sort())
+      assert.equal(pages.at(-1).title, '核对角色')
       assert.deepEqual(errors, ['', '', '', '', ''], [h.job, h.origin, h.species, errors].join(' '))
       assert.equal(payload.systemCode, 'dnd5r')
       assert.equal(sheet.backgroundFeatureName, bg.feat)

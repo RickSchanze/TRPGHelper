@@ -123,7 +123,7 @@
         <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep" />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
-        <HeroWizard v-if="isRevised && draft.hero && revised" :h="draft.hero" :model="revised" :step="step" />
+        <HeroWizard v-if="isRevised && draft.hero && revised && revisedPages[step - 1]" :h="draft.hero" :model="revised" :page="revisedPages[step - 1]" />
         <InvestigatorWizard v-else-if="isCoc && draft.investigator" :c="draft.investigator" :step="step" @select="jumpToStep" />
         <ClassStepPanel v-else-if="isClassStep" />
         <SubclassStepPanel v-else-if="isSubclassStep" />
@@ -376,7 +376,7 @@ import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
 import LevelUp from '../../dnd5r/LevelUp.vue'
 import HeroWizard from '../../dnd5r/HeroWizard.vue'
-import { newHero, build as buildHero } from '../../dnd5r/rules'
+import { newHero, heroPages, build as buildHero } from '../../dnd5r/rules'
 import InvestigatorWizard from '../../coc7/InvestigatorWizard.vue'
 import { newInvestigator, payload, sheet as investigatorSheet } from '../../coc7/rules'
 import { useCatalog, useCreationCatalogs } from './useCreationCatalogs'
@@ -585,8 +585,9 @@ const subclassStepHidden = computed(() => {
  * 这样 draft.step 始终是可见步骤的序号；开发者模式打开时它才回到流程里。
  * 升级模式再把已经定下来的步骤（职业 / 种族 / 亚种 / 背景）整步去掉，只留下会变的部分。
  */
+const revisedPages = computed(() => isRevised.value && revised.value ? heroPages(steps.value, revised.value) : [])
 const visibleSteps = computed(() =>
-  steps.value.filter((item) => {
+  isRevised.value ? revisedPages.value : steps.value.filter((item) => {
     if (item.kind === 'subclass' && subclassStepHidden.value) {
       return false
     }
@@ -1314,7 +1315,7 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
-  if (isRevised.value) return revised.value?.errors[index] === ''
+  if (isRevised.value) return revisedPages.value[index]?.error === ''
   if (isCoc.value) {
     if (index < 2) return cocErrors.value[index] === ''
     return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)
@@ -1499,6 +1500,11 @@ async function init(): Promise<void> {
     started.value = !draft.value.atRulebook
 
     if (visibleSteps.value.length) restoreStep(draft.value.stepId, draft.value.stepKind)
+    // 旧版「完善细节」草稿可能还没有完成拆出的选择。
+    if (isRevised.value) {
+      const missing = revisedPages.value.findIndex(page => page.error)
+      if (missing >= 0 && missing < step.value - 1) draft.value.step = missing + 1
+    }
   } else {
     draft.value.step = 1
   }
@@ -3093,8 +3099,11 @@ async function finish(): Promise<void> {
   finishing.value = true
   try {
     if (isRevised.value && revised.value) {
-      const missing=revised.value.errors.findIndex(Boolean)
-      if(missing>=0){toast(revised.value.errors[missing]);jumpToStep(missing+1);return}
+      const missing = revisedPages.value.findIndex(page => page.error)
+      if (missing >= 0) {
+        toast(revisedPages.value[missing].error)
+        return
+      }
       const created = await request<CharacterDetail>({ url: '/api/characters', method: 'POST', data: revised.value.payload })
       submitted.value = true
       completeDraft()
