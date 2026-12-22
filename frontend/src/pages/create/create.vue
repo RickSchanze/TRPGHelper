@@ -1,5 +1,5 @@
 <template>
-  <view class="page wizard-page create-wizard" :class="{ 'wizard-page-docked': flowActive }">
+  <view class="page wizard-page create-wizard" :class="{ 'wizard-page-docked': flowActive, 'hero-creation': isRevised && flowActive && !isUpgrade }">
     <AppHeader current="create" />
 
     <view class="hero">
@@ -120,7 +120,10 @@
         </view>
         <!-- #endif -->
 
-        <WizardProgress :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep" />
+        <WizardProgress
+          :short-labels="isRevised ? ['职业', '物种', '背景', '属性', '特性', '装备'] : undefined"
+          :steps="visibleSteps" :step="step" :completed="completed" :reachable="reachable" @select="jumpToStep"
+        />
 
         <!-- 各步骤面板：拆在 components/create/steps/，条件与原来一致 -->
         <HeroWizard :key="currentStep?.id" v-if="isRevised && draft.hero && revised && revisedPages[step - 1]" :h="draft.hero" :model="revised" :page="revisedPages[step - 1]" />
@@ -1315,7 +1318,10 @@ const nextLabel = computed(() => {
   return finishing.value ? '提交中…' : '完成'
 })
 function isStepDone(index: number): boolean {
-  if (isRevised.value) return revisedPages.value[index]?.error === ''
+  if (isRevised.value) {
+    const page = revisedPages.value[index]
+    return page?.error === '' && (page.kind !== 'revisedDetails' && page.kind !== 'revisedGear' || page.groups.length > 0)
+  }
   if (isCoc.value) {
     if (index < 2) return cocErrors.value[index] === ''
     return cocErrors.value.length > index && cocErrors.value.slice(0, index + 1).every(e => !e)

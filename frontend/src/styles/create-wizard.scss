@@ -1822,6 +1822,61 @@
   /* #endif */
 }
 
+.short-label {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  &.hero-creation {
+    padding: 4px 10px calc(128px + env(safe-area-inset-bottom, 0px));
+
+    .hero, .step-label {
+      display: none;
+    }
+    .steps-scroll {
+      margin-bottom: 10px;
+    }
+    .step {
+      flex: 1 1 0;
+      min-width: 0;
+    }
+    .step-dot {
+      width: 24px;
+      height: 24px;
+      font-size: 13px;
+    }
+    .step::after {
+      top: 13px;
+    }
+    .short-label {
+      display: block;
+      margin-top: 3px;
+      font-size: 13px;
+      color: $trpg-muted;
+    }
+    .step-active .short-label {
+      font-weight: 600;
+      color: $trpg-accent-deep;
+    }
+    .panel.revised {
+      padding: 12px;
+    }
+    .wizard-dock {
+      gap: 8px;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+    .wizard-dock .btn {
+      flex: 1;
+      min-width: 0;
+      padding: 0 4px;
+      white-space: nowrap;
+    }
+    .step-counter {
+      padding-right: 6px;
+    }
+  }
+}
+
 @media (min-width: 900px) {
   &.page {
     max-width: 860px;

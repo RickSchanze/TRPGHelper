@@ -6,6 +6,7 @@
         @tap="emit('select', index)">
         <view class="step-dot">{{ completed[index] && step !== index + 1 ? '✓' : index + 1 }}</view>
         <text class="step-label">{{ item.title }}</text>
+        <text v-if="shortLabels" class="short-label">{{ shortLabels[index] }}</text>
       </view>
     </view>
   </scroll-view>
@@ -15,7 +16,7 @@
 import { computed } from 'vue'
 import type { CreationStep } from '../../api/types'
 
-const props = defineProps<{ steps: CreationStep[]; step: number; completed: boolean[]; reachable: number }>()
+const props = defineProps<{ shortLabels?: string[]; steps: CreationStep[]; step: number; completed: boolean[]; reachable: number }>()
 const emit = defineEmits<{ select: [index: number] }>()
 const anchor = computed(() => 'stage-' + Math.max(0, props.step - 2))
 </script>

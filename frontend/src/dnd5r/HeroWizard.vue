@@ -3,22 +3,22 @@
     <view class="edition">DND 5R　/　2024　·　一级角色</view>
     <template v-if="page.kind === 'revisedClass'">
       <view class="heading">选择职业</view>
-      <view class="small">职业决定你的战斗方式和擅长的属性。点「详情」查看成长路线。</view>
+      <view class="small">点「详情」查看职业特性和成长路线。</view>
       <view class="grid"
         ><ChoiceCard
           v-for="job in coreJobs"
           :key="job.name"
-          role="tile"
+          role="tile" creation
           kind="职业"
           :item="job"
           :selected="h.job === job.name"
           @pick="setJob"
       /></view>
-      <BookOptions kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
+      <BookOptions creation kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
     </template>
     <template v-if="page.kind === 'revisedOrigin'">
       <view class="heading">战役设定</view>
-      <view class="wrap">
+      <view class="wrap campaigns">
         <view
           class="tile"
           v-for="c in campaigns"
@@ -39,12 +39,12 @@
             v-for="b in coreBackgrounds"
             :key="b.name"
             kind="背景"
-            role="tile"
+            role="tile" creation
             :item="b"
             :selected="h.origin === b.name"
             @pick="setOrigin"
         /></view>
-        <BookOptions kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
+        <BookOptions creation kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
       </view>
       <view v-if="model.bg" class="summary">
         <view class="change" @tap="changingBackground = !changingBackground">{{ changingBackground ? '收起' : '更换背景' }}</view>
@@ -71,12 +71,12 @@
             v-for="r in coreRaces"
             :key="r.name"
             kind="物种"
-            role="tile"
+            role="tile" creation
             :item="r"
             :selected="h.species === r.name"
             @pick="setRace"
         /></view>
-        <BookOptions kind="物种" :options="extraRaces" :selected="[h.species]" @pick="setRace" />
+        <BookOptions creation kind="物种" :options="extraRaces" :selected="[h.species]" @pick="setRace" />
       </view>
       <view v-if="model.race" class="summary">
         <view class="change" @tap="changingRace = !changingRace">{{ changingRace ? '收起' : '更换物种' }}</view>
@@ -87,29 +87,29 @@
     <template v-if="page.kind === 'revisedScores'">
       <view class="heading">基础属性</view>
       <view class="small">{{ h.job }}建议优先提升<RuleText :text="primary" />。</view>
-      <view class="wrap">
+      <view class="wrap methods">
         <view v-for="m in methods" :key="m" class="tile" :class="{ active: h.method === m }" @tap="changeMethod(m)">{{
           m
         }}</view>
       </view>
       <view v-if="buy" class="summary">剩余 {{ model.left }} / 27 点</view>
       <view v-else class="summary"
-        >点击两个基础值交换位置。<text v-if="h.method === methods[2]" class="reroll" @tap="roll"
+        >点两个基础值可交换位置。<text v-if="h.method === methods[2]" class="reroll" @tap="roll"
           >重掷 4d6 取高三</text
         ></view
       >
       <view class="small">{{ h.origin }}可加<RuleText :text="abilities" />。点击加值切换 0、1、2。</view>
-      <view class="wrap">
+      <view class="wrap presets">
         <view v-if="h.method === methods[0]" class="tile" @tap="recommend">按职业分配</view>
         <view class="tile" @tap="pairedBonus">推荐 +2 / +1</view>
         <view class="tile" @tap="evenBonus">三项各 +1</view>
         <view class="tile" @tap="h.bonuses.fill(0)">清空加值</view>
       </view>
-      <view class="score"><text>属性</text><text>基础值</text><text>背景</text><text>总值</text></view>
+      <view class="score labels"><text>属性</text><text>基础值</text><text>背景</text><text>总值</text></view>
       <view v-for="(a, i) in model.sheet.attributes" :key="a.key" class="score">
         <RuleText :text="a.label" />
         <view v-if="buy" class="counter"
-          ><text @tap="adjust(i, -1)">−</text>{{ h.scores[i] }}<text @tap="adjust(i, 1)">＋</text></view
+          ><text class="adjust" @tap="adjust(i, -1)">−</text>{{ h.scores[i] }}<text class="adjust" @tap="adjust(i, 1)">＋</text></view
         >
         <view v-else class="tile" :class="{ active: swap === i }" @tap="exchange(i)">{{ h.scores[i] }}</view>
         <view
@@ -137,7 +137,7 @@
       <view class="small">职业和背景各选一套。选好后可在下方核对生命值和护甲等级。</view>
     </template>
     <view v-for="(group, index) in groups" :id="'hero-group-' + index" :key="group.title" class="group">
-      <view class="group-head" :aria-expanded="group.open" @tap="!group.fixed && toggleGroup(index)">
+      <view class="group-head" :class="{ pinned: group.open && !group.fixed }" :aria-expanded="group.open" @tap="!group.fixed && toggleGroup(index)">
         <text>{{ group.title }}</text>
         <text class="count">{{ group.selected.length }} / {{ group.count }}　{{ group.fixed ? '' : group.open ? '▾' : '▸' }}</text>
       </view>
@@ -149,17 +149,17 @@
           <view class="small">已选　{{ group.selected.join('、') || '暂无' }}</view>
           <view v-if="!group.shown.length" class="small">没有匹配项，请清空搜索。</view>
         </view>
-        <view :class="page.kind === 'revisedGear' ? 'kits' : 'grid'">
+        <view :class="[page.kind === 'revisedGear' ? 'kits' : 'grid', { languages: group.title.includes('语言') }]">
           <ChoiceCard
             v-for="option in group.core"
             :key="option"
             :kind="group.title"
-            role="tile"
+            role="tile" creation
             :item="{ name: option }"
             :selected="group.selected.includes(option)"
             @pick="pick(group, $event)"
         /></view>
-        <BookOptions :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
+        <BookOptions creation :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
       </template>
     </view>
     <view v-if="page.kind === 'revisedGear' && !page.error" class="summary">
@@ -437,7 +437,7 @@ function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
   align-items: center;
   justify-content: space-between;
 }
-.counter text {
+.counter .adjust {
   padding: 14rpx;
   background: #f4eadb;
 }
@@ -450,5 +450,100 @@ function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
 }
 .reroll {
   text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .revised {
+    font-size: 16px;
+    overflow-wrap: anywhere;
+  }
+  .edition {
+    font-size: 12px;
+  }
+  .heading {
+    margin: 8px 0 4px;
+    font-size: 19px;
+  }
+  .small, .hint, .count {
+    font-size: 14px;
+    line-height: 1.55;
+    margin: 4px 0 10px;
+  }
+  .grid:not(.languages), .kits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .field {
+    box-sizing: border-box;
+    width: 100%;
+    height: 46px;
+    margin: 8px 0 12px;
+    padding: 0 10px;
+    font-size: 16px;
+  }
+  .story {
+    height: 84px;
+    padding: 10px;
+  }
+  .campaigns, .methods, .presets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .methods {
+    grid-template-columns: 1fr 1fr 0.8fr;
+  }
+  .tile:not(.choice), .counter .adjust {
+    box-sizing: border-box;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 2px;
+    font-size: 15px;
+  }
+  .summary {
+    margin: 10px 0;
+    padding: 10px;
+    font-size: 15px;
+  }
+  .score {
+    grid-template-columns: 1fr minmax(116px, 2.3fr) 1fr 1fr;
+    gap: 4px;
+    margin: 6px 0;
+  }
+  .labels {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+  .counter {
+    flex-wrap: nowrap;
+    gap: 0;
+  }
+  .counter .adjust {
+    width: 44px;
+    font-size: 20px;
+    border-radius: 8px;
+  }
+  .group-head {
+    min-height: 44px;
+    padding: 4px 0;
+    gap: 10px;
+  }
+  .group-head.pinned {
+    position: sticky;
+    top: var(--window-top, 0px);
+    z-index: 3;
+    background: #fffdf8;
+    border-bottom: 1px solid #dcccb5;
+  }
+  .count {
+    margin: 0;
+  }
+  .change, .reroll {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    padding: 0 4px;
+  }
 }
 </style>

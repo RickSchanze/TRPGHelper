@@ -5,7 +5,7 @@ const path = require('node:path')
 const root = path.resolve(__dirname, '../../frontend/dist/build/h5')
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH })
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
   page.setDefaultTimeout(4000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -117,6 +117,29 @@ async function main() {
     assert.ok(Math.abs(width / height - 16 / 9) < 0.04)
     assert.ok((await frame.locator('img').getAttribute('src')).includes('/static/5r/' + id + '.jpg'))
   }
+  const portrait = async (name) => {
+    for (const [width, height] of [[320, 568], [390, 844], [430, 932]]) {
+      await page.setViewportSize({ width, height })
+      await page.waitForTimeout(200)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      assert.ok(overflow <= 1, name + ' overflow ' + overflow + ' at ' + width)
+      const last = await page.locator('.short-label').last().boundingBox()
+      assert.ok(last && last.x + last.width <= width, name + ' stepper ' + width)
+      for (const selector of ['.wizard-dock .btn', '.revised .inspect', '.counter .adjust']) {
+        const sizes = await page.locator(selector).evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect()))
+        if (name === 'buy' && selector === '.counter .adjust') assert.equal(sizes.length, 12)
+        for (const size of sizes) assert.ok(size.width >= 44 && size.height >= 44, name + ' ' + selector + ' ' + width)
+      }
+      if (name === 'buy' || name === 'gear') {
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        const end = await page.locator('.panel.revised').boundingBox()
+        const dock = await page.locator('.wizard-dock').boundingBox()
+        assert.ok(end.y + end.height <= dock.y + 1, name + ' hidden by bottom navigation')
+      }
+      await preview(name + width)
+    }
+    await page.setViewportSize({ width: 390, height: 844 })
+  }
   const preview = async (name) => {
     if (!process.env.DND5R_PREVIEW) return
     await page.waitForTimeout(350)
@@ -131,7 +154,8 @@ async function main() {
       await fighter.waitFor()
       assert.equal(await page.locator('.step-label').count(), 6)
       assert.match(await fighter.locator('.brief').innerText(), /回气/)
-      await preview('jobs')
+      assert.equal(await page.locator('.step-done').count(), 0)
+      await portrait('jobs')
       const active = await page.locator('.revised .choice.active').allTextContents()
       await fighter.locator('.inspect').click()
       await page.locator('.kw-image').waitFor()
@@ -144,6 +168,7 @@ async function main() {
       await fighter.locator('.r5-name').click()
     }
     await next()
+    await portrait('species')
     await pick('人类')
     await page.locator('.group-head').filter({ hasText: '体型' }).waitFor()
     await tap('更换物种')
@@ -151,25 +176,29 @@ async function main() {
     assert.equal(await page.locator('.group-head').count(), 0)
     await next()
     await page.locator('.revised .brief').first().waitFor()
-    await preview('origins')
+    await portrait('origins')
     await pick('农民')
     await identity('铜砧')
     await page.locator('.score .tile').first().waitFor()
     await page.reload()
     await page.locator('.revised .small').filter({ hasText: '农民可加力量、体质、感知' }).waitFor()
+    await tap('27 点购点')
+    await portrait('buy')
+    await tap('标准数组')
     const bonuses = page.locator('.score .tile').filter({ hasText: /^\+/ })
     await bonuses.first().click()
     await bonuses.first().click()
     await bonuses.nth(1).click()
-    await preview('scores')
+    await portrait('scores')
     await next()
     await selectGroup('职业技能', '运动', '察觉')
-    await preview('skills')
+    await portrait('skills')
     await selectGroup('战斗风格', '防御')
     await selectGroup('武器精通', '巨剑', '标枪', '链枷')
     await next()
     await page.locator('.revised .tile').filter({ hasText: '链甲、' }).first().click()
     await tap('金币 × 50')
+    await portrait('gear')
     await review()
     await page.getByText('铜砧', { exact: true }).first().waitFor()
     assert.equal(card.systemCode, 'dnd5r')
