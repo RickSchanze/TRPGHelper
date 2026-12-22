@@ -17,6 +17,7 @@
     </view>
     <view class="bg-block">
       <view class="bg-block-title">背景</view>
+      <view class="muted option-hint">以下经历可自由改写。背景决定可提升的属性、专长、两项技能和工具熟练。</view>
       <picker :range="campaigns" :value="campaignIndex" @change="setCampaign">
         <view class="bg-field">战役设定 · {{ campaigns[campaignIndex] }}<text class="bg-field-arrow">›</text></view>
       </picker>
@@ -41,8 +42,11 @@
                 <view v-if="h.origin === item.name" class="race-check">✓</view>
               </view>
             </view>
-            <view class="bg-card-desc">起源专长 · {{ item.feat }}　{{ item.skills.join('、') }}</view>
+            <view class="bg-card-desc">专长 · {{ item.feat }}　{{ item.skills.join('、') }}</view>
             <view class="bg-card-desc muted">{{ guide(item.name, '背景')?.brief }}</view>
+            <view v-if="h.origin === item.name" class="bg-card-desc">
+              <RuleText kind="专长" :text="item.feat" />　{{ guide(item.feat, '专长')?.brief }}
+            </view>
           </view>
         </view>
       </BookSection>

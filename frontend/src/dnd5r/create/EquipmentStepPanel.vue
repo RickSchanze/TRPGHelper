@@ -12,6 +12,8 @@
             <view v-if="group.selected.includes(kit)" class="race-check">✓</view>
           </view>
           <view class="equip-kit-line muted">{{ kit }}</view>
+          <view v-if="kit.startsWith('金币')" class="equip-kit-line muted">只领取这笔钱，需另行购置这部分装备。</view>
+          <view v-if="kit.includes('链甲') && model.sheet.attributes[0].value < 13" class="equip-kit-line">力量不足 13，穿链甲会使速度降低 10 尺。</view>
         </view>
       </view>
     </view>

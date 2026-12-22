@@ -48,6 +48,54 @@ for (const [kind, names] of Object.entries({
   }
 }
 assert.equal(images.size, 145)
+const lineageStories = new Set()
+for (const race of races) {
+  assert.match(rules.guide(race.name, '物种').brief, /。/, race.name)
+  for (const trait of race.traits) {
+    const info = rules.guide(trait, '物种特性/' + race.name)
+    assert(info?.brief && rules.guide(race.name, '物种').content.includes(info.brief), race.name + '/' + trait)
+  }
+  const group = build({ ...newHero(), species: race.name }).groups.find(g => g.title === '血系与传承')
+  for (const name of group?.options || []) {
+    const info = rules.guide(name, '血系')
+    assert.equal(info?.key, '5R/血系/' + name)
+    assert.match(info.brief, /。/, name)
+    assert(info.meta && info.content.includes(info.meta) && info.content.includes('扮演灵感'), name)
+    if (race.name === '龙裔') assert.match(info.meta, /(.+)吐息 · \1伤害抗性/, name)
+    assert(!lineageStories.has(info.brief), name)
+    lineageStories.add(info.brief)
+  }
+}
+assert.equal(lineageStories.size, 24)
+for (const bg of backgrounds) {
+  const info = rules.guide(bg.name, '背景')
+  assert.match(info.brief, /。/, bg.name)
+  assert(info.content.includes(bg.skills.join('、')) && info.content.includes(bg.tool), bg.name)
+  const feat = rules.guide(bg.feat, '专长')
+  assert(feat?.brief.includes('。') && info.content.includes(feat.brief), bg.feat)
+}
+const startingSpells = rules.spellList.filter(s => s.level <= 1)
+for (const { name } of startingSpells) {
+  const spell = rules.guide(name, '法术')
+  assert.match(spell.brief, /。/, name)
+  assert(spell.meta.includes(require('../frontend/src/dnd5r/guideData.json').details[name][0]), name)
+}
+assert.match(rules.guide('幸运', '特性').brief, /重掷/)
+assert.match(rules.guide('幸运', '人类起源专长').brief, /幸运点/)
+assert.match(rules.guide('龙族术法', '狗头人遗赠').brief, /戏法/)
+const audited = new Set()
+function checkChoices(groups) {
+  for (const g of groups) {
+    if (g.step === 'revisedGear') continue
+    for (const name of g.options) {
+      const key = g.title + '/' + name
+      if (audited.has(key)) continue
+      const info = rules.guide(name, g.title)
+      assert(info?.brief && info.brief !== '查看选取条件', key)
+      audited.add(key)
+    }
+  }
+}
 assert.equal(rules.masteryWeapons('战士').length, 38)
 for (const name of rules.masteryWeapons('战士')) assert.equal(rules.guide(name, '武器精通').key, '5R/武器/' + name)
 for (const item of require('../frontend/src/dnd5r/progression.json').options)
@@ -80,6 +128,7 @@ for (const job of core.classes)
         for (const g of model.groups) h.picks[g.title] = g.options.slice(0, g.count)
       }
       const restored = build(JSON.parse(JSON.stringify(h)))
+      checkChoices(restored.groups)
       const { errors, payload, sheet } = restored
       const pages = rules.creationPages(stages, restored)
       assert.equal(new Set(pages.map(p => p.id)).size, pages.length)
@@ -249,7 +298,9 @@ for (let i = 0; i < Math.max(rules.books.backgrounds.length, rules.books.races.l
     for (const g of model.groups) h.picks[g.title] = g.options.slice(0, g.count)
   }
   assert.ok(!build(h).errors.some(Boolean), [h.job, h.origin, h.species, build(h).errors].join(' '))
+  checkChoices(build(h).groups)
 }
+console.log(lineageStories.size, 'lineages,', startingSpells.length, 'starting spells,', audited.size, 'group choices checked')
 console.log(pairs, 'multiclass pairs and all expansion backgrounds and species passed')
 let fighter = base('战士')
 fighter.sheet.resourceValues = { hp: 4, temp: 3, wind: 0, action: 0 }

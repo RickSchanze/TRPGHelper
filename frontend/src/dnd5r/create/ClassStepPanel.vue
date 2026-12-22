@@ -28,7 +28,7 @@
               <RuleText :text="primary(item)" />
             </view>
             <view class="class-desc">
-              <RuleText :text="jobHint[item.name]" />
+              {{ jobHint[item.name] }}
             </view>
             <view class="feature-list">
               <view v-for="feature in item.features" :key="feature" class="feature">

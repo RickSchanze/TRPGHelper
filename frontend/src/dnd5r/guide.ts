@@ -5,6 +5,11 @@ import { originHint, pathHint, jobHint } from './guidance'
 import { portrait } from './portraits'
 import { features, choices, mastery } from './quickReference'
 import core from './progression.json'
+import { lineagesGuide } from './lineageGuide'
+import { stories } from './originStories'
+import { speciesGuide, speciesTraits } from './speciesGuide'
+import { featUses, everydayChoices } from './choiceGuide'
+import { spellUses } from './spellUses'
 import data from './guideData.json'
 
 const terms: Record<string, string> = {
@@ -110,18 +115,13 @@ function add(item: Item) {
 }
 for (const [name, hint] of Object.entries(features)) add(entry('特性', name, hint))
 for (const [name, hint] of Object.entries(choices)) add(entry('选择', name, hint))
+for (const [name, hint] of Object.entries(everydayChoices)) add(entry('选择', name, hint))
 for (const [name, hint] of Object.entries(mastery)) add(entry('精通属性', name, hint))
 for (const [name, [damage, trait, range]] of Object.entries(data.weapons))
   add(entry('武器', name, damage + ' · ' + trait, range, mastery[trait]))
 for (const p of books.plans) add(entry('新增方案', p.name, '奇械师 ' + p.level + ' 级起可学习仿制方案。'))
-for (const [type, names] of Object.entries({
-  强酸: '黑龙 赤铜龙',
-  火焰: '黄铜龙 金龙 红龙',
-  闪电: '蓝龙 青铜龙',
-  毒素: '绿龙',
-  冷冻: '银龙 白龙',
-}))
-  for (const name of names.split(' ')) add(entry('血系', name, type + '吐息与' + type + '伤害抗性。'))
+for (const [name, { story, effect, prompt }] of Object.entries(lineagesGuide))
+  add(entry('血系', name, story, effect, '扮演灵感　' + prompt))
 for (const job of classes) {
   const c = careers[job.name]
   add(
@@ -158,61 +158,20 @@ for (const job of classes) {
     )
   }
 }
-const stories: Record<string, string> = {
-  侍僧: '在神殿中研习仪式与信仰。',
-  工匠: '在工坊磨练手艺和眼力。',
-  骗子: '靠伪装和巧舌谋生。',
-  罪犯: '熟悉暗巷、门锁与藏身处。',
-  艺人: '辗转各地，以表演打动观众。',
-  农民: '田间劳作练就强健体魄。',
-  警卫: '巡夜守门，留意危险征兆。',
-  向导: '在荒野为旅人寻找出路。',
-  隐士: '远离人群，研习疗愈之道。',
-  商人: '走南闯北，善于谈判。',
-  贵族: '熟悉宫廷礼仪与权力往来。',
-  智者: '从古卷中探求奥秘。',
-  水手: '惯于风浪与甲板上的近战。',
-  抄写员: '擅长核对文书和搜寻线索。',
-  士兵: '军旅生涯磨练了战斗本领。',
-  流浪者: '在街头学会藏身和自保。',
+for (const r of races) {
+  const descriptions: string[] = []
+  for (const trait of r.traits) {
+    const hint = speciesTraits[r.name + '/' + trait] ||
+      (trait === '敏锐感官' && 'fixed' in r ? '获得察觉熟练。' : '') ||
+      speciesTraits[trait] || features[trait] || terms[trait]
+    if (!hint) continue
+    // 不把同名的地方规则注册成全局关键词。
+    const item = entry('物种特性/' + r.name, trait, hint)
+    byKind.set(item.key, item)
+    descriptions.push(trait + '　' + hint)
+  }
+  add(entry('物种', r.name, speciesGuide[r.name], r.sizes.join('或') + ' · ' + r.speed + ' 尺', lines(...descriptions)))
 }
-const traits: Record<string, string> = {
-  阿斯莫: '以天界之力治疗同伴，抵抗光耀与暗蚀。',
-  龙裔: '选择龙族血统，获得对应吐息和伤害抗性。',
-  矮人: '生命值随等级额外增长，擅长抵御毒素。',
-  精灵: '感官敏锐，血系决定天生法术。',
-  侏儒: '擅长抵抗心智影响，可选森林或岩侏儒。',
-  歌利亚: '选择巨人先祖，获得传送、减伤或强攻能力。',
-  半身人: '身形灵巧，d20 检定掷出 1 时可重掷。',
-  人类: '额外获得技能熟练与一项起源专长。',
-  兽人: '冲锋时获得临时生命，濒死时仍能站稳。',
-  提夫林: '邪魔遗赠决定抗性与天生法术。',
-}
-for (const b of backgrounds)
-  add(
-    entry(
-      '背景',
-      b.name,
-      stories[b.name] || b.skills.join(' · '),
-      b.feat,
-      lines(
-        '可加属性　' + stats(b.abilities),
-        stories[b.name] ? '技能　' + b.skills.join('、') : '',
-        '工具　' + b.tool,
-        originHint[b.feat] || ''
-      )
-    )
-  )
-for (const r of races)
-  add(
-    entry(
-      '物种',
-      r.name,
-      traits[r.name] || r.traits.slice(0, 2).join(' · '),
-      r.sizes.join('或') + ' · ' + r.speed + ' 尺',
-      r.traits.slice(traits[r.name] ? 0 : 2).join('、')
-    )
-  )
 for (const [name, hint] of Object.entries({
   守序善良: '遵循准则，保护弱者。',
   中立善良: '以帮助他人为先。',
@@ -234,9 +193,10 @@ for (const f of [...core.feats, ...books.feats]) {
     entry(
       '专长',
       f.name,
-      effect || bonus || '查看选取条件',
+      featUses[f.name] || effect || bonus || '查看选取条件',
       req + ' 级起',
       lines(
+        featUses[f.name] ? effect : '',
         effect ? bonus : '',
         f.needs.length ? stats(f.needs) + ' 中一项达到 13' : '',
         'requires' in f ? f.requires.join('、') : ''
@@ -257,27 +217,39 @@ for (const name of new Set(backgrounds.map((b) => b.feat)))
         '一环法术每次长休可免费施展一次，也可以消耗法术位施展。'
       )
     )
+add(entry('专长', '黑暗赠礼', '选择一份超自然赠礼，同时承担与其相伴的代价。', '随背景选择'))
+for (const b of backgrounds)
+  add(entry('背景', b.name, stories[b.name], '专长　' + b.feat, lines(
+    byKind.get('5R/专长/' + b.feat)?.brief || '',
+    '可加属性　' + stats(b.abilities),
+    '技能　' + b.skills.join('、'),
+    '工具　' + b.tool
+  )))
 for (const s of spellList) {
   const [time, range, duration, save, ritual] = data.details[s.name as keyof typeof data.details]
+  const casting = [time, range, typeof duration === 'string' && duration.includes('专注') && '专注', ritual && '仪式']
+    .filter(Boolean)
+    .join(' · ')
+  const use = spellUses[s.name]
   add(
     entry(
       '法术',
       s.name,
-      [time, range, typeof duration === 'string' && duration.includes('专注') && '专注', ritual && '仪式']
-        .filter(Boolean)
-        .join(' · '),
-      ranks[s.level] + ' · ' + schools[s.school],
+      use || casting,
+      [ranks[s.level], schools[s.school], use && casting].filter(Boolean).join(' · '),
       lines('持续时间　' + duration, save ? save + '豁免' : '', s.classes.join('、'))
     )
   )
 }
 for (const [name, hint] of Object.entries(terms)) add(entry('规则', name, hint))
 export function guide(name: string, kind = '') {
+  if (kind.startsWith('物种特性/')) return byKind.get('5R/' + kind + '/' + name)
+  if (kind === '狗头人遗赠') return byKind.get('5R/选择/' + name)
   const category = /武器精通/.test(kind)
     ? '武器'
     : /专长|战斗风格|黑暗赠礼/.test(kind)
       ? '专长'
-      : /法术|戏法/.test(kind)
+      : /法术|戏法|一环|已准备|契约仪式/.test(kind)
         ? '法术'
         : /技能|专精/.test(kind)
           ? '技能'
@@ -288,7 +260,7 @@ export function guide(name: string, kind = '') {
 const starts = new Map<string, string[]>()
 for (const name of byName.keys()) {
   if (
-    name.length < 2 ||
+    name.length < 2 || everydayChoices[name] ||
     ['防御', '自然', '调查', '历史', '表演', '工匠', '幸运', '守护', '拦截', '攻击'].includes(name)
   )
     continue
@@ -309,7 +281,7 @@ export function segments(text: string, skip = '') {
     }
     if (!seen.has(name)) {
       if (start < i) parts.push({ text: text.slice(start, i) })
-      parts.push({ text: name, item: byName.get(name) })
+      parts.push({ text: name, item: byKind.get('5R/物种特性/' + skip + '/' + name) || byName.get(name) })
       start = i + name.length
       seen.add(name)
     }

@@ -9,7 +9,8 @@
         @tap="changeMethod(m)">{{ m }}</view>
     </view>
     <view class="attr-choice-hint muted">{{ h.job }}建议优先提升{{ primary }}。
-      <text v-if="buy">剩余 {{ model.left }} / 27 点</text>
+      <text v-if="buy">从 8 起购，升到 14 和 15 各花 2 点，其余每次 1 点。剩余 {{ model.left }} / 27 点。</text>
+      <text v-else-if="h.method === methods[2]">每项掷 4d6 去掉最低一颗，点两个基础值交换。重掷会替换全部六项。</text>
       <text v-else>点两个基础值交换位置。</text>
     </view>
     <view class="attr-grid">
@@ -28,7 +29,7 @@
     </view>
     <view class="attr-choice">
       <view class="attr-choice-title">{{ h.origin }} · 背景加值</view>
-      <view class="attr-choice-hint muted">每项可点选 +0、+1 或 +2。共分配 3 点。</view>
+      <view class="attr-choice-hint muted">选两项分别加 2 和 1，或三项各加 1。最终属性最高 20，每逢偶数调整值提高 1。</view>
       <view class="attr-chips">
         <template v-for="(row, i) in model.sheet.attributes" :key="row.key">
           <view v-if="model.bg?.abilities.includes(row.key)" class="attr-chip bonus"

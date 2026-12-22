@@ -27,12 +27,12 @@
             <RuleText class="race-speed" :text="`速度 ${item.speed} 尺`" />
           </view>
           <view class="race-desc">
-            <RuleText :text="guide(item.name, '物种')?.brief" />
+            {{ guide(item.name, '物种')?.brief }}
           </view>
           <view v-if="item.traits.length" class="feature-list race-features">
             <view v-for="trait in item.traits" :key="trait" class="feature">
               <text class="feature-dot">◆</text>
-              <RuleText class="feature-text" :text="trait" />
+              <RuleText class="feature-text" :text="trait" :kind="'物种特性/' + item.name" />
             </view>
           </view>
         </view>
