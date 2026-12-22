@@ -35,9 +35,9 @@
       </button>
       <button :disabled="saving || !undo" @tap="revert">撤销上次</button>
     </view>
-    <view class="hint">短休时可逐颗掷生命骰治疗，再点短休恢复资源。点击中间数值可直接修改。</view>
+    <view class="hint"><RuleText text="短休时可逐颗掷生命骰治疗，再点短休恢复资源。" />点击中间数值可直接修改。</view>
     <view v-if="message" class="notice">{{ message }}</view>
-    <view v-for="note in triggers.notes" :key="note" class="notice">{{ note }}</view>
+    <view v-for="note in triggers.notes" :key="note" class="notice"><RuleText :text="note" /></view>
     <view class="tools" v-if="triggers.actions.length">
       <button @tap="showEvents = !showEvents">
         {{ showEvents ? '收起' : '展开' }}条件触发 · {{ triggers.actions.length }}
@@ -45,7 +45,7 @@
       <template v-if="showEvents">
         <view class="hint">请先确认触发条件。点击后会掷骰并结算所列消耗。</view>
         <view v-for="(event, i) in triggers.actions" :key="event.label">
-          <view class="hint">{{ event.hint }}</view>
+          <view class="hint"><RuleText :text="event.hint" /></view>
           <button :disabled="saving || event.disabled" @tap="trigger(i)">{{ event.label }}</button>
         </view>
       </template>
@@ -56,7 +56,7 @@
         <view class="hint">指挥一般消耗附赠动作。限时效果到期请结束召唤。非战斗施法需自行确认时间和材料。</view>
         <view v-for="p in pets" :key="p.name" class="health">
           <view>{{ p.name }}　{{ p.alive ? p.hp.label : '未在场' }}</view>
-          <view class="hint">{{ p.hint }}</view>
+          <view class="hint"><RuleText :text="p.hint" /></view>
           <view v-if="p.alive">
             <view class="row"
               ><text>{{ p.temporary ? '临时生命' : '生命' }} {{ p.hp.current }} / {{ p.hp.max }}</text>
@@ -161,6 +161,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import RuleText from './RuleText.vue'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'

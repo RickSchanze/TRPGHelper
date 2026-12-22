@@ -46,6 +46,16 @@ export function resetScores(h: Hero, method: string) {
   h.scores = [...h.pool]
 }
 const words = (s: string) => s.split(' ')
+const oldWeapons: Record<string, string> = { 戟: '长戟', 细剑: '刺剑', 长枪: '长矛', 火枪: '火铳' }
+export const weaponName = (name: string) => oldWeapons[name] || name
+export function masteryWeapons(job: string) {
+  const simple = words('短棒 匕首 巨棒 手斧 标枪 轻锤 硬头锤 长棍 镰刀 矛 飞镖 轻弩 短弓 投石索')
+  const martial =
+    job === '游荡者'
+      ? '刺剑 弯刀 短剑 鞭子 手弩'
+      : '战斧 链枷 长柄刀 巨斧 巨剑 长戟 骑枪 长剑 巨锤 钉头锤 长矛 刺剑 弯刀 短剑 三叉戟 战镐 战锤 鞭子 吹箭筒 手弩 重弩 长弓 火铳 手枪'
+  return [...simple, ...words(martial)]
+}
 export const languages = words('通用手语 龙语 矮人语 精灵语 巨人语 侏儒语 地精语 半身人语 兽人语')
 const lineages: Record<string, string[]> = {
   龙裔: words('黑龙 蓝龙 黄铜龙 青铜龙 赤铜龙 金龙 绿龙 红龙 银龙 白龙'),
@@ -85,7 +95,10 @@ export function build(h: Hero) {
   const choices: Record<string, string> = {}
   function choose(step: number, title: string, options: string[], count = 1) {
     if (!count) return []
-    const selected = [...new Set(h.picks[title] || [])].filter((x) => options.includes(x)).slice(0, count)
+    const picked = h.picks[title] || []
+    const selected = [...new Set(title === '武器精通' ? picked.map(weaponName) : picked)]
+      .filter((x) => options.includes(x))
+      .slice(0, count)
     groups.push({ step, title, options, count, selected })
     if (selected.length !== count) errors[step - 1] ||= '请选择' + count + '项「' + title + '」'
     if (selected.length) choices[title] = selected.join('、')
@@ -311,14 +324,7 @@ export function build(h: Hero) {
     if (order === '术师') extra++
   }
   if (h.job === '魔契师') one(5, '魔能祈唤', words('刃之魔契 链之魔契 书之魔契 幽影护甲 魔能意志'))
-  const simple = words('短棒 匕首 巨棒 手斧 标枪 轻锤 硬头锤 长棍 镰刀 矛 飞镖 轻弩 短弓 投石索')
-  const martial =
-    h.job === '游荡者'
-      ? words('细剑 弯刀 短剑 鞭子 手弩')
-      : words(
-          '战斧 链枷 长柄刀 巨斧 巨剑 戟 骑枪 长剑 巨锤 斩矛 长枪 细剑 弯刀 短剑 三叉戟 战镐 战锤 鞭子 吹箭筒 手弩 重弩 长弓 火枪 手枪'
-        )
-  choose(5, '武器精通', [...simple, ...martial], job?.mastery || 0)
+  choose(5, '武器精通', masteryWeapons(h.job), job?.mastery || 0)
   const spells: SheetSpell[] = []
   function add(names: string[], level: number, note: string) {
     for (const name of names) spells.push({ name, level, note })

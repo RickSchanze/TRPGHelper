@@ -21,13 +21,15 @@
             <image
               v-if="card.imageUrl && !failedImages.has(card.id)"
               class="kw-image"
+              :class="{ 'kw-portrait': card.key.startsWith('5R/') }"
               :src="card.imageUrl"
-              mode="widthFix"
+              :mode="card.key.startsWith('5R/') ? 'aspectFit' : 'widthFix'"
               @error="onImageError(card.id)"
             />
 
             <view class="kw-body">
-              <KeywordText v-if="card.content" class="kw-content" :text="card.content" />
+              <slot v-if="card.content && card.key.startsWith('5R/')" name="revised" :content="card.content" :title="card.title" />
+              <KeywordText v-else-if="card.content" class="kw-content" :text="card.content" />
               <text v-else class="kw-empty">没有找到「{{ card.key }}」的解释。</text>
             </view>
 
@@ -249,6 +251,10 @@ function handleCloseAll(): void { finishClose(true) }
   background: #2b211a;
 }
 
+.kw-portrait {
+  flex: none;
+  height: min(calc(56.25vw - 23px), 314px, 32vh);
+}
 .kw-content {
   /* 词条正文允许换行：法术词条第一行是施法数据，第二行起是效果 */
   white-space: pre-line;

@@ -8,14 +8,16 @@
           <KeywordText :text="card.name" />
         </view>
         <view class="muted meta">
-          <KeywordText :text="metaText(card)" />
+          <RuleText v-if="card.systemCode === 'dnd5r'" :text="metaText(card)" />
+          <KeywordText v-else :text="metaText(card)" />
         </view>
       </view>
       <text class="badge">{{ card.systemCode === 'coc7' ? '调查员' : 'Lv.' + card.level }}</text>
     </view>
 
     <view v-if="card.summary" class="summary">
-      <KeywordText :text="card.summary" />
+      <RuleText v-if="card.systemCode === 'dnd5r'" :text="card.summary" />
+          <KeywordText v-else :text="card.summary" />
     </view>
 
     <view class="actions">
@@ -68,11 +70,11 @@
     <view v-if="hasDescription" class="section">
       <view class="section-title">背景与描述</view>
       <view v-if="card.sheet.backgroundName" class="detail-row">
-        <text class="muted">背景</text><text>{{ card.sheet.backgroundName }}</text>
+        <text class="muted">背景</text><RuleText v-if="card.systemCode === 'dnd5r'" kind="背景" :text="card.sheet.backgroundName" /><text v-else>{{ card.sheet.backgroundName }}</text>
       </view>
       <view v-if="card.sheet.backgroundFeatureName" class="detail-row">
         <text class="muted">{{ card.systemCode === 'dnd5r' ? '起源专长' : '背景特性' }}</text>
-        <text>{{ card.sheet.backgroundFeatureName }}{{ card.sheet.backgroundFeatureText ? `：${card.sheet.backgroundFeatureText}` : '' }}</text>
+        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="card.sheet.backgroundFeatureName" /><text v-else>{{ card.sheet.backgroundFeatureName }}{{ card.sheet.backgroundFeatureText ? `：${card.sheet.backgroundFeatureText}` : '' }}</text>
       </view>
       <view v-if="card.sheet.gender" class="detail-row">
         <text class="muted">性别</text><text>{{ card.sheet.gender }}</text>
@@ -169,7 +171,7 @@
         <view class="spell-level muted">{{ group.label }}</view>
         <view class="spell-items">
           <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
-            <text v-if="card.systemCode === 'dnd5r'">{{ spell.name }}</text>
+            <RuleText v-if="card.systemCode === 'dnd5r'" kind="法术" :text="spell.name" />
             <button v-else class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
             <text v-if="card.systemCode === 'dnd5e' && card.className === '法师' && isBookSpell(spell)" class="muted spell-note">
               · {{ isSignature(card, spell) ? '招牌法术 · 始终准备' : spell.note || '未准备' }}
@@ -183,14 +185,14 @@
     <view v-if="featEntries.length" class="section">
       <view class="section-title">专长</view>
       <view v-for="entry in featEntries" :key="entry.title" class="detail-row">
-        <text>{{ entry.title }}</text><text class="muted">{{ entry.description }}</text>
+        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="entry.title" /><text v-else>{{ entry.title }}</text><text class="muted">{{ entry.description }}</text>
       </view>
     </view>
 
     <view v-if="featureEntries.length" class="section">
       <view class="section-title">特性选择</view>
       <view v-for="entry in featureEntries" :key="entry.label" class="detail-row">
-        <text class="muted">{{ entry.label }}</text><text>{{ entry.value }}</text>
+        <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'"  :text="entry.value" /><text v-else>{{ entry.value }}</text>
       </view>
     </view>
 
@@ -226,7 +228,7 @@
       :catalog="equipmentCatalog"
       @close="selectedWeapon = null"
     />
-    <KeywordModal />
+    <KeywordModal><template #revised="{content,title}"><RuleText :text="content" :skip="title"/></template></KeywordModal>
   </view>
 
   <view v-else class="page">
@@ -270,6 +272,7 @@ import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import CardResourcePanel from '../../components/CardResourcePanel/CardResourcePanel.vue'
 import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
+import RuleText from '../../dnd5r/RuleText.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 import QuantityLabel from '../../components/QuantityLabel/QuantityLabel.vue'
 import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'

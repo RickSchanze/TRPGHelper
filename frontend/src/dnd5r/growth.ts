@@ -1,5 +1,16 @@
 import type { CharacterDetail, SheetSpell } from '../api/types'
-import { instruments, keys, labels, languages, styles, skillKeys, artisans, classes } from './rules'
+import {
+  instruments,
+  keys,
+  labels,
+  languages,
+  styles,
+  skillKeys,
+  artisans,
+  classes,
+  masteryWeapons,
+  weaponName,
+} from './rules'
 import { featNote, prerequisite, featNames, featSpells, expandedList, campaignFor } from './featRules'
 import { sharedSlots, careers, hitDie, modifier, pools, proficiency, ranks, rebase, slots, values } from './combat'
 import { classLevel, tracks, jobOptions, hasPath, partition, describe } from './multiclass'
@@ -36,9 +47,7 @@ const schools: Record<string, string> = {
   变化师: 'T',
 }
 const armorNames: Record<string, string> = { light: '轻甲', medium: '中甲', heavy: '重甲', shield: '盾牌' }
-const weapons = list(
-  '短棒 匕首 巨棒 手斧 标枪 轻锤 硬头锤 长棍 镰刀 矛 飞镖 轻弩 短弓 投石索 战斧 链枷 长柄刀 巨斧 巨剑 戟 骑枪 长剑 巨锤 斩矛 长枪 细剑 弯刀 短剑 三叉戟 战镐 战锤 鞭子 吹箭筒 手弩 重弩 长弓 火枪 手枪'
-)
+const weapons = masteryWeapons('战士')
 const spellsByName = new Map(spellList.map((s) => [s.name, s]))
 export const spellLabel = (name: string) =>
   spellsByName.has(name) ? ranks[spellsByName.get(name)!.level] + ' · ' + name : name
@@ -447,13 +456,13 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   const mastery = (career.masteries?.[l] ?? previousMastery) - previousMastery
   select(
     '武器精通',
-    weapons.filter((x) => !values(old, '武器精通').includes(x)),
+    masteryWeapons(job).filter((x) => !values(old, '武器精通').map(weaponName).includes(x)),
     mastery
   )
   if (feat === '武器大师')
     one(
       '专长武器精通',
-      weapons.filter((x) => !values(next, '武器精通').includes(x))
+      weapons.filter((x) => !values(next, '武器精通').map(weaponName).includes(x))
     )
   function options(title: string, type: string, count: number) {
     const taken = values(old, title)

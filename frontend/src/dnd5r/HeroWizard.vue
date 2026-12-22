@@ -6,23 +6,26 @@
       <view class="small"
         >先选初始职业。升级时可兼职，新旧职业的主要属性都要达到 13，战士的力量或敏捷满足一项即可。</view
       >
-      <view class="grid">
-        <view
+      <view class="small">点卡片选择，点「详情」看成长路线。下划线词语可点开查看。</view>
+      <view class="grid"
+        ><ChoiceCard
           v-for="job in coreJobs"
           :key="job.name"
-          class="tile"
-          :class="{ active: h.job === job.name }"
-          @tap="setJob(job.name)"
-        >
-          <view>{{ job.name }}　d{{ job.hd }}</view>
-          <view class="small">{{ job.primaryText }}</view>
-        </view>
-      </view>
+          role="tile"
+          kind="职业"
+          :item="job"
+          :selected="h.job === job.name"
+          @pick="setJob"
+      /></view>
       <BookOptions kind="职业" :options="jobOptions" :selected="[h.job]" @pick="setJob" />
       <view v-if="model.job" class="summary"
-        >{{ h.job }} · {{ model.job.features.join('、') }}<view>豁免熟练　{{ saves }}</view>
-        <view>{{ jobHint[h.job] }}</view>
-        <view class="small">职业技能选 {{ model.job.count }} 项 · {{ model.job.skills.join('、') }}</view>
+        >{{ h.job }} · <RuleText :text="model.job.features.join('、')" /><view
+          >豁免熟练　<RuleText :text="saves"
+        /></view>
+        <view><RuleText :text="jobHint[h.job]" /></view>
+        <view class="small"
+          >职业技能选 {{ model.job.count }} 项 · <RuleText :text="model.job.skills.join('、')"
+        /></view>
         <view class="small"
           >护甲训练 · {{ model.job.armor.join('、') || '无' }}　武器 · {{ model.job.weapons.join('、') }}</view
         >
@@ -45,19 +48,19 @@
       <view class="heading">背景</view>
       <input v-model="bgQuery" class="field" placeholder="搜索背景、专长或熟练技能" />
       <view class="hint" v-if="!coreBackgrounds.length && !extraBackgrounds.length">未找到背景，试试专长名。</view>
-      <view class="wrap">
-        <view
+      <view class="grid"
+        ><ChoiceCard
           v-for="b in coreBackgrounds"
           :key="b.name"
-          class="tile"
-          :class="{ active: h.origin === b.name }"
-          @tap="setOrigin(b.name)"
-          >{{ b.name }}</view
-        >
-      </view>
+          kind="背景"
+          role="tile"
+          :item="b"
+          :selected="h.origin === b.name"
+          @pick="setOrigin"
+      /></view>
       <BookOptions kind="背景" :options="extraBackgrounds" :selected="[h.origin]" @pick="setOrigin" />
       <view v-if="model.bg" class="summary">
-        <view>{{ h.origin }} · 起源专长　{{ model.bg.feat }}</view>
+        <view>{{ h.origin }} · 起源专长　<RuleText kind="专长" :text="model.bg.feat" /></view>
         <view class="small">{{
           originHint[model.bg.feat] ||
           originBenefit ||
@@ -65,33 +68,32 @@
             ? '在完善细节时选择施法属性、两道戏法和一道一环法术。'
             : '扩展背景会记录此专长，请与主持人确认适用的设定与效果。')
         }}</view>
-        <view>可加属性　{{ abilities }}</view>
-        <view>熟练　{{ model.bg.skills.join('、') }}、{{ model.bg.tool }}</view>
+        <view>可加属性　<RuleText :text="abilities" /></view>
+        <view>熟练　<RuleText :text="model.bg.skills.join('、')" />、{{ model.bg.tool }}</view>
       </view>
       <view class="heading">物种</view>
       <input v-model="raceQuery" class="field" placeholder="搜索物种或特性" />
       <view class="hint" v-if="!coreRaces.length && !extraRaces.length">未找到物种，请更换关键词。</view>
-      <view class="wrap">
-        <view
+      <view class="grid"
+        ><ChoiceCard
           v-for="r in coreRaces"
           :key="r.name"
-          class="tile"
-          :class="{ active: h.species === r.name }"
-          @tap="h.species = r.name"
-          >{{ r.name }}</view
-        >
-      </view>
+          kind="物种"
+          role="tile"
+          :item="r"
+          :selected="h.species === r.name"
+          @pick="h.species = $event"
+      /></view>
       <BookOptions kind="物种" :options="extraRaces" :selected="[h.species]" @pick="h.species = $event" />
       <view v-if="model.race" class="summary"
-        >{{ h.species }} · {{ model.race.sizes.join('或') }}　{{ model.race.speed }} 尺<view>{{
-          model.race.traits.join('、')
-        }}</view></view
-      >
+        >{{ h.species }} · {{ model.race.sizes.join('或') }}　{{ model.race.speed }} 尺<view
+          ><RuleText :text="model.race.traits.join('、')" /></view
+      ></view>
       <view class="small">已掌握通用语，再选两门标准语言。</view>
     </template>
     <template v-if="step === 3">
       <view class="heading">基础属性</view>
-      <view class="small">{{ h.job }}建议优先提升{{ primary }}。</view>
+      <view class="small">{{ h.job }}建议优先提升<RuleText :text="primary" />。</view>
       <view class="wrap">
         <view v-for="m in methods" :key="m" class="tile" :class="{ active: h.method === m }" @tap="changeMethod(m)">{{
           m
@@ -103,7 +105,7 @@
           >重掷 4d6 取高三</text
         ></view
       >
-      <view class="small">{{ h.origin }}可加{{ abilities }}。点击加值切换 0、1、2。</view>
+      <view class="small">{{ h.origin }}可加<RuleText :text="abilities" />。点击加值切换 0、1、2。</view>
       <view class="wrap">
         <view v-if="h.method === methods[0]" class="tile" @tap="recommend">按职业分配</view>
         <view class="tile" @tap="pairedBonus">推荐 +2 / +1</view>
@@ -112,7 +114,7 @@
       </view>
       <view class="score"><text>属性</text><text>基础值</text><text>背景</text><text>总值</text></view>
       <view v-for="(a, i) in model.sheet.attributes" :key="a.key" class="score">
-        <text>{{ a.label }}</text>
+        <RuleText :text="a.label" />
         <view v-if="buy" class="counter"
           ><text @tap="adjust(i, -1)">−</text>{{ h.scores[i] }}<text @tap="adjust(i, 1)">＋</text></view
         >
@@ -134,9 +136,13 @@
       <textarea v-model="h.story" maxlength="500" placeholder="选填，描述你的冒险者" class="field story" />
     </template>
     <view v-if="step === 5" class="summary">
-      <view>{{ h.job }}　{{ model.job?.features.join('、') }}</view>
-      <view>背景技能　{{ model.bg?.skills.join('、') }}</view>
-      <view>起源专长　{{ model.sheet.backgroundFeatureName }}　{{ model.sheet.featureChoices.战役设定 }}</view>
+      <view>{{ h.job }}　<RuleText :text="model.job?.features.join('、')" /></view>
+      <view>背景技能　<RuleText :text="model.bg?.skills.join('、')" /></view>
+      <view
+        >起源专长　<RuleText kind="专长" :text="model.sheet.backgroundFeatureName" />　{{
+          model.sheet.featureChoices.战役设定
+        }}</view
+      >
       <view class="small">已计入背景技能。多选满后，再点一次可取消。</view>
       <view class="hint">{{ pending ? '点击下方待选项可跳到对应位置。' : '选择已完成，请核对下方卡面。' }}</view>
     </view>
@@ -156,15 +162,15 @@
         <view v-if="!group.shown.length" class="small">没有匹配项，请清空搜索。</view>
       </view>
       <view class="wrap">
-        <view
+        <ChoiceCard
           v-for="option in group.core"
           :key="option"
-          class="tile"
-          :class="{ active: group.selected.includes(option) }"
-          @tap="pick(group, option)"
-          >{{ option }}</view
-        >
-      </view>
+          :kind="group.title"
+          role="tile"
+          :item="{ name: option }"
+          :selected="group.selected.includes(option)"
+          @pick="pick(group, $event)"
+      /></view>
       <BookOptions :kind="group.title" :options="group.extra" :selected="group.selected" @pick="pick(group, $event)" />
     </view>
     <view v-if="step === 5" class="summary">
@@ -173,9 +179,9 @@
       <view>先攻 {{ combat.initiative }}　被动察觉 {{ combat.passivePerception }}</view>
       <view>{{ model.sheet.featureChoices.职业施法 }}</view>
       <view class="small">属性　{{ summary.stats }}</view>
-      <view class="small">技能　{{ summary.skills }}</view>
+      <view class="small">技能　<RuleText :text="summary.skills" /></view>
       <view class="small">装备　{{ summary.gear || '待选' }}</view>
-      <view v-if="summary.spells" class="small">法术　{{ summary.spells }}</view>
+      <view v-if="summary.spells" class="small">法术　<RuleText :text="summary.spells" /></view>
       <view v-if="model.sheet.featureChoices.扩展来源" class="small"
         >扩展　{{ model.sheet.featureChoices.扩展来源 }}</view
       >
@@ -185,12 +191,14 @@
 </template>
 
 <script setup lang="ts">
+import RuleText from './RuleText.vue'
+import ChoiceCard from './ChoiceCard.vue'
 import { computed, ref } from 'vue'
 import { classes, backgrounds, races, labels, methods, costs, resetScores, type Hero, type build } from './rules'
 import BookOptions from './BookOptions.vue'
 import { bookOf, books } from './books'
 import { careers } from './combat'
-import { suggested, originHint } from './guidance'
+import { suggested, originHint, jobHint } from './guidance'
 const props = defineProps<{ h: Hero; step: number; model: ReturnType<typeof build> }>()
 const originBenefit = computed(() =>
   books.feats.find((f) => f.name === props.model.sheet.backgroundFeatureName)?.benefits.join('、')
@@ -221,21 +229,6 @@ const extraRaces = computed(() =>
   matchingRaces.value.filter((x) => bookOf('物种', x.name)).map((x) => ({ name: x.name, hint: x.traits.join('、') }))
 )
 const pathCount = computed(() => Object.keys(careers[props.h.job]?.paths || {}).length)
-const jobHint: Record<string, string> = {
-  战士: '多种武器可选，回气能恢复生命，2 级获得动作如潮。',
-  野蛮人: '狂暴适合近战承伤。无甲时体质也会提高防御。',
-  武僧: '以敏捷和感知提升无甲防御，2 级开始使用功力。',
-  游荡者: '擅长专精与偷袭，2 级可用附赠动作灵活移动。',
-  游侠: '追踪猎物并使用自然魔法，始终准备猎人印记。',
-  圣武士: '重甲前线与治疗支援，2 级获得至圣斩。',
-  牧师: '长休可重选准备法术，圣职决定武装或法术侧重。',
-  德鲁伊: '以自然法术支援，2 级开始使用荒野形态。',
-  法师: '先抄录六道一环法术，再从书中准备四道。',
-  术士: '依靠魅力施法，2 级开始以术法点改变施法方式。',
-  魔契师: '短休恢复契约位，魔能祈唤决定能力组合。',
-  吟游诗人: '以激励支援队友，2 级获得专精和万事通。',
-  奇械师: '用工具施法，2 级学习仿制方案，3 级可选伙伴或炮台路线。',
-}
 const summary = computed(() => {
   const s = props.model.sheet
   return {
@@ -379,7 +372,11 @@ function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
   font-weight: 400;
   margin: 8rpx 0;
 }
-.grid,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+}
 .score {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -391,14 +388,14 @@ function pick(g: ReturnType<typeof build>['groups'][number], option: string) {
   flex-wrap: wrap;
   gap: 12rpx;
 }
-.tile,
+.tile:not(.choice),
 .field {
   background: #fffaf1;
   border: 2rpx solid #dcccb5;
   padding: 16rpx 21rpx;
   border-radius: 14rpx;
 }
-.active {
+.active:not(.choice) {
   color: white;
   background: #773519;
   border-color: #773519;

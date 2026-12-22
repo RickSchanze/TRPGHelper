@@ -10,16 +10,22 @@
       <input v-model="search" placeholder="按名称或环阶筛选" />
       <view class="info">已准备 {{ selected.length }} / {{ count }}</view>
       <view class="wrap">
-        <view v-for="s in core" :key="s.name" class="option" :class="{ picked: s.picked }" @tap="choose(s.name)">{{
-          s.label
-        }}</view>
-      </view>
+        <ChoiceCard
+          v-for="s in core"
+          :key="s.name"
+          role="option"
+          kind="法术"
+          :item="s"
+          :selected="s.picked"
+          @pick="choose"
+      /></view>
       <BookOptions kind="法术" :options="shown" :selected="selected" @pick="choose" />
       <button :disabled="busy || selected.length !== count || !changed" @tap="save">保存准备法术</button>
     </template>
   </view>
 </template>
 <script setup lang="ts">
+import ChoiceCard from './ChoiceCard.vue'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
@@ -113,7 +119,6 @@ async function save() {
   margin: 18rpx 0;
 }
 button,
-.option,
 input {
   padding: 14rpx;
   font-size: 26rpx;
@@ -128,10 +133,7 @@ input {
   gap: 10rpx;
   margin-bottom: 14rpx;
 }
-.picked {
-  background: #773519;
-  color: white;
-}
+
 .info {
   margin: 14rpx 0;
   color: #735d4c;

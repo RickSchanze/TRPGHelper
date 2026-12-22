@@ -2,6 +2,12 @@
 
 5R 的规则代码为 `dnd5r`。规则系统表负责注册和属性模板，后端返回五个独立步骤。前端的 `frontend/src/dnd5r/` 负责一级车卡、职业成长和兼职、资源和法术准备。修改表格后重启后端，修改规则或选项后重新构建前后端，API 会嵌入同一份职业和子职目录。
 
+## 职业与子职配图
+
+`portraits.ts` 按中文名称索引 145 张图片。50 张沿用 5E 的职业和子职素材，奇械师及另外 94 个子职使用 `frontend/src/static/5r/` 下的独立剧照。编号固定，调整书目或选项顺序时保持原有对应关系。
+
+新增配图使用 16∶9 横构图和真人电影剧照风格，先根据能力选择场景，再确定人物正在做什么、观察什么和当时的情绪。用自然光、实景道具与人物互动传达职业特点，避免反复使用仰拍半身像。导出宽 640 像素的 JPEG 后，在手机宽度检查动作、视线和关键道具。卡片与详情弹窗均应完整显示横图。
+
 ## 资料与核对
 
 采用 [5etools 中文站](https://5e.kiwee.top/index.html) 的 XPHB 物种、背景、职业、子职、专长和法术数据。中文译名归该站汉化者与条目标注的译者所有，使用时请遵循原站授权。界面中的玩法提示是简述。数值和恢复条件另对照 2024 基础规则的[创建角色](https://www.dndbeyond.com/sources/dnd/br-2024/creating-a-character)、[职业](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes)和[术语](https://www.dndbeyond.com/sources/dnd/br-2024/rules-glossary)。

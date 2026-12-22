@@ -9,6 +9,8 @@ const bundle = buildSync({
       'growth',
       'combat',
       'guidance',
+      'guide',
+      'portraits',
       'recovery',
       'multiclass',
       'books',
@@ -27,6 +29,39 @@ const bundle = buildSync({
 new Function('module', bundle.outputFiles[0].text)(compiled)
 const rules = compiled.exports
 const { build, newHero, classes, backgrounds, races, keys, methods, resetScores } = rules
+const images = new Set()
+for (const [kind, names] of Object.entries({
+  职业: classes.map((c) => c.name),
+  子职: Object.values(rules.careers).flatMap((c) => Object.keys(c.paths)),
+  背景: backgrounds.map((b) => b.name),
+  物种: races.map((r) => r.name),
+  法术: rules.spellList.map((s) => s.name),
+})) {
+  for (const name of names) {
+    const item = rules.guide(name, kind)
+    assert(item?.brief && item.key === '5R/' + kind + '/' + name, kind + name)
+    if (kind === '职业' || kind === '子职') {
+      assert(item.imageUrl && require('node:fs').existsSync('frontend/src' + item.imageUrl), name + ' ' + item.imageUrl)
+      assert(!images.has(item.imageUrl), name)
+      images.add(item.imageUrl)
+    }
+  }
+}
+assert.equal(images.size, 145)
+assert.equal(rules.masteryWeapons('战士').length, 38)
+for (const name of rules.masteryWeapons('战士')) assert.equal(rules.guide(name, '武器精通').key, '5R/武器/' + name)
+for (const item of require('../frontend/src/dnd5r/progression.json').options)
+  assert(rules.guide(item.name)?.brief, item.name)
+for (const job of classes) for (const feature of job.features) assert(rules.guide(feature)?.brief, feature)
+for (const race of races.slice(0, 10)) for (const feature of race.traits) assert(rules.guide(feature)?.brief, feature)
+assert.notEqual(rules.guide('工匠', '专长').key, rules.guide('工匠', '背景').key)
+assert.deepEqual(
+  rules
+    .segments('附赠动作、动作、附赠动作')
+    .filter((x) => x.item)
+    .map((x) => x.text),
+  ['附赠动作', '动作']
+)
 let count = 0
 const core = require('../frontend/src/dnd5r/catalog.json')
 for (const job of core.classes)

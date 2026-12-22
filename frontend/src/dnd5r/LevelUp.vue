@@ -17,24 +17,28 @@
       <view class="hint"
         >新旧职业都要满足属性要求。兼职只获得指定训练，不重复获得起始装备、豁免熟练或叠加额外攻击。</view
       >
-      <view class="options">
-        <view
+      <view class="grid"
+        ><ChoiceCard
           v-for="c in available"
           :key="c.name"
-          class="pick"
-          :class="{ active: job === c.name, locked: c.disabled }"
-          @tap="!c.disabled && chooseJob(c.name)"
-          >{{ c.label }}<view class="caption">{{ c.hint }}</view></view
-        >
-      </view>
+          role="pick"
+          kind="职业"
+          :item="c"
+          :selected="job === c.name"
+          @pick="chooseJob"
+      /></view>
       <BookOptions kind="职业" :options="extraJobs" :selected="[job]" @pick="chooseJob" />
     </view>
     <view class="title">本级成长 · {{ job }} {{ classLevel(card, job) + 1 }} 级</view>
     <view class="summary">
       <view>生命上限　{{ card.sheet.combat.hitPoints }} → {{ combat.hitPoints }}　(+{{ result.hpGain }})</view>
-      <view>熟练加值　+{{ combat.proficiencyBonus }}　　护甲等级　{{ combat.armorClass }}</view>
-      <view v-if="result.gains.length">{{ result.gains.join('、') }}</view>
-      <view v-if="gains" class="hint">更新后的上限　{{ gains }}</view>
+      <view
+        ><RuleText text="熟练加值" />　+{{ combat.proficiencyBonus }}　　<RuleText text="护甲等级" />　{{
+          combat.armorClass
+        }}</view
+      >
+      <view v-if="result.gains.length"><RuleText :text="result.gains.join('、')" /></view>
+      <view v-if="gains" class="hint">更新后的上限　<RuleText :text="gains" /></view>
     </view>
     <view class="heading">新增生命值</view>
     <view class="options">
@@ -48,21 +52,18 @@
       <view class="heading"
         >{{ g.title }}　<text class="hint">{{ g.selected.length }} / {{ g.count }}</text></view
       >
-      <view v-if="g.title === '专长' && featHint" class="summary">{{ featHint }}</view>
-      <view v-if="g.hint" class="hint">{{ g.hint }}</view>
+      <view v-if="g.title === '专长' && featHint" class="summary"><RuleText :text="featHint" /></view>
+      <view v-if="g.hint" class="hint"><RuleText :text="g.hint" /></view>
       <view v-if="g.title === '子职'">
-        <view
+        <ChoiceCard
           v-for="p in corePaths"
           :key="p.name"
-          class="pick path"
-          :class="{ active: g.selected.includes(p.name) }"
-          @tap="pick(g, p.name)"
-        >
-          <view>{{ p.name }}</view>
-          <view class="caption">{{ p.hint }}</view>
-          <view class="caption">{{ p.first }}</view>
-          <view class="caption">{{ p.later }}</view>
-        </view>
+          role="pick path"
+          kind="子职"
+          :item="p"
+          :selected="g.selected.includes(p.name)"
+          @pick="pick(g, $event)"
+        />
         <BookOptions kind="子职" :options="extraPaths" :selected="g.selected" @pick="pick(g, $event)" />
       </view>
       <template v-else>
@@ -71,16 +72,15 @@
           <view v-if="g.selected.length" class="hint">已选　{{ g.selected.join('、') }}</view>
         </template>
         <view class="options">
-          <view
+          <ChoiceCard
             v-for="option in g.shown"
             :key="option.name"
-            class="pick"
-            :class="{ active: option.active }"
-            @tap="pick(g, option.name)"
-          >
-            {{ option.label }}
-          </view>
-        </view>
+            role="pick"
+            :kind="g.title"
+            :item="option"
+            :selected="option.active"
+            @pick="pick(g, $event)"
+        /></view>
         <BookOptions :kind="g.title" :options="g.extra" :selected="g.selected" @pick="pick(g, $event)" />
         <view v-if="!g.shown.length && !g.extra.length" class="hint">{{
           g.options.length ? '没有匹配项，试试清空搜索。' : '请先完成上方选择。'
@@ -99,13 +99,15 @@
 </template>
 
 <script setup lang="ts">
+import RuleText from './RuleText.vue'
+import ChoiceCard from './ChoiceCard.vue'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { advance, spellLabel, type Picks, type Selection } from './growth'
 import data from './progression.json'
 import { labels } from './rules'
-import { pathHint } from './guidance'
+
 import { describe, classLevel, jobOptions } from './multiclass'
 import { books, bookOf } from './books'
 import BookOptions from './BookOptions.vue'
@@ -148,21 +150,9 @@ const gains = computed(() =>
     .map((p) => p.label + ' × ' + p.max)
     .join('、')
 )
-const paths = computed(() =>
-  Object.entries(careers[job.value].paths).map(([name, p]) => ({
-    name,
-    hint: pathHint[name],
-    first: '3 级　' + (p.levels[3] || []).join('、'),
-    later: Object.entries(p.levels)
-      .filter(([level]) => level !== '3')
-      .map(([level, names]) => level + ' 级 ' + names.join('、'))
-      .join('　'),
-  }))
-)
-const corePaths = computed(() => paths.value.filter((x) => !bookOf('子职', x.name)))
-const extraPaths = computed(() =>
-  paths.value.filter((x) => bookOf('子职', x.name)).map((x) => ({ ...x, hint: x.first + '　' + x.later }))
-)
+const paths = computed(() => Object.keys(careers[job.value].paths).map((name) => ({ name })))
+const corePaths = computed(() => paths.value.filter((p) => !bookOf('子职', p.name)))
+const extraPaths = computed(() => paths.value.filter((p) => bookOf('子职', p.name)))
 const visible = computed(() =>
   result.value.groups.map((g) => {
     const items = g.options
@@ -260,18 +250,22 @@ async function save() {
   flex-wrap: wrap;
   gap: 12rpx;
 }
-.pick,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14rpx;
+}
+.pick:not(.choice),
 .filter {
   border: 2rpx solid #dcccb5;
   border-radius: 14rpx;
   padding: 16rpx 20rpx;
   background: #fffaf1;
 }
-.path,
 .filter {
   margin-bottom: 14rpx;
 }
-.active,
+.active:not(.choice),
 .submit {
   color: white;
   background: #773519;
