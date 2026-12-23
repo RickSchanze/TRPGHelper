@@ -19,16 +19,19 @@
             </view>
             <text v-if="card.summary" class="kw-summary">{{ card.summary }}</text>
             <image
-              v-if="card.imageUrl && !failedImages.has(card.id)"
+              v-if="!card.key.startsWith('5R/') && card.imageUrl && !failedImages.has(card.id)"
               class="kw-image"
-              :class="{ 'kw-portrait': card.key.startsWith('5R/') }"
               :src="card.imageUrl"
-              :mode="card.key.startsWith('5R/') ? 'aspectFit' : 'widthFix'"
+              mode="widthFix"
               @error="onImageError(card.id)"
             />
 
             <view class="kw-body">
-              <slot v-if="card.content && card.key.startsWith('5R/')" name="revised" :content="card.content" :title="card.title" />
+              <template v-if="card.content && card.key.startsWith('5R/')">
+                <image v-if="card.imageUrl && !failedImages.has(card.id)" class="kw-image kw-portrait"
+                  :src="card.imageUrl" mode="aspectFit" @error="onImageError(card.id)" />
+                <slot name="revised" :content="card.content" :title="card.title" :ruleKey="card.key" />
+              </template>
               <KeywordText v-else-if="card.content" class="kw-content" :text="card.content" />
               <text v-else class="kw-empty">没有找到「{{ card.key }}」的解释。</text>
             </view>
@@ -252,7 +255,8 @@ function handleCloseAll(): void { finishClose(true) }
 }
 
 .kw-portrait {
-  flex: none;
+  width: calc(100% + 40px);
+  margin: -16px -20px 16px;
   height: min(calc(56.25vw - 23px), 314px, 32vh);
 }
 .kw-content {

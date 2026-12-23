@@ -102,7 +102,7 @@ function entry(kind: string, name: string, brief: string, meta = '', body = '', 
     key: '5R/' + kind + '/' + name,
     title: name,
     summary: ['5R', ...kind.split('/'), source && bookTitle(source)].filter(Boolean).join(' · '),
-    content: lines(brief, kind === '职业' ? '' : meta, body),
+    content: kind === '法术' ? body : lines(brief, kind === '职业' ? '' : meta, body),
     brief,
     meta,
     imageUrl,
@@ -173,10 +173,11 @@ for (const job of classes) {
           '　主要属性　' +
           job.primary.map((k) => labels[k]).join(job.name === '战士' ? '或' : '和'),
         '豁免熟练　' + stats(job.saves),
-        '技能选 ' + job.count + ' 项　' + job.skills.join('、'),
+        '技能熟练　任选 ' + job.count + ' 项（' + job.skills.join('、') + '）',
         '护甲训练　' + (job.armor.join('、') || '无'),
         '武器　' + job.weapons.join('、'),
-        '3 级子职　' + Object.keys(c.paths).join('、'),
+        '子职选择　3 级 · ' + Object.keys(c.paths).join('、'),
+        '【职业成长】',
         levels(c.features),
         '一级特性\n' + featureSections(job.name, c.features[1]),
         '起始装备　' + reference.职业[job.name]
@@ -191,7 +192,7 @@ for (const job of classes) {
         name,
         pathHint[name],
         job.name + ' · 3 级',
-        lines(reference.子职[name], levels(p.levels),
+        lines(reference.子职[name], '【子职成长】', levels(p.levels),
           ...Object.entries(p.grants).map(([key, list]) => (key === 'default' ? '子职法术' : key) + '\n' + levels(list)),
           ...Object.entries(p.levels).map(([level, names]) => '\n' + level + ' 级特性\n' + featureSections(name, names))),
         portrait(name)
@@ -209,7 +210,7 @@ for (const r of races) {
     byKind.set(item.key, item)
     descriptions.push('【' + trait + '】' + body)
   }
-  add(entry('物种', r.name, speciesGuide[r.name], r.sizes.join('或') + ' · ' + r.speed + ' 尺', descriptions.join('\n\n')))
+  add(entry('物种', r.name, speciesGuide[r.name], '体型　' + r.sizes.join('或') + '　速度　' + r.speed + ' 尺', descriptions.join('\n\n')))
 }
 for (const [name, hint] of Object.entries({
   守序善良: '遵循准则，保护弱者。',
@@ -238,10 +239,11 @@ for (const f of [...core.feats, ...books.feats]) {
       featUses[f.name] || effect || bonus || '查看选取条件',
       req + ' 级起',
       lines(
-        f.needs.length ? stats(f.needs) + ' 中一项达到 13' : '',
-        f.magic ? '需要施法或契约魔法特性' : '',
-        'armor' in f && f.armor ? '需要受训于' + ({ light: '轻甲', medium: '中甲', heavy: '重甲', shield: '盾牌' } as Record<string, string>)[f.armor] : '',
-        'requires' in f ? f.requires.join('、') : '',
+        f.needs.length ? '属性要求　' + stats(f.needs) + ' 中一项达到 13' : '',
+        f.magic ? '施法要求　施法或契约魔法特性' : '',
+        'armor' in f && f.armor ? '受训要求　' + ({ light: '轻甲', medium: '中甲', heavy: '重甲', shield: '盾牌' } as Record<string, string>)[f.armor] : '',
+        'requires' in f && f.requires.length ? '先决条件　' + f.requires.join('、') : '',
+        '【效果】',
         reference.专长[f.name]
       )
     )
@@ -264,10 +266,10 @@ add(entry('专长', '黑暗赠礼', '选择一份超自然赠礼，同时承担�
   '从以下赠礼中选择一项，点名称查看各自的能力与代价。\n' + books.feats.filter((f) => f.category === 'DG').map((f) => f.name).join('、')))
 for (const b of backgrounds)
   add(entry('背景', b.name, stories[b.name], '专长　' + b.feat, lines(
-    '从' + stats(b.abilities) + '中选一项 +2、另一项 +1，或三项各 +1。加值后不能超过 20。',
+    '属性加值　从' + stats(b.abilities) + '中选一项 +2、另一项 +1，或三项各 +1。加值后不能超过 20。',
     '技能　' + b.skills.join('、') + '　工具　' + b.tool,
     reference.背景[b.name],
-    byKind.get('5R/专长/' + b.feat)?.content || ''
+    '【专长效果】', byKind.get('5R/专长/' + b.feat)?.content || ''
   )))
 for (const s of spellList) {
   const [time, range, duration, save, ritual] = data.details[s.name as keyof typeof data.details]
@@ -275,6 +277,9 @@ for (const s of spellList) {
     .filter(Boolean)
     .join(' · ')
   const use = spellUses[s.name]
+  const description = spellDescriptions[s.name as keyof typeof spellDescriptions]
+  const split = description.indexOf('\n\n')
+  const resources = [time, String(duration).includes('专注') && '专注', ritual && '仪式'].filter(Boolean).join('、')
   add(
     entry(
       '法术',
@@ -282,10 +287,15 @@ for (const s of spellList) {
       use || casting,
       [ranks[s.level], schools[s.school], use && casting].filter(Boolean).join(' · '),
       lines(
-        '持续时间　' + duration,
-        save ? save + '豁免' : '',
-        s.classes.join('、'),
-        spellDescriptions[s.name as keyof typeof spellDescriptions]
+        '类型　' + ranks[s.level] + ' · ' + schools[s.school] + '系',
+        '资源　' + resources,
+        '施法距离　' + (range || '特殊'),
+        '持续时间　' + String(duration).replace(/^专注，至多/, '至多 '),
+        description.slice(0, split),
+        save ? '豁免　' + save : '',
+        s.classes.length ? '职业　' + s.classes.join('、') : '',
+        '【效果】',
+        description.slice(split + 2)
       )
     )
   )

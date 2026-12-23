@@ -371,7 +371,7 @@
       @close="detailVisible = false"
     />
     </template>
-    <KeywordModal><template #revised="{content,title}"><RuleText :text="content" :skip="title"/></template></KeywordModal>
+    <KeywordModal><template #revised="{content,title,ruleKey}"><RuleDetail :content="content" :title="title" :rule-key="ruleKey" /></template></KeywordModal>
   </view>
   <!-- #ifdef H5 -->
   <IcpFooter />
@@ -435,7 +435,7 @@ import { emptyDraft, loadDraft, type CreateDraft } from '../../stores/createDraf
 import { ensureKeywords, findKeyword, openKeyword } from '../../stores/keywords'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
-import RuleText from '../../dnd5r/RuleText.vue'
+import RuleDetail from '../../dnd5r/RuleDetail.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 import ClassDetailModal from '../../components/ClassDetailModal/ClassDetailModal.vue'
 import ClassStepPanel from '../../components/create/steps/ClassStepPanel.vue'

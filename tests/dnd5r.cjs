@@ -10,6 +10,7 @@ const bundle = buildSync({
       'combat',
       'guidance',
       'guide',
+      'detailLayout',
       'portraits',
       'recovery',
       'multiclass',
@@ -126,12 +127,19 @@ for (const { name } of startingSpells) {
 }
 const effects = new Set()
 for (const { name } of rules.spellList) {
-  const { content } = rules.guide(name, '法术')
-  assert.doesNotMatch(content, /\{@|undefined|\[object Object\]/, name)
-  const effect = content.split(/施法成分　[^\n]+\n\n/)[1]?.split('\n\n')[0]
+  const { key, content } = rules.guide(name, '法术')
+  assert.doesNotMatch(content, /\{@|undefined|null|\[object Object\]/, name)
+  const [facts, heading] = rules.detailLayout(content, key)
+  assert.equal(facts.type, 'facts', name)
+  for (const label of ['类型', '资源', '施法距离', '持续时间', '施法成分'])
+    assert(facts.rows.some((r) => r.label === label && r.value), name + '/' + label)
+  assert.deepEqual(heading, { type: 'heading', text: '效果' }, name)
+  const effect = content.split('【效果】\n')[1]?.split('\n\n')[0]
   assert(effect && !effects.has(effect), name)
   effects.add(effect)
 }
+assert.match(rules.guide('剑刃防护', '法术').content, /资源　1 动作、专注/)
+assert.match(rules.guide('托梦术', '法术').content, /施法距离　特殊/)
 assert.match(rules.guide('酸液飞溅', '职业戏法').content, /1d6点强酸伤害[\s\S]*戏法强化.*4d6/)
 assert.match(rules.guide('火球术', '法术书').content, /8d6点火焰伤害[\s\S]*升环施法.*1d6/)
 assert.match(rules.guide('神莓术', '已准备').content, /10 颗浆果[\s\S]*恢复 1生命值/)

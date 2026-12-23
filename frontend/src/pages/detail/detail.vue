@@ -228,7 +228,7 @@
       :catalog="equipmentCatalog"
       @close="selectedWeapon = null"
     />
-    <KeywordModal><template #revised="{content,title}"><RuleText :text="content" :skip="title"/></template></KeywordModal>
+    <KeywordModal><template #revised="{content,title,ruleKey}"><RuleDetail :content="content" :title="title" :rule-key="ruleKey" /></template></KeywordModal>
   </view>
 
   <view v-else class="page">
@@ -273,6 +273,7 @@ import CardResourcePanel from '../../components/CardResourcePanel/CardResourcePa
 import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
 import KeywordText from '../../components/KeywordText/KeywordText.vue'
 import RuleText from '../../dnd5r/RuleText.vue'
+import RuleDetail from '../../dnd5r/RuleDetail.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 import QuantityLabel from '../../components/QuantityLabel/QuantityLabel.vue'
 import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'
