@@ -26,13 +26,58 @@ const units = {
   year: '年',
 }
 const measure = (unit, n) => (n ? n + ' ' : '') + (units[unit] || unit)
+// Keep display names and per-slot increments, not the source site's interactive markup.
+function plain(text) {
+  return text.replace(/\{@(\w+) ([^{}]*)\}/g, (_, tag, value) => {
+    const [name, , display, , label] = value.split('|')
+    if (tag === 'chance') return name + '%'
+    if (tag === 'dc') return 'DC ' + name
+    if (tag === 'quickref') return label || name
+    if (['filter', 'book', 'adventure'].includes(tag)) return name
+    if (tag === 'hazard' && name === 'burning') return '燃烧'
+    return display || name
+  })
+}
+function render(part) {
+  if (typeof part === 'string') return plain(part)
+  if (Array.isArray(part)) return part.map(render).join('\n')
+  switch (part.type) {
+    case 'list':
+      return part.items.map((item) => '• ' + render(item)).join('\n')
+    case 'table':
+      return [part.caption && plain(part.caption), ...[part.colLabels, ...part.rows].map(
+        (row) => row.map(render).join(' ｜ ')
+      )].filter(Boolean).join('\n')
+    case 'cell':
+      return part.roll.exact ?? (part.roll.min + '–' + part.roll.max)
+    case 'quote':
+      return render(part.entries) + ' ——' + part.by
+    case 'entries':
+    case 'item':
+    case 'inset':
+      return (part.name ? '【' + plain(part.name) + '】' : '') + render(part.entries)
+    default:
+      throw Error('Unknown spell entry: ' + JSON.stringify(part))
+  }
+}
+const descriptions = {}
 const details = {}
 for (const spell of spells) {
   const source = spell.source || 'XPHB'
   if (!cache.has(source)) cache.set(source, read(index[source]).spell)
   const s = cache.get(source).find((x) => x.name === spell.name)
-  const t = s.time?.[0],
-    r = s.range?.distance
+  const time = s.time.map((t) => measure(t.unit, t.number) + (t.note ? '（' + t.note + '）' : '')).join(' / ')
+  const r = s.range?.distance
+  const { v, s: somatic, m } = s.components
+  const components = [v && '言语', somatic && '姿势', m && '材料（' + plain(m.text || m) + '）']
+  descriptions[s.name] = [
+    ...s.time.filter((t) => t.condition).map((t) => '触发条件　' + plain(t.condition)),
+    '施法成分　' + components.filter(Boolean).join('、'),
+    '',
+    render(s.entries),
+    ...(s.entriesHigherLevel ? ['', render(s.entriesHigherLevel)] : []),
+    ...(s.translator ? ['', '译者　' + s.translator] : []),
+  ].join('\n')
   const duration = s.duration
     ?.map(
       (x) =>
@@ -54,7 +99,7 @@ for (const spell of spells) {
     )
     .filter(Boolean)
     .join(' / ')
-  details[s.name] = [t && measure(t.unit, t.number), r && measure(r.type, r.amount), duration, save, !!s.meta?.ritual]
+  details[s.name] = [time, r && measure(r.type, r.amount), duration, save, !!s.meta?.ritual]
 }
 const weapons = {}
 for (const w of read('items-base.json').baseitem.filter((w) => w.weapon && w.source === 'XPHB')) {
@@ -71,3 +116,4 @@ for (const f of read('feats.json').feat.filter((f) => f.source === 'XPHB')) {
   if (tags.length) benefits[f.name] = tags.join('、')
 }
 fs.writeFileSync(path.join(dir, 'guideData.json'), JSON.stringify({ details, benefits, weapons }) + '\n')
+fs.writeFileSync(path.join(dir, 'spellDescriptions.json'), JSON.stringify(descriptions, null, 2) + '\n')

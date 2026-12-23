@@ -80,6 +80,19 @@ for (const { name } of startingSpells) {
   assert.match(spell.brief, /。/, name)
   assert(spell.meta.includes(require('../frontend/src/dnd5r/guideData.json').details[name][0]), name)
 }
+const effects = new Set()
+for (const { name } of rules.spellList) {
+  const { content } = rules.guide(name, '法术')
+  assert.doesNotMatch(content, /\{@|undefined|\[object Object\]/, name)
+  const effect = content.split(/施法成分　[^\n]+\n\n/)[1]?.split('\n\n')[0]
+  assert(effect && !effects.has(effect), name)
+  effects.add(effect)
+}
+assert.match(rules.guide('酸液飞溅', '职业戏法').content, /1d6点强酸伤害[\s\S]*戏法强化.*4d6/)
+assert.match(rules.guide('火球术', '法术书').content, /8d6点火焰伤害[\s\S]*升环施法.*1d6/)
+assert.match(rules.guide('神莓术', '已准备').content, /10 颗浆果[\s\S]*恢复 1生命值/)
+assert.match(rules.guide('至圣斩', '法术').content, /触发条件.*命中[\s\S]*2d8点光耀伤害/)
+assert.match(rules.guide('困惑术', '法术').content, /1d10 ｜ 轮次的行为/)
 assert.match(rules.guide('幸运', '特性').brief, /重掷/)
 assert.match(rules.guide('幸运', '人类起源专长').brief, /幸运点/)
 assert.match(rules.guide('龙族术法', '狗头人遗赠').brief, /戏法/)

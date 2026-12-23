@@ -10,6 +10,7 @@ import { stories } from './originStories'
 import { speciesGuide, speciesTraits } from './speciesGuide'
 import { featUses, everydayChoices } from './choiceGuide'
 import { spellUses } from './spellUses'
+import spellDescriptions from './spellDescriptions.json'
 import data from './guideData.json'
 
 const terms: Record<string, string> = {
@@ -237,7 +238,12 @@ for (const s of spellList) {
       s.name,
       use || casting,
       [ranks[s.level], schools[s.school], use && casting].filter(Boolean).join(' · '),
-      lines('持续时间　' + duration, save ? save + '豁免' : '', s.classes.join('、'))
+      lines(
+        '持续时间　' + duration,
+        save ? save + '豁免' : '',
+        s.classes.join('、'),
+        spellDescriptions[s.name as keyof typeof spellDescriptions]
+      )
     )
   )
 }
