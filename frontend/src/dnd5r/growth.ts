@@ -14,7 +14,7 @@ import {
 import { featNote, prerequisite, featNames, featSpells, expandedList, campaignFor } from './featRules'
 import { sharedSlots, careers, hitDie, modifier, pools, proficiency, ranks, rebase, slots, values } from './combat'
 import { classLevel, tracks, jobOptions, hasPath, partition, describe } from './multiclass'
-import { books, spellList, bookOf, bookTitle } from './books'
+import { books, spellList, bookOf, bookTitle, firstLevelRituals } from './books'
 import data from './progression.json'
 
 export interface Selection {
@@ -481,7 +481,6 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   featSpells(featNames(sheet), total, highest, choices, (sheet.spells ??= []), (title, options, count) =>
     select(title, options, count, '', [], false)
   )
-  const fixedByFeat = new Set(sheet.spells.filter((s) => featNote(s.note)).map((s) => s.name))
   const split = partition(next, job)
   const spells = split.own
   function grant(names: string[], note: string) {
@@ -509,13 +508,10 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   }
   if (feat === '仪式施法者' || feats.includes('仪式施法者')) {
     const known = (sheet.spells || []).filter((s) => s.note === '仪式施法者').map((s) => s.name)
-    const rituals = list(
-      '警报术 通晓语言 侦测魔法 侦测毒性和疾病 寻获魔宠 鉴定术 迷幻手稿 净化饮食 动物交谈 谭森浮碟术 隐形仆役'
-    )
     grant(
       select(
         '仪式施法者法术',
-        rituals.filter((x) => !known.includes(x)),
+        firstLevelRituals.filter((x) => !known.includes(x)),
         pb - known.length
       ),
       '仪式施法者'
@@ -547,6 +543,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     const source = style === '受祝福的勇士' ? '牧师' : '德鲁伊'
     grant(select('风格戏法', classes.find((x) => x.name === source)!.cantrips, 2), '战斗风格')
   }
+  const fixedByFeat = new Set([...sheet.spells, ...spells].filter((s) => featNote(s.note)).map((s) => s.name))
   if (cast?.type && cast.ability) {
     const from = cast.type === '1/3' ? '法师' : job
     const sources = job === '吟游诗人' && l >= 10 ? [job, '牧师', '德鲁伊', '法师'] : [from]
@@ -555,13 +552,28 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
       (s) => s.level <= rank && (expanded.includes(s.name) || s.classes.some((c) => sources.includes(c)))
     )
     const known = (name: string) => spells.some((x) => x.name === name)
+    // A swap is optional and independent of this level's new spell allowance.
+    function swap(kind: '法术' | '戏法', current: string[], options: string[]) {
+      if (l === 1 || !current.length || !options.length) return current
+      const oldName = select('替换旧' + kind, ['保留全部', ...current], 1, '', ['保留全部'], false)[0]
+      if (!oldName || oldName === '保留全部') return current
+      const [replacement] = select('换入' + kind, options, 1, '替换「' + oldName + '」，不占本级新增名额。', [], false)
+      return replacement ? current.map((name) => name === oldName ? replacement : name) : current
+    }
+    const original = spells.filter((s) => !s.level && s.note === '职业')
+    const availableCantrips = eligible.filter((s) => !s.level && !known(s.name))
+    if (job === '术士' && l > 1) {
+      const names = swap('戏法', original.map((s) => s.name),
+        availableCantrips.filter((s) => s.classes.includes(job)).map((s) => s.name))
+      original.forEach((s, i) => { s.name = names[i] })
+    }
     const cantrips =
       (cast.cantrips?.[l - 1] || 0) +
       Number((job === '牧师' && choices.圣职 === '奇术使') || (job === '德鲁伊' && choices.原初职能 === '术师'))
     grant(
       select(
         '新增戏法',
-        eligible.filter((s) => !s.level && !known(s.name)).map((s) => s.name),
+        availableCantrips.filter((s) => !known(s.name)).map((s) => s.name),
         cantrips - spells.filter((s) => s.note === '职业' && !s.level).length,
         '',
         [],
@@ -608,9 +620,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
         grant(
           select(
             '契约仪式',
-            list(
-              '警报术 通晓语言 侦测魔法 侦测毒性和疾病 寻获魔宠 鉴定术 迷幻手稿 净化饮食 动物交谈 谭森浮碟术 隐形仆役'
-            ).filter((s) => !known(s)),
+            firstLevelRituals.filter((s) => !known(s)),
             2
           ),
           '书之魔契'
@@ -682,12 +692,10 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     } else {
       const current = spells.filter((s) => s.note === '已准备' && !granted(s.name)).map((s) => s.name)
       const freely = ['牧师', '德鲁伊', '奇械师'].includes(job)
-      const replace =
-        !freely && !['圣武士', '游侠'].includes(job) && current.length
-          ? select('替换旧法术', ['保留全部', ...current], 1, '升级时可替换一道法术。', ['保留全部'], false)[0]
-          : ''
-      const kept = freely ? [] : current.filter((name) => name !== replace)
-      const available = eligible.filter((s) => s.level && !granted(s.name) && !kept.includes(s.name)).map((s) => s.name)
+      const pool = eligible.filter((s) => s.level && !granted(s.name)).map((s) => s.name)
+      const kept = freely ? [] : ['圣武士', '游侠'].includes(job) ? current
+        : swap('法术', current, pool.filter((name) => !current.includes(name)))
+      const available = pool.filter((name) => !kept.includes(name) && (freely || !current.includes(name)))
       const chosen = select(
         freely ? '准备法术' : '新增法术',
         available,

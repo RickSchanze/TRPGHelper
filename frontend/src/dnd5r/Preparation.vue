@@ -7,7 +7,8 @@
           single ? '每次长休可替换一道已准备的职业法术。' : '取消已选法术后，可补选相同数量的法术。'
         }}始终准备的法术不占名额。</view
       >
-      <input v-model="search" placeholder="按名称或环阶筛选" />
+      <view v-if="book" class="info">法术书中的仪式法术无需准备。阅读法术书并多花 10 分钟即可施展，不消耗法术位。</view>
+      <input v-model="search" placeholder="按名称、环阶或仪式筛选" />
       <view class="info">已准备 {{ selected.length }} / {{ count }}</view>
       <view class="wrap">
         <ChoiceCard
@@ -31,7 +32,7 @@ import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { careers, slots, ranks } from './combat'
 import { featNote, expandedList, featNames } from './featRules'
-import { spellList, bookOf } from './books'
+import { spellList, bookOf, isRitual } from './books'
 import { partition, classLevel } from './multiclass'
 import BookOptions from './BookOptions.vue'
 const props = defineProps<{ card: CharacterDetail; job: string }>()
@@ -62,7 +63,7 @@ const available = computed(() => {
 })
 const shown = computed(() =>
   available.value
-    .filter((x) => x.label.includes(search.value.trim()))
+    .filter((x) => (x.label + (isRitual(x.name) ? ' 仪式' : '')).includes(search.value.trim()))
     .map((x) => ({ ...x, picked: selected.value.includes(x.name) }))
 )
 const core = computed(() => shown.value.filter((x) => !bookOf('法术', x.name)))

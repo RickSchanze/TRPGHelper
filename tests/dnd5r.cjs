@@ -126,6 +126,11 @@ for (const { name } of startingSpells) {
   assert(spell.meta.includes(require('../frontend/src/dnd5r/guideData.json').details[name][0]), name)
 }
 const effects = new Set()
+assert.equal(rules.spellList.filter((s) => rules.isRitual(s.name)).length, 37)
+assert.equal(rules.firstLevelRituals.length, 12)
+assert(rules.firstLevelRituals.includes('典礼术'))
+const tome = build({ ...newHero(), job: '魔契师', picks: { 魔能祈唤: ['书之魔契'] } })
+assert.deepEqual(tome.groups.find((g) => g.title === '契约仪式').options, rules.firstLevelRituals)
 for (const { name } of rules.spellList) {
   const { key, content } = rules.guide(name, '法术')
   assert.doesNotMatch(content, /\{@|undefined|null|\[object Object\]/, name)
@@ -134,6 +139,8 @@ for (const { name } of rules.spellList) {
   for (const label of ['类型', '资源', '施法距离', '持续时间', '施法成分'])
     assert(facts.rows.some((r) => r.label === label && r.value), name + '/' + label)
   assert.deepEqual(heading, { type: 'heading', text: '效果' }, name)
+  assert.equal(facts.rows.some((r) => r.label === '仪式施法' && /10 分钟.*不消耗法术位.*不能升环/.test(r.value)),
+    rules.isRitual(name), name)
   const effect = content.split('【效果】\n')[1]?.split('\n\n')[0]
   assert(effect && !effects.has(effect), name)
   effects.add(effect)
@@ -388,6 +395,31 @@ const pact = levelUp(levelUp(base('魔契师')), '天界宗主')
 assert.equal(pools(pact).find((x) => x.key === 'pact').label, '二环契约位')
 assert.ok(pact.sheet.spells.some((s) => s.name === '光导箭' && s.note === '子职'))
 const sorcerer = levelUp(base('术士'))
+{
+  const start = base('术士')
+  const picks = { 替换旧法术: ['燃烧之手'], 替换旧戏法: ['酸液飞溅'] }
+  const pending = advance(start, picks)
+  assert(pending.missing.some((g) => g.title === '换入法术'))
+  assert(pending.missing.some((g) => g.title === '换入戏法'))
+  assert.equal(pending.groups.find((g) => g.title === '新增法术').count, 2)
+  const candidates = pending.groups.find((g) => g.title === '换入法术').options
+  assert(!candidates.includes('燃烧之手') && !candidates.includes('火球术') && !candidates.includes('祝福术'))
+  const changed = levelUp(start, undefined, { ...picks, 换入法术: ['侦测魔法'], 换入戏法: ['火焰箭'] })
+  assert.equal(changed.sheet.spells.filter((s) => s.note === '已准备').length, 4)
+  assert.equal(changed.sheet.spells.filter((s) => s.note === '职业').length, 4)
+  for (const name of ['燃烧之手', '酸液飞溅']) {
+    assert(!changed.sheet.spells.some((s) => s.name === name))
+    assert(sorcerer.sheet.spells.some((s) => s.name === name))
+  }
+  for (const name of ['侦测魔法', '火焰箭']) assert(changed.sheet.spells.some((s) => s.name === name))
+  const third = advance(changed, { 子职: ['龙族术法'], 替换旧法术: ['侦测魔法'] })
+  const incoming = third.groups.find((g) => g.title === '换入法术').options
+  assert(incoming.includes('迷踪步') && !incoming.includes('龙息术'))
+  const mixed = levelUp(qualify('法师'), undefined, {}, '术士')
+  const updated = levelUp(mixed, undefined, { 替换旧法术: ['燃烧之手'], 换入法术: ['侦测魔法'] }, '术士')
+  assert.deepEqual(rules.partition(updated, '法师').own, rules.partition(mixed, '法师').own)
+  assert(updated.sheet.spells.some((s) => s.note === '术士 · 已准备' && s.name === '侦测魔法'))
+}
 const conversion = rules.recoveryActions(sorcerer, pools(sorcerer)).find((a) => a.changes.extra1)
 assert.deepEqual(conversion.changes, { sorcery: 0, extra1: 1 })
 sorcerer.sheet.resourceValues = conversion.changes
@@ -466,6 +498,23 @@ const petActions = (card, name, i = 0) =>
     i
   )
 const summoned = petActions(owner, '魔宠').find((a) => a.label.includes('魔宠密友'))
+const ritualBook = base('法师')
+ritualBook.sheet.spells = [{ name: '寻获魔宠', note: '法术书', level: 1 }]
+const ritualButtons = petActions(ritualBook, '魔宠')
+assert.deepEqual(ritualButtons.map((a) => a.label), ['仪式完成'])
+assert(!('slot1' in ritualButtons[0].changes))
+ritualBook.sheet.spells.push({ name: '人工生命仆从', note: '已准备', level: 2 })
+assert(petActions(ritualBook, '人工生命仆从').some((a) => a.label === '仪式完成' && a.changes['pet:人工生命仆从'] === 21))
+const ritualCaster = levelUp(levelUp(levelUp(qualify('术士')), '龙族术法'), '龙族术法', {
+  专长: ['仪式施法者'], 仪式施法者法术: ['典礼术', '寻获魔宠'],
+})
+assert.equal(ritualCaster.sheet.spells.filter((s) => s.note === '仪式施法者').length, 2)
+const quick = petActions(ritualCaster, '魔宠').find((a) => a.label === '快速仪式')
+assert.equal(quick.changes.ritual, 0)
+assert(!('slot1' in quick.changes))
+const nextRitual = advance(ritualCaster).groups.find((g) => g.title === '仪式施法者法术')
+assert.equal(nextRitual.count, 1)
+assert(!nextRitual.options.includes('典礼术'))
 assert.equal(summoned.changes['pet:魔宠:hp'], 4)
 owner.sheet.resourceValues = { ...summoned.changes }
 assert.ok(!rules.events(owner, pools(owner), 0).actions.find((x) => x.label === '魔宠协助').disabled)

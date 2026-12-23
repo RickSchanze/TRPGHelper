@@ -1,6 +1,6 @@
 // 2024 PHB 一级选项。catalog.json 仅取 https://5e.kiwee.top/ 的 XPHB 数据。
 import { featSpells, expandedList, campaignFor } from './featRules'
-import { books, spellList, jobs, allBackgrounds, allRaces, bookOf, bookTitle } from './books'
+import { books, spellList, jobs, allBackgrounds, allRaces, bookOf, bookTitle, firstLevelRituals } from './books'
 import type { CharacterSheet, CreationStep, SheetSpell } from '../api/types'
 
 export const classes = jobs,
@@ -380,10 +380,7 @@ export function build(h: Hero) {
   if (choices.魔能祈唤 === '书之魔契') {
     const available = (name: string) => !spells.some((s) => s.name === name)
     add(choose('revisedDetails', '契约戏法', [...new Set(classes.flatMap((c) => c.cantrips))].filter(available), 3), 0, '书之魔契')
-    const rituals = words(
-      '警报术 通晓语言 侦测魔法 侦测毒性和疾病 寻获魔宠 鉴定术 迷幻手稿 净化饮食 动物交谈 谭森浮碟术 隐形仆役'
-    )
-    add(choose('revisedDetails', '契约仪式', rituals.filter(available), 2), 1, '书之魔契')
+    add(choose('revisedDetails', '契约仪式', firstLevelRituals.filter(available), 2), 1, '书之魔契')
   }
   for (const feat of feats.filter((x) => x.startsWith('魔法学徒'))) {
     const source = classes.find((c) => c.name === feat.split('·')[1])!

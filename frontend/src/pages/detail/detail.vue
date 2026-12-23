@@ -134,6 +134,10 @@
     <view v-if="spellGroups.length || preparesFromList || card.className === '法师'" class="section">
       <view class="section-title">{{ card.className === '法师' ? '法术书' : card.className === '术士' || card.className === '吟游诗人' ? '已学法术' : '法术' }}</view>
       <Preparation v-for="track in preparedJobs" :job="track.name" :key="card.id+track.name" :card="card" @saved="updateBattle" />
+      <view v-if="ritualCount" class="ritual-info">
+        <button class="spell-button" @tap="ritualOnly = !ritualOnly">{{ ritualOnly ? '显示全部法术' : '只看仪式法术（' + ritualCount + '）' }}</button>
+        <view class="muted">已准备的仪式法术可多花 10 分钟施展，不消耗法术位，不能升环。法师也可阅读法术书施展未准备的仪式法术。</view>
+      </view>
       <WizardBook v-if="card.systemCode === 'dnd5e' && card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
       <template v-if="card.systemCode === 'dnd5e' && (card.className === '术士' || card.className === '吟游诗人' || preparesFromList)">
         <button class="spell-button" @tap="toggleCatalog">{{ catalogOpen ? '收起' : '查看' }}{{ card.className }}法表</button>
@@ -171,7 +175,10 @@
         <view class="spell-level muted">{{ group.label }}</view>
         <view class="spell-items">
           <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
-            <RuleText v-if="card.systemCode === 'dnd5r'" kind="法术" :text="spell.name" />
+            <template v-if="card.systemCode === 'dnd5r'">
+              <RuleText kind="法术" :text="spell.name" />
+              <text v-if="isRitual(spell.name)" class="ritual-badge">{{ spell.note?.endsWith('法术书') ? '仪式 · 需读书' : spell.note?.endsWith('仪式') ? '仅限仪式' : '仪式' }}</text>
+            </template>
             <button v-else class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
             <text v-if="card.systemCode === 'dnd5e' && card.className === '法师' && isBookSpell(spell)" class="muted spell-note">
               · {{ isSignature(card, spell) ? '招牌法术 · 始终准备' : spell.note || '未准备' }}
@@ -252,6 +259,7 @@ import IcpFooter from '../../components/IcpFooter.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { careers } from '../../dnd5r/combat'
+import { isRitual } from '../../dnd5r/books'
 import {tracks,describe} from '../../dnd5r/multiclass'
 import Preparation from '../../dnd5r/Preparation.vue'
 import BattlePanel from '../../dnd5r/BattlePanel.vue'
@@ -479,6 +487,9 @@ const FEATURE_LABELS: Record<string, string> = {
 }
 
 /** 法术：按环阶分组，每个法术单独一行（左对齐） */
+const ritualOnly = ref(false)
+const ritualCount = computed(() => card.value?.systemCode === 'dnd5r'
+  ? new Set(card.value.sheet.spells?.filter((s) => isRitual(s.name)).map((s) => s.name)).size : 0)
 const spellGroups = computed(() => {
   const spells = card.value?.sheet.spells ?? []
   if (!spells.length) {
@@ -487,6 +498,7 @@ const spellGroups = computed(() => {
 
   const groups = new Map<number, SheetSpell[]>()
   for (const spell of spells) {
+    if (ritualCount.value && ritualOnly.value && !isRitual(spell.name)) continue
     const list = groups.get(spell.level) ?? []
     list.push(spell)
     groups.set(spell.level, list)
@@ -818,6 +830,20 @@ onShow(() => {
 }
 .rank-button.active { color: white; background: $trpg-accent-deep; }
 
+.ritual-info {
+  margin: 12px 0;
+  line-height: 1.6;
+  font-size: 13px;
+}
+.ritual-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #f4eadb;
+  color: #793e1d;
+  font-size: 12px;
+}
 .spell-note {
   font-size: 20rpx;
 }

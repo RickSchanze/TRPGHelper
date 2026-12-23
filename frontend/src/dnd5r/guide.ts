@@ -279,7 +279,7 @@ for (const s of spellList) {
   const use = spellUses[s.name]
   const description = spellDescriptions[s.name as keyof typeof spellDescriptions]
   const split = description.indexOf('\n\n')
-  const resources = [time, String(duration).includes('专注') && '专注', ritual && '仪式'].filter(Boolean).join('、')
+  const resources = [time, String(duration).includes('专注') && '专注'].filter(Boolean).join('、')
   add(
     entry(
       '法术',
@@ -289,6 +289,7 @@ for (const s of spellList) {
       lines(
         '类型　' + ranks[s.level] + ' · ' + schools[s.school] + '系',
         '资源　' + resources,
+        ritual ? '仪式施法　通常需已准备。额外花费 10 分钟，不消耗法术位，不能升环。法师可直接阅读法术书中的这道法术以仪式施展。' : '',
         '施法距离　' + (range || '特殊'),
         '持续时间　' + String(duration).replace(/^专注，至多/, '至多 '),
         description.slice(0, split),

@@ -2,7 +2,7 @@
   <view class="feature-block">
     <view class="bg-block-title">{{ group.title }} · 已选 {{ group.selected.length }} / {{ group.count }}</view>
     <view v-if="hint" class="muted option-hint">{{ hint }}</view>
-    <input v-if="group.options.length > 12" v-model="query" class="desc-input" placeholder="输入名称筛选" />
+    <input v-if="group.options.length > 12" v-model="query" class="desc-input" :placeholder="spells ? '按名称或仪式筛选' : '输入名称筛选'" />
     <view v-if="!group.options.length" class="muted">请先完成上面的选择。</view>
     <view v-else-if="!sections.length" class="muted">没有匹配项，请清空搜索。</view>
     <BookSection v-for="section in sections" :key="section.id" :title="section.title"
@@ -38,7 +38,7 @@
 import { computed, ref } from 'vue'
 import BookSection from './BookSection.vue'
 import { details, useCreation } from './useCreation'
-import { grouped } from '../books'
+import { grouped, isRitual } from '../books'
 import { guide } from '../guide'
 import { groupHints } from '../guidance'
 import { labels, skillKeys, type Group } from '../rules'
@@ -57,7 +57,7 @@ const spells = computed(() => props.group.options.length > 0 &&
   props.group.options.every(name => guide(name, props.group.title)?.key.startsWith('5R/法术/')))
 const sections = computed(() => {
   const { options, title, selected } = props.group
-  return grouped(title, options.filter(name => name.includes(query.value.trim())).map(name => ({ name })), selected)
+  return grouped(title, options.filter(name => (name + (spells.value && isRitual(name) ? ' 仪式' : '')).includes(query.value.trim())).map(name => ({ name })), selected)
 })
 </script>
 <style scoped>

@@ -1,12 +1,15 @@
 import books from './books.json'
 import core from './progression.json'
 import base from './catalog.json'
+import guideData from './guideData.json'
 
 export { books }
 export const spellList = [...core.spells, ...books.spells].map((s) => ({
   ...s,
   classes: books.artList.includes(s.name) ? [...s.classes, '奇械师'] : s.classes,
 }))
+export const isRitual = (name: string) => guideData.details[name as keyof typeof guideData.details]?.[4] === true
+export const firstLevelRituals = spellList.filter((s) => s.level === 1 && isRitual(s.name)).map((s) => s.name)
 export const jobs = [...base.classes, books.artificer].map((c) => {
   const list = spellList.filter((s) => s.classes.includes(c.name))
   const extras = list.filter((s) => c.name === '奇械师' || 'source' in s)

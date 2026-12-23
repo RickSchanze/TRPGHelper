@@ -2,6 +2,7 @@ import type { CharacterDetail } from '../api/types'
 import { classLevel, hasPath } from './multiclass'
 import { featNames } from './featRules'
 import type { Pool, State } from './combat'
+import { isRitual } from './books'
 
 // Alternate forms keep the spell's cost and duration but have their own AC and HP.
 interface Form {
@@ -89,7 +90,7 @@ export function companions(card: CharacterDetail) {
     })
   const known = (name: string) =>
     card.sheet.resourceValues?.['pet:' + (name === '寻获魔宠' ? '魔宠' : name)] ||
-    card.sheet.spells?.some((s) => s.name === name && !s.note?.endsWith('法术书'))
+    card.sheet.spells?.some((s) => s.name === name && (isRitual(name) || !s.note?.endsWith('法术书')))
   const chain = card.sheet.spells?.some((s) => s.name === '寻获魔宠' && s.note?.endsWith('链之魔契'))
   const familiar = featNames(card.sheet).includes('魔宠密友') ? card.level * 2 : 0
   const animals: [string, number, number][] = [
@@ -151,7 +152,7 @@ export function companions(card: CharacterDetail) {
         : timed
           ? '持续 1 小时，期间替代原有魔宠。'
           : name === '人工生命仆从'
-            ? '施法需 1 小时。'
+            ? '施法需 1 小时。以仪式施展多花 10 分钟，不消耗法术位。'
             : '坐骑降至 0 点时消失。',
     })
   }
@@ -260,7 +261,14 @@ export function companionActions(card: CharacterDetail, rows: Pool[], p: Compani
     card.sheet.spells?.some((s) => s.name === '寻获魔宠' && s.note?.endsWith('链之魔契'))
   )
     summon('链之魔契 · 魔法动作', 'action')
-  if (p.permanent && !p.revive) summon(p.name === '魔宠' ? '仪式完成' : '仪式重新显化')
+  const spellName = p.name === '魔宠' ? '寻获魔宠' : p.name
+  if (isRitual(spellName)) {
+    const sources = card.sheet.spells?.filter((s) => s.name === spellName) || []
+    if (!sources.length) return result
+    summon('仪式完成', '', p.base)
+    if (left('ritual')) summon('快速仪式', 'ritual', p.base)
+    if (sources.every((s) => s.note?.endsWith('法术书') || s.note?.endsWith('仪式'))) return result
+  } else if (p.permanent && !p.revive) summon('仪式重新显化')
   if (left(p.cost)) summon(p.cost === 'wild' ? '消耗荒野形态' : '免费召唤', p.cost, p.base)
   for (const row of rows.filter((r) => r.current)) {
     if (row.key.startsWith('free:') && row.label.startsWith((p.name === '魔宠' ? '寻获魔宠' : p.name) + ' · '))

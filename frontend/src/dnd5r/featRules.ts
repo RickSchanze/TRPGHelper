@@ -127,4 +127,4 @@ export function featSpells(
     }
   }
 }
-export const featNote = (note?: string) => index.has(note?.split(' · ')[0] || '')
+export const featNote = (note?: string) => note === '仪式施法者' || index.has(note?.split(' · ')[0] || '')
