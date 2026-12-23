@@ -10,10 +10,10 @@
 import { computed } from 'vue'
 import { openKeyword } from '../stores/keywords'
 import { guide, segments } from './guide'
-const props = defineProps<{ text?: string; skip?: string; kind?: string }>()
+const props = defineProps<{ text?: string; skip?: string; kind?: string; owners?: string[] }>()
 const parts = computed(() => {
   const text = props.text || ''
-  return props.kind ? [{ text, item: guide(text, props.kind) }] : segments(text, props.skip)
+  return props.kind ? [{ text, item: guide(text, props.kind) }] : segments(text, props.skip, props.owners)
 })
 </script>
 <style scoped>

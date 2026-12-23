@@ -48,12 +48,56 @@ for (const [kind, names] of Object.entries({
   }
 }
 assert.equal(images.size, 145)
+const descriptions = require('../frontend/src/dnd5r/ruleDescriptions.json')
+const featureKeys = new Set()
+for (const [job, career] of Object.entries(rules.careers)) {
+  const owners = [[job, career.features], ...Object.entries(career.paths).map(([name, path]) => [name, path.levels])]
+  for (const [owner, levels] of owners) {
+    const page = rules.guide(owner, owner === job ? '职业' : '子职')
+    const links = new Set(rules.segments(page.content, owner).map((p) => p.item?.key))
+    for (const name of Object.values(levels).flat()) {
+      const key = owner + '/' + name
+      const item = rules.guide(name, '特性/' + owner)
+      assert(item && links.has(item.key), key)
+      assert(descriptions.特性[key] && item.content.includes(descriptions.特性[key]), key)
+      assert.equal(rules.segments(name, '', [owner])[0].item?.key, item.key, key)
+      featureKeys.add(key)
+    }
+  }
+}
+assert.match(rules.guide('施法', '特性/法师').content, /法术书/)
+assert.match(rules.guide('施法', '特性/牧师').content, /圣徽/)
+assert.match(rules.guide('无甲防御', '特性/野蛮人').content, /体质调整值/)
+assert.match(rules.guide('无甲防御', '特性/武僧').content, /感知调整值/)
+assert.match(rules.guide('卓越战技', '特性/战斗大师').content, /四个d8卓越骰[\s\S]*豁免DC/)
+assert.match(rules.guide('强力施法', '受祝击').content, /牧师戏法/)
+assert.match(rules.guide('强力施法', '元素之怒').content, /德鲁伊戏法/)
+const oathGains = rules.segments('引导神力、引导神力、征服威压', '', ['圣武士', '征服之誓'])
+assert.deepEqual(oathGains.filter((p) => p.item).map((p) => p.item.key), [
+  '5R/特性/圣武士/引导神力', '5R/特性/征服之誓/引导神力', '5R/特性/征服之誓/征服威压',
+])
+assert.match(oathGains[2].item.content, /征服威压[\s\S]*感知豁免/)
+assert.match(rules.guide('龙裔', '物种').content, /龙族飞翼[\s\S]*飞行速度/)
+for (const [key, body] of Object.entries(descriptions.物种特性)) {
+  const [owner, trait] = key.split('/')
+  const item = rules.guide(trait, '物种特性/' + owner)
+  const content = rules.guide(owner, '物种').content
+  assert(item?.content.includes(body) && content.includes(body), key)
+  assert(rules.segments(content, owner).some((p) => p.item?.key === item.key), key)
+}
+for (const kind of ['专长', '新增方案', '选择', '精通属性', '武器', '背景']) {
+  for (const [name, body] of Object.entries(descriptions[kind]))
+    assert(rules.guide(name, kind)?.content.includes(body), kind + '/' + name)
+}
+for (const source of [...classes, ...backgrounds])
+  for (const [name] of source.kits.flat()) assert(rules.guide(name, '装备')?.content, name)
+console.log(featureKeys.size, 'class and subclass features checked')
 const lineageStories = new Set()
 for (const race of races) {
   assert.match(rules.guide(race.name, '物种').brief, /。/, race.name)
   for (const trait of race.traits) {
     const info = rules.guide(trait, '物种特性/' + race.name)
-    assert(info?.brief && rules.guide(race.name, '物种').content.includes(info.brief), race.name + '/' + trait)
+    assert(info?.brief && rules.guide(race.name, '物种').content.includes(info.content), race.name + '/' + trait)
   }
   const group = build({ ...newHero(), species: race.name }).groups.find(g => g.title === '血系与传承')
   for (const name of group?.options || []) {

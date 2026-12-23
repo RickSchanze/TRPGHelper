@@ -33,7 +33,7 @@
             <view class="feature-list">
               <view v-for="feature in item.features" :key="feature" class="feature">
                 <text class="feature-dot">◆</text>
-                <RuleText class="feature-text" :text="feature" />
+                <RuleText class="feature-text" :text="feature" :kind="'特性/' + item.name" />
               </view>
             </view>
           </view>

@@ -192,7 +192,7 @@
     <view v-if="featureEntries.length" class="section">
       <view class="section-title">特性选择</view>
       <view v-for="entry in featureEntries" :key="entry.label" class="detail-row">
-        <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'"  :text="entry.value" /><text v-else>{{ entry.value }}</text>
+        <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'" :text="entry.value" :owners="entry.owners" /><text v-else>{{ entry.value }}</text>
       </view>
     </view>
 
@@ -508,9 +508,19 @@ const featEntries = computed(() => savedFeats.value.map(selection => ({
 
 // 5R 法术、技能和阵营有单独的卡面区域，升级或重新准备后不展示一级草稿的旧快照。
 const separateEntries = new Set(['职业戏法','准备一环法术','法术书','已准备','职业技能','阵营'])
+function featureOwners(key: string) {
+  const detail = card.value
+  if (detail?.systemCode !== 'dnd5r') return []
+  if (key === '物种特性') return [detail.raceName || '']
+  if (key !== '职业特性' && !key.startsWith('获得特性')) return []
+  const job = key.match(/· (.+) \d+级$/)?.[1] || detail.className
+  const track = tracks(detail).find((t) => t.name === job)
+  return track ? [track.name, track.sub] : []
+}
 const featureEntries = computed(() =>
   Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) => !key.startsWith('feat:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key!=='职业等级' && (card.value?.systemCode!=='dnd5r'||!separateEntries.has(key)) && value?.trim()).map(([key, value]) => ({
     label: FEATURE_LABELS[key] ?? careerChoiceLabel(key) ?? key,
+    owners: featureOwners(key),
     value: splitCareerPicks(value).join('、'),
   })),
 )

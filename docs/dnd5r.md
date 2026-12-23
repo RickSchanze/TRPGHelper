@@ -1,6 +1,10 @@
 # 龙与地下城 5R 角色卡
 
-法表保留简述，点「详情」可查看施法成分、触发条件、法术效果和适用的强化或升环规则。更新核心和扩展法表后，用同一份中文规则数据运行 `node tools/build-dnd5r-guide.cjs <目录>`，同步生成 `guideData.json` 和 `spellDescriptions.json`。法术正文沿用中文站译文，并保留源数据提供的译者署名。
+建卡和升级列表保留简述。职业详情列出各级特性、一级能力、起始装备和成长表，点击特性名称可单独查看规则。子职详情按等级展开能力，物种详情包括之后才解锁的特性，背景详情包括起始装备与专长效果。法表详情列出施法成分、触发条件、法术效果和适用的强化或升环规则。展示后续能力不会提前授予这些能力。
+
+更新核心与扩展目录后，运行 `node tools/build-dnd5r-guide.cjs <目录>`，同步生成 `guideData.json`、`spellDescriptions.json` 和 `ruleDescriptions.json`。除职业、物种、背景、专长、可选特性和法术文件外，同一目录还需放入 `items-base.json`、`items.json`、`languages.json`、`skills.json`、`actions.json`、`senses.json`、`conditionsdiseases.json` 和 `variantrules.json`。规则正文沿用中文站译文，部分奇械师仿制方案依据[装备变体数据](https://github.com/5etools-mirror-3/5etools-src/blob/main/data/magicvariants.json)整理。
+
+职业特性以「职业名/特性名」查找，子职和物种同理。旧扩展可能复用旧版能力，详情保留书中原有描述，角色获得等级以本项目的 5R 成长表为准。新增条目后运行 `node tests/dnd5r.cjs`，检查目录中的特性链接能否打开对应正文。
 
 5R 的规则代码为 `dnd5r`。规则系统表负责注册和属性模板，后端返回七个步骤。无需选择血系的物种会跳过血系页。前端的 `frontend/src/dnd5r/` 负责一级车卡、职业成长和兼职、资源和法术准备。修改表格后重启后端，修改规则或选项后重新构建前后端，API 会嵌入同一份职业和子职目录。
 

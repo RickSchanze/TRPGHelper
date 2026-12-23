@@ -20,7 +20,7 @@
     <view class="equip-kit">
       <view class="equip-row"><text class="muted">{{ h.name }}</text><text>{{ h.species }} · {{ h.job }} · {{ h.origin }}</text></view>
       <view v-for="row in model.sheet.equipment" :key="row.name" class="equip-row">
-        <RuleText :text="row.name" /><text>× {{ row.quantity }}</text>
+        <RuleText kind="装备" :text="row.name" /><text>× {{ row.quantity }}</text>
       </view>
     </view>
     <view class="equip-stats">

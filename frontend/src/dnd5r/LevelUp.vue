@@ -37,7 +37,7 @@
           combat.armorClass
         }}</view
       >
-      <view v-if="result.gains.length"><RuleText :text="result.gains.join('、')" /></view>
+      <view v-if="result.gains.length"><RuleText :text="result.gains.join('、')" :owners="featureOwners" /></view>
       <view v-if="gains" class="hint">更新后的上限　<RuleText :text="gains" /></view>
     </view>
     <view class="heading">新增生命值</view>
@@ -108,7 +108,7 @@ import { advance, spellLabel, type Picks, type Selection } from './growth'
 import data from './progression.json'
 import { labels } from './rules'
 
-import { describe, classLevel, jobOptions } from './multiclass'
+import { describe, classLevel, jobOptions, tracks } from './multiclass'
 import { books, bookOf } from './books'
 import BookOptions from './BookOptions.vue'
 import { careers, hitDie } from './combat'
@@ -135,6 +135,7 @@ function chooseJob(name: string) {
 }
 const sides = computed(() => hitDie(job.value))
 const result = computed(() => advance(props.card, picks.value, roll.value, job.value))
+const featureOwners = computed(() => [job.value, tracks(result.value.next).find((t) => t.name === job.value)?.sub || ''])
 const combat = computed(() => result.value.next.sheet.combat)
 const featHint = computed(() => {
   const feat = [...data.feats, ...books.feats].find((x) => x.name === picks.value.专长?.[0])

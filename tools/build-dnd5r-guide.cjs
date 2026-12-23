@@ -28,34 +28,54 @@ const units = {
 const measure = (unit, n) => (n ? n + ' ' : '') + (units[unit] || unit)
 // Keep display names and per-slot increments, not the source site's interactive markup.
 function plain(text) {
-  return text.replace(/\{@(\w+) ([^{}]*)\}/g, (_, tag, value) => {
+  const result = text.replace(/\{@(\w+) ([^{}]*)\}/g, (_, tag, value) => {
     const [name, , display, , label] = value.split('|')
     if (tag === 'chance') return name + '%'
     if (tag === 'dc') return 'DC ' + name
     if (tag === 'quickref') return label || name
-    if (['filter', 'book', 'adventure'].includes(tag)) return name
+    if (tag === 'classFeature') return value.split('|')[5] || name
+    if (tag === 'subclassFeature') return value.split('|')[7] || name
+    if (['filter', 'book', 'adventure', 'deity', '5etools', 'link'].includes(tag)) return name
     if (tag === 'hazard' && name === 'burning') return '燃烧'
     return display || name
   })
+  return result !== text && result.includes('{@') ? plain(result) : result
 }
-function render(part) {
+function render(part, resolve) {
+  const child = (value) => render(value, resolve)
   if (typeof part === 'string') return plain(part)
-  if (Array.isArray(part)) return part.map(render).join('\n')
+  if (typeof part === 'number') return String(part)
+  if (Array.isArray(part)) return part.map(child).filter(Boolean).join('\n')
   switch (part.type) {
+    case 'options':
+      return child(part.entries)
+    case 'refClassFeature':
+    case 'refSubclassFeature':
+    case 'refOptionalfeature':
+    case 'refFeat':
+      return resolve(part)
+    case 'statblock':
+      return '【' + part.name + '】'
+    case 'bonus':
+      return '+' + part.value
+    case 'bonusSpeed':
+      return '+' + part.value + ' 尺'
+    case 'dice':
+      return part.toRoll.map((d) => d.number + 'd' + d.faces).join(' + ')
     case 'list':
-      return part.items.map((item) => '• ' + render(item)).join('\n')
+      return part.items.map(child).filter(Boolean).map((item) => '• ' + item).join('\n')
     case 'table':
-      return [part.caption && plain(part.caption), ...[part.colLabels, ...part.rows].map(
-        (row) => row.map(render).join(' ｜ ')
+      return [part.caption && plain(part.caption), ...[part.colLabels, ...part.rows].filter(Boolean).map(
+        (row) => row.map((cell) => cell === 'No' ? '否' : cell === 'Yes' ? '是' : child(cell)).join(' ｜ ')
       )].filter(Boolean).join('\n')
     case 'cell':
       return part.roll.exact ?? (part.roll.min + '–' + part.roll.max)
     case 'quote':
-      return render(part.entries) + ' ——' + part.by
+      return child(part.entries) + ' ——' + part.by
     case 'entries':
     case 'item':
     case 'inset':
-      return (part.name ? '【' + plain(part.name) + '】' : '') + render(part.entries)
+      return (part.name ? '【' + plain(part.name) + '】' : '') + child(part.entries ?? part.entry)
     default:
       throw Error('Unknown spell entry: ' + JSON.stringify(part))
   }
@@ -117,3 +137,5 @@ for (const f of read('feats.json').feat.filter((f) => f.source === 'XPHB')) {
 }
 fs.writeFileSync(path.join(dir, 'guideData.json'), JSON.stringify({ details, benefits, weapons }) + '\n')
 fs.writeFileSync(path.join(dir, 'spellDescriptions.json'), JSON.stringify(descriptions, null, 2) + '\n')
+const rules = require('./dnd5r-descriptions.cjs')({ read, render, dir })
+fs.writeFileSync(path.join(dir, 'ruleDescriptions.json'), JSON.stringify(rules, null, 2) + '\n')
