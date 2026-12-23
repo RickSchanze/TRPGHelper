@@ -334,14 +334,54 @@ async function main() {
     await tap('显示全部法术')
     await tap('升级')
     const swap = page.locator('.level-up .swaps')
-    await swap.getByText('一环 · 燃烧之手', { exact: true }).click()
-    await swap.getByText('戏法 · 酸液飞溅', { exact: true }).click()
     const upgradeGroup = title => page.locator('.level-up .block').filter({
       has: page.locator('.heading').filter({ hasText: title }),
     })
-    await upgradeGroup('换入法术').getByText('一环 · 魅惑类人', { exact: true }).first().click()
-    await upgradeGroup('换入戏法').getByText('戏法 · 火焰箭', { exact: true }).first().click()
-    await swap.getByText('燃烧之手 → 魅惑类人', { exact: true }).waitFor()
+    const checkColumns = async (grid, columns) => {
+      const cells = await grid.locator(':scope > *').evaluateAll(nodes =>
+        nodes.map(node => node.getBoundingClientRect().toJSON()))
+      assert.ok(cells.length > columns)
+      for (const [i, cell] of cells.entries()) {
+        assert.ok(Math.abs(cell.width - cells[0].width) < 1)
+        assert.equal(cell.x, cells[i % columns].x)
+        assert.equal(cell.y, cells[i - i % columns].y)
+      }
+      assert.ok(cells[columns].y > cells[0].y)
+    }
+    const oldSpell = swap.getByText('一环 · 燃烧之手', { exact: true })
+    const spellSwap = swap.locator('.swap').filter({ hasText: '一环 · 燃烧之手' })
+    const incoming = upgradeGroup('换入法术')
+    const added = upgradeGroup('新增法术')
+    const charm = '魅惑类人'
+    await oldSpell.click()
+    await spellSwap.getByText(charm, { exact: true }).click()
+    await spellSwap.getByText('燃烧之手 → 魅惑类人', { exact: true }).waitFor()
+    await added.locator('.heading').filter({ hasText: '0 / 2' }).waitFor()
+    assert.equal(await added.getByText(charm, { exact: true }).count(), 0)
+    await spellSwap.getByText('重新选择').click()
+    await incoming.locator('input').fill('魅惑')
+    await spellSwap.getByText('不替换').click()
+    await added.getByText(charm, { exact: true }).waitFor()
+    assert.equal(await incoming.count(), 0)
+    await oldSpell.click()
+    await incoming.getByText(charm, { exact: true }).waitFor()
+    const expansion = incoming.locator('.book-toggle').filter({ hasText: '珊娜萨' })
+    await expansion.click()
+    await checkColumns(incoming.locator('.book .spell-grid'), 2)
+    await expansion.click()
+    for (const [width, columns] of [[320, 2], [1280, 3], [390, 2]]) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.waitForTimeout(200)
+      await checkColumns(incoming.locator('.spell-grid').first(), columns)
+      await incoming.locator('.heading').evaluate(node => window.scrollBy(0, node.getBoundingClientRect().top - 110))
+      await preview('incoming' + width)
+    }
+    await incoming.getByText(charm, { exact: true }).click()
+    await swap.getByText('戏法 · 酸液飞溅', { exact: true }).click()
+    await upgradeGroup('换入戏法').getByText('火焰箭', { exact: true }).click()
+    await swap.getByText('酸液飞溅 → 火焰箭', { exact: true }).waitFor()
+    await checkColumns(added.locator('.spell-grid').first(), 2)
+    await checkColumns(upgradeGroup('超魔法').locator('.spell-grid').first(), 2)
     await swap.scrollIntoViewIfNeeded()
     await preview('sorcererSwaps')
     for (const group of ['超魔法', '新增法术']) {

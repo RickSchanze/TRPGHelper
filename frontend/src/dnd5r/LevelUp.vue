@@ -42,15 +42,25 @@
     </view>
     <view v-if="swaps.length" class="summary swaps">
       <view class="swap-title">升级替换 · 可选</view>
-      <view class="hint">点选要换出的法术，再从下方选择换入项。每类限换一道，不占新增名额。</view>
+      <view class="hint">点选要换出的法术或戏法。每类限换一道，不占新增名额。</view>
       <view v-for="g in swaps" :key="g.title" class="swap">
-        <view class="swap-title">{{ g.title === '替换旧法术' ? '替换法术' : '替换戏法' }}</view>
-        <view class="options">
-          <view v-for="name in g.options" :key="name" class="pick" :class="{ active: g.selected.includes(name) }"
-            @tap="pick(g, name)">{{ name === '保留全部' ? '不替换' : spellLabel(name) }}</view>
+        <view class="swap-header">
+          <view class="swap-title">{{ g.title === '替换旧法术' ? '替换法术' : '替换戏法' }}</view>
+          <view class="pick" :class="{ active: g.selected.includes('保留全部') }" @tap="pick(g, '保留全部')">不替换</view>
         </view>
-        <view v-if="g.selected[0] && g.selected[0] !== '保留全部'" class="swap-result">
-          {{ g.selected[0] }} → {{ incoming(g) || '待选择' }}
+        <view class="spell-grid">
+          <view v-for="name in g.outgoing" :key="name" class="pick" :class="{ active: g.selected.includes(name) }"
+            @tap="pick(g, name)">{{ spellLabel(name) }}</view>
+        </view>
+        <view v-if="g.incoming" class="block">
+          <view v-if="g.incoming.selected.length" class="swap-result">
+            <text>{{ g.selected[0] }} → {{ g.incoming.selected[0] }}</text>
+            <view class="pick" @tap="clearIncoming(g)">重新选择</view>
+          </view>
+          <template v-else>
+            <view class="heading">{{ g.incoming.title }} · 替换「{{ g.selected[0] }}」</view>
+            <LevelUpOptions :key="job + g.selected[0]" :group="g.incoming" @pick="pick" />
+          </template>
         </view>
       </view>
     </view>
@@ -80,30 +90,8 @@
         />
         <BookOptions kind="子职" :options="extraPaths" :selected="g.selected" @pick="pick(g, $event)" />
       </view>
-      <view v-else-if="g.title.startsWith('换入') && g.selected.length" class="options">
-        <view class="pick active">{{ spellLabel(g.selected[0]) }}</view>
-        <view class="pick" @tap="clearIncoming(g.title)">重新选择</view>
-      </view>
-      <template v-else>
-        <template v-if="g.options.length > 12">
-          <input class="filter" v-model="search[g.title]" placeholder="按名称、环阶或仪式筛选" />
-          <view v-if="g.selected.length" class="hint">已选　{{ g.selected.join('、') }}</view>
-        </template>
-        <view class="options">
-          <ChoiceCard
-            v-for="option in g.shown"
-            :key="option.name"
-            role="pick"
-            :kind="g.title"
-            :item="option"
-            :selected="option.active"
-            @pick="pick(g, $event)"
-        /></view>
-        <BookOptions :kind="g.title" :options="g.extra" :selected="g.selected" @pick="pick(g, $event)" />
-        <view v-if="!g.shown.length && !g.extra.length" class="hint">{{
-          g.options.length ? '没有匹配项，试试清空搜索。' : '请先完成上方选择。'
-        }}</view>
-      </template>
+      <LevelUpOptions v-else :key="job + g.title" :group="g" :locked="g.title === '专长' ? result.locked : []"
+        @pick="pick" />
     </view>
     <view class="summary">
       <view v-if="result.missing.length">还需完成　{{ pending }}</view>
@@ -119,6 +107,7 @@
 <script setup lang="ts">
 import RuleText from './RuleText.vue'
 import ChoiceCard from './ChoiceCard.vue'
+import LevelUpOptions from './LevelUpOptions.vue'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
@@ -127,14 +116,13 @@ import data from './progression.json'
 import { labels } from './rules'
 
 import { describe, classLevel, jobOptions, tracks } from './multiclass'
-import { books, bookOf, isRitual } from './books'
+import { books, bookOf } from './books'
 import BookOptions from './BookOptions.vue'
 import { careers, hitDie } from './combat'
 const props = defineProps<{ card: CharacterDetail }>()
 const roll = ref(0)
 const saving = ref(false)
 const picks = ref<Picks>({})
-const search = ref<Record<string, string>>({})
 const job = ref(props.card.className!)
 const more = ref(false)
 const choices = computed(() => jobOptions(props.card))
@@ -149,7 +137,6 @@ function chooseJob(name: string) {
   job.value = name
   roll.value = drafts.get(name)?.roll || 0
   picks.value = drafts.get(name)?.picks || {}
-  search.value = {}
 }
 const sides = computed(() => hitDie(job.value))
 const result = computed(() => advance(props.card, picks.value, roll.value, job.value))
@@ -172,45 +159,26 @@ const gains = computed(() =>
 const paths = computed(() => Object.keys(careers[job.value].paths).map((name) => ({ name })))
 const corePaths = computed(() => paths.value.filter((p) => !bookOf('子职', p.name)))
 const extraPaths = computed(() => paths.value.filter((p) => bookOf('子职', p.name)))
-const isSwap = (g: Selection) => g.title === '替换旧法术' || g.title === '替换旧戏法'
-const swaps = computed(() => result.value.groups.filter(isSwap).reverse())
+const isSwap = (title: string) => /^(替换旧|换入)(法术|戏法)$/.test(title)
 const incomingTitle = (g: Selection) => g.title.replace('替换旧', '换入')
-const incoming = (g: Selection) => result.value.groups.find((x) => x.title === incomingTitle(g))?.selected[0]
-const visible = computed(() => {
-  const groups = result.value.groups.filter((g) => !isSwap(g))
-  const priority = (g: Selection) => g.title === '换入法术' ? 0 : g.title === '换入戏法' ? 1 : 2
-  return groups.sort((a, b) => priority(a) - priority(b)).map((g) => {
-    const items = g.options
-      .map((name) => ({
-        name,
-        label: g.title === '专长' ? name : spellLabel(name),
-        hint: g.title === '专长' ? books.feats.find((f) => f.name === name)?.benefits.join('、') : '',
-        active: g.selected.includes(name),
-      }))
-      .filter((x) => (x.label + (isRitual(x.name) ? ' 仪式' : '')).includes((search.value[g.title] || '').trim()))
-    return {
-      ...g,
-      shown: items.filter((x) => !bookOf(g.title, x.name)),
-      extra: [
-        ...items.filter((x) => bookOf(g.title, x.name)),
-        ...(g.title === '专长'
-          ? result.value.locked.filter((x) => x.name.includes((search.value[g.title] || '').trim()))
-          : []),
-      ],
-    }
-  })
+const swaps = computed(() => {
+  const { groups } = result.value
+  return groups.filter((g) => g.title.startsWith('替换旧')).reverse().map((g) => ({
+    ...g,
+    outgoing: g.options.filter((name) => name !== '保留全部'),
+    incoming: groups.find((x) => x.title === incomingTitle(g)),
+  }))
 })
-function clearIncoming(title: string) {
+const visible = computed(() => result.value.groups.filter((g) => !isSwap(g.title)))
+function clearIncoming(g: Selection) {
   if (saving.value) return
-  delete picks.value[title]
-  delete search.value[title]
+  delete picks.value[incomingTitle(g)]
 }
 function pick(g: Selection, name: string) {
   if (saving.value) return
-  if (isSwap(g) && !g.selected.includes(name)) clearIncoming(incomingTitle(g))
+  if (g.title.startsWith('替换旧') && !g.selected.includes(name)) clearIncoming(g)
   if (g.title === '子职' && !g.selected.includes(name)) {
-    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => /^(替换旧|换入)(法术|戏法)$/.test(key)))
-    search.value = {}
+    picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => isSwap(key)))
   }
   if (g.count === 1) picks.value[g.title] = [name]
   else if (g.selected.includes(name)) picks.value[g.title] = g.selected.filter((x) => x !== name)
@@ -269,16 +237,29 @@ async function save() {
 }
 .swap-title { font-weight: 700; color: #693419; }
 .swap { margin-top: 18rpx; }
-.swap .options { margin-top: 10rpx; }
-.swap .pick { padding: 10rpx 15rpx; font-size: 25rpx; }
-.swap-result { margin-top: 12rpx; font-weight: 600; }
-.hint,
-.caption {
+.swap .spell-grid { margin-top: 10rpx; }
+.swap .pick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12rpx;
+  font-size: 25rpx;
+}
+.swap-header,
+.swap-result {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  font-weight: 600;
+}
+.swap-result .pick { flex-shrink: 0; }
+.hint {
   font-size: 24rpx;
   font-weight: 400;
   margin: 10rpx 0;
-}
-.hint {
   color: #735d4c;
 }
 .options {
@@ -291,15 +272,11 @@ async function save() {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14rpx;
 }
-.pick:not(.choice),
-.filter {
+.pick:not(.choice) {
   border: 2rpx solid #dcccb5;
   border-radius: 14rpx;
   padding: 16rpx 20rpx;
   background: #fffaf1;
-}
-.filter {
-  margin-bottom: 14rpx;
 }
 .active:not(.choice),
 .submit {
