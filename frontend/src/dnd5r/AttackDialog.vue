@@ -8,10 +8,12 @@ import AttackContext from '../components/AttackContext.vue'
 import { defenses, finalDamage, newContext, targetAC } from '../utils/attackContext'
 import { labels } from './rules'
 import RuleText from './RuleText.vue'
+import CastCost from '../components/CastCost.vue'
+import {activeEffects} from '../utils/spellLedger'
 
 const props = defineProps<{ card: CharacterDetail; source: string }>()
-const emit = defineEmits<{ close: [] }>()
-const options = ref<AttackOptions>({ mode: 'normal' })
+const emit = defineEmits<{ close: []; saved:[card:CharacterDetail] }>()
+const options = ref<AttackOptions>({ mode: 'normal', innate: activeEffects(props.card).some(e=>e.name==='先天术法') })
 const ac = ref('')
 const distance = ref('')
 const busy = ref(false)
@@ -21,6 +23,7 @@ const otherDamage = ref<Record<string, CombatRoll>>({})
 const mitigation = ref<Record<string, number>>({})
 const context = ref(newContext())
 const available = computed(() => knownAttacks(props.card, props.source))
+const castingSpell = computed(() => available.value.find(s => s.name === options.value.spellName))
 const ranks = computed(() => availableRanks(props.card, options.value.spellName || ''))
 function chooseSpell(name: string) {
   options.value.spellName = name
@@ -61,6 +64,7 @@ const toggles = computed(
       { key: 'curse', label: '目标受咒剑诅咒', show: plan.value.canCurse },
       { key: 'reckless', label: '鲁莽攻击', show: plan.value.canReckless },
       { key: 'innate', label: '先天术法', show: plan.value.canInnate },
+      { key: 'radiantStar', label: '密斯特拉圣星 · 改为光耀', show: plan.value.casting?.name === '密斯特拉圣星' },
       { key: 'planar', label: '位面战士', show: plan.value.canPlanar },
       { key: 'slayer', label: '狩猎开始', show: plan.value.canSlayer },
       { key: 'swarm', label: '蜂聚集群', show: plan.value.canSwarm && hasDamage.value },
@@ -166,7 +170,7 @@ async function roll(attack: boolean) {
             ><RuleText :text="plan.casting.name" kind="法术" /> · {{ plan.remote ? '远程' : '近战' }}法术攻击 ·
             {{ plan.reach }} 尺</view
           >
-          <view class="cast-meta">{{ plan.casting.note }}法术位和专注在战斗栏记录。</view>
+          <view v-if="plan.casting.note" class="cast-meta">{{ plan.casting.note }}</view>
           <view v-if="ranks.length" class="cast-pills">
             <button
               v-for="n in ranks"
@@ -180,6 +184,7 @@ async function roll(attack: boolean) {
             </button>
           </view>
         </template>
+        <CastCost v-if="castingSpell" :card="card" :known="castingSpell" :rank="options.rank ?? castingSpell.level" @saved="emit('saved',$event)" />
         <view class="cast-overview">
           <view
             ><view class="cast-meta">命中加值</view

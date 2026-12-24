@@ -143,7 +143,10 @@ const openedAt = ref('')
         <view class="hint">登记冒险获得或已购买的装备。每次添加一件，金币由玩家结算。</view>
         <input v-model="search" placeholder="查找武器、护甲或盾牌" />
         <view class="slots">
-          <button v-for="name in catalog" :key="name" :disabled="busy" @tap="add(name)">＋{{ name }}</button>
+          <view v-for="name in catalog" :key="name" class="gear-option">
+            <RuleText kind="装备" :text="name" />
+            <button :disabled="busy" :aria-label="'登记' + name" @tap="add(name)">＋ 登记</button>
+          </view>
         </view>
         <view v-if="!catalog.length" class="hint">没有匹配的装备</view>
       </view>
@@ -175,7 +178,7 @@ const openedAt = ref('')
         </button>
       </view>
     </template>
-    <AttackDialog v-if="source" :card="card" :source="source" @close="source = ''" />
+    <AttackDialog v-if="source" :card="card" :source="source" @close="source = ''" @saved="emit('saved',$event)" />
   </view>
 </template>
 <style scoped lang="scss">
@@ -218,6 +221,20 @@ const openedAt = ref('')
 .attacks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+.catalog .slots {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+}
+.gear-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px;
+  background: #f6eddf;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.gear-option button { flex-shrink: 0; padding: 6px 8px; }
 .slot,
 .attack {
   padding: 16rpx;

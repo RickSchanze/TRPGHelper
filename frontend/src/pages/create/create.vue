@@ -7,6 +7,8 @@
       <view class="hero-zh">{{ isUpgrade ? upgradeCard?.name : isCoc && started ? '创建调查员' : '创建角色' }}</view>
     </view>
 
+    <RuleLookup v-if="started || upgradeCard" :system="upgradeCard?.systemCode || draft.systemCode || 'dnd5e'"
+      :known="upgradeCard?.sheet.spells" />
     <LevelUp v-if="upgradeCard?.systemCode === 'dnd5r'" :card="upgradeCard" />
     <template v-else>
     <view v-if="saveFailed" class="load-error">本机空间不足，草稿保存失败。请先保留本页。</view>
@@ -22,7 +24,7 @@
         @tap="openKeyword('升级资源 · ' + gain.key, { key: gain.key, title: gain.label, summary: gain.text, content: gain.description })">
         {{ gain.text }}
       </button>
-      <view v-if="upgradeChoiceLabels.length" class="upgrade-banner-text">本级选择 · {{ upgradeChoiceLabels.join('、') }}</view>
+      <view v-if="upgradeChoiceLabels.length" class="upgrade-banner-text">本级选择 · <KeywordText auto :text="upgradeChoiceLabels.join('、')" /></view>
     </view>
 
     <view v-if="isUpgrade && !started && !systemsError" class="panel" :role="upgradeLoadError ? 'alert' : 'status'">
@@ -164,7 +166,7 @@
           <view v-for="row in reviewRows" :key="row.label" class="review-item" @tap="jumpToStep(row.index)">
             <view class="review-label">{{ row.label }} ›</view>
             <RuleText v-if="isRevised" :text="row.text" />
-            <KeywordText v-else :text="row.text" stop />
+            <KeywordText v-else :text="row.text" auto stop />
           </view>
         </view>
       </template>
@@ -272,16 +274,16 @@
         </view>
         <view v-if="backgroundDetailItem.detail" class="bg-detail-long">
           <view class="bg-detail-long-title">详细介绍</view>
-          <view class="bg-detail-long-text">{{ backgroundDetailItem.detail }}</view>
+          <view class="bg-detail-long-text"><KeywordText auto :text="backgroundDetailItem.detail" /></view>
         </view>
         <view class="bg-grant">
           <view class="bg-grant-row">
             <KeywordText class="muted" :text="'[技能熟练]'" />
-            <text>{{ backgroundDetailItem.skills.join('、') || '无' }}</text>
+            <KeywordText auto :text="backgroundDetailItem.skills.join('、') || '无'" />
           </view>
           <view class="bg-grant-row">
             <text class="muted">工具</text>
-            <text>{{ backgroundDetailItem.tools || '无' }}</text>
+            <KeywordText auto :text="backgroundDetailItem.tools || '无'" />
           </view>
           <view class="bg-grant-row">
             <text class="muted">额外语言</text>
@@ -289,15 +291,11 @@
           </view>
           <view class="bg-grant-row">
             <text class="muted">装备</text>
-            <text>{{ backgroundDetailItem.equipment || '无' }}</text>
+            <KeywordText auto :text="backgroundDetailItem.equipment || '无'" />
           </view>
           <view class="bg-grant-row">
             <text class="muted">背景特性</text>
-            <text>
-              {{ backgroundDetailItem.featureName
-                ? `${backgroundDetailItem.featureName}：${backgroundDetailItem.featureText}`
-                : '无' }}
-            </text>
+            <KeywordText auto :text="[backgroundDetailItem.featureName, backgroundDetailItem.featureText].filter(Boolean).join(' · ') || '无'" />
           </view>
         </view>
         <button class="btn attr-sheet-done" hover-class="btn-pressed" hover-stay-time="80" @tap="closeBackgroundDetail">
@@ -397,6 +395,7 @@ import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
 import LevelUp from '../../dnd5r/LevelUp.vue'
+import RuleLookup from '../../components/RuleLookup.vue'
 import RuleText from '../../dnd5r/RuleText.vue'
 import RevisedClassStepPanel from '../../dnd5r/create/ClassStepPanel.vue'
 import RevisedRaceStepPanel from '../../dnd5r/create/RaceStepPanel.vue'
@@ -3743,7 +3742,7 @@ provide('createWizard', {
   racesLoading, toggleHouseRule, visibleTraits,
   // SkillsStepPanel
   spellAward, awardRows, bonusPicks, pickAward, canReplaceSpell,
-  replaceableSpells, replacementRows, replacementFrom, replacementTo, pickReplacementFrom,
+  replaceableSpells, spellCatalog, bonusCatalog, replacementRows, replacementFrom, replacementTo, pickReplacementFrom,
   pickReplacementTo, ensureSkillsData, featureCatalogClass, cantripLimit, cantripRows,
   featureGroups, loadSpells, pickFeature, pickSkill, pickSpell,
   skillCatalog, skillHintText, skillPickCount, careerSwapRule, careerSwapSources,

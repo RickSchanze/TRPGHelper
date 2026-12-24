@@ -15,6 +15,8 @@ const bundle = buildSync({
       '../utils/checkPlan',
       '../utils/classicSpellReference',
       '../utils/spellCasting',
+      '../utils/spellLedger',
+      '../utils/editionNotes',
       '../utils/classicLoadout',
       '../utils/combatRoll',
       'combat',
@@ -79,6 +81,9 @@ for (const [job, career] of Object.entries(rules.careers)) {
 }
 assert.match(rules.guide('施法', '特性/法师').content, /法术书/)
 assert.match(rules.guide('施法', '特性/牧师').content, /圣徽/)
+assert.deepEqual(rules.gearNames.filter(name => !rules.guide(name, '装备')?.content), [])
+assert.equal(rules.guide('+1 长剑', '装备').key, rules.guide('长剑', '装备').key)
+assert.equal(rules.spellList.filter(s => !rules.guide(s.name, '法术')?.content).length, 0)
 assert.match(rules.guide('无甲防御', '特性/野蛮人').content, /体质调整值/)
 assert.match(rules.guide('无甲防御', '特性/武僧').content, /感知调整值/)
 assert.match(rules.guide('卓越战技', '特性/战斗大师').content, /四个d8卓越骰[\s\S]*豁免DC/)
@@ -273,12 +278,76 @@ function base(job) {
   throw Error(job)
 }
 {
+  const combat = { combat: true, outside: false, maintain: true }
+  const spell = { name: '灵体武器', level: 2, note: '已准备' }
+  const old = { ...spell, castingTime: '1 个附赠动作', duration: '1 分钟', concentration: false }
+  const modern = base('牧师')
+  modern.level = 5
+  modern.systemCode = 'dnd5r'
+  modern.sheet.spells = [spell]
+  modern.sheet.equipment = []
+  const classic = structuredClone(modern)
+  classic.systemCode = 'dnd5e'
+  const focus = { focus: 1, 'fx:c:1:祝福术': 6 }
+  const run = (c, s, data, key) => {
+    const pay = rules.payments(c, s, data).find(p => p.key === key)
+    assert.ok(pay, key)
+    return rules.planCast(c, s, data, pay, combat)
+  }
+  modern.sheet.resourceValues = { ...focus }
+  const apply = (c, changes) => Object.assign(c.sheet.resourceValues, changes)
+  const cast = run(modern, spell, undefined, 'slot2')
+  assert.equal(cast.error, '')
+  assert.equal(cast.changes.bonus, 0)
+  assert.equal(cast.changes.slot2, 2)
+  assert.equal(cast.changes['fx:c:1:祝福术'], 0)
+  assert.equal(cast.changes['fx:c:2:灵体武器'], 10)
+  apply(modern, cast.changes)
+  assert.match(run(modern, spell, undefined, 'slot2').error, /一个法术位/)
+  assert.equal(rules.followUp(modern, rules.activeEffects(modern)[0]).available, false)
+  apply(modern, rules.advanceTime(modern, '回合'))
+  assert.equal(modern.sheet.resourceValues['cast:slot'], 0)
+  assert.equal(rules.activeEffects(modern)[0].rounds, 9)
+  assert.equal(rules.breakFocus(modern)['fx:c:2:灵体武器'], 0)
+  classic.sheet.resourceValues = { ...focus }
+  const other = run(classic, spell, old, 'spell-slots:2')
+  assert.equal(other.error, '')
+  assert.equal(other.changes['bonus-action'], 0)
+  assert.equal(other.changes['fx:t:2:灵体武器'], 10)
+  apply(classic, other.changes)
+  assert.equal(rules.currentFocus(classic), '祝福术')
+  const heal = { name: '疗伤术', level: 1 }
+  assert.match(run(classic, heal, { ...heal, castingTime: '1 动作', duration: '立即' }, 'spell-slots:1').error, /戏法/)
+  apply(classic, rules.classicRest(classic, '回合'))
+  assert.equal(classic.sheet.resourceValues['bonus-action'], 1)
+  assert.equal(classic.sheet.resourceValues['spell-slots:2'], 2)
+  assert.equal(rules.classicRest(classic, '长休')['spell-slots:2'], 3)
+  assert.equal(rules.concentrationDC(modern, 80), 30)
+  assert.equal(rules.concentrationDC(classic, 80), 40)
+  assert.equal(rules.durationRounds('脆弱诅咒', '', 2, true), 2400)
+  assert.equal(rules.durationRounds('脆弱诅咒', '', 2, false), 600)
+  const star = { name: '众星冠冕', key: 'fx:t:7:众星冠冕' }
+  apply(modern, { 'cast:stars': 1, [star.key]: 90, bonus: 1 })
+  assert.deepEqual(rules.followUp(modern, star).changes, { bonus: 0, 'cast:stars': 0, [star.key]: 0 })
+  const wizard = base('法师')
+  wizard.level = 17
+  wizard.sheet.spells = [{ name: '灾厄之刃', level: 9, note: '已准备' }]
+  const attack = rules.attackPlan(wizard, '法师', { spellName: '灾厄之刃', rank: 9 })
+  assert.equal(attack.criticalFrom, 18)
+  assert.equal(attack.damage(true), '20d6')
+  assert.equal(rules.spellStrike('毕格比之手', 17, 7).expression, '9d8')
+}
+{
   assert.match(rules.guide('巫咒战士', '特性/咒剑宗主').summary, /珊娜萨/)
   const ceremony = { name: '典礼术', source: 'XGE', level: 1 }
   assert.match(rules.classicSpellReference(ceremony).content, /译者/)
   assert.equal(rules.classicSpellReference({ ...ceremony, source: 'XPHB' }), undefined)
   assert.equal(rules.classicSpellReference({ ...ceremony, level: 2 }), undefined)
   assert.equal(rules.classicSpellReference({ name: '冰刃', level: 1, source: 'XGE' }), undefined)
+  const fury = { key: '自然之怒（法术）', content: '5E · XGE · 5 环 · 塑能' }
+  assert.match(rules.expandSpellKeyword(fury).content, /4d6/)
+  assert.equal(rules.expandSpellKeyword({key:'自然之怒',content:'引导神力'}).content, '引导神力')
+  assert.equal(rules.expandSpellKeyword({key:'灾厄之刃',content:'5E · TCE · 9 环 · 咒法'}).content,'5E · TCE · 9 环 · 咒法')
   assert.match(descriptions.特性['勇士/精通重击'], /徒手打击/)
   for (const [key, text] of Object.entries(descriptions.特性)) {
     assert.doesNotMatch(text, /等级 ｜ [^\n]+\n\d+(?:环|th|nd|rd|st) ｜ /, key)
@@ -312,6 +381,7 @@ function base(job) {
   const acid = rules.spellCasting(wizard, { name: '浓酸球', level: 4 }, undefined, 6)
   assert.equal(acid.dice.expression, '14d4')
   const blade = rules.spellCasting(wizard, { name: '灾厄之刃', level: 9 })
+  assert.equal(rules.spellCasting(wizard, { name:'毕格比之手', level:5 }, undefined, 7).dice.expression, '8d8')
   assert.equal(blade.rule.criticalFrom, 18)
   assert.equal(blade.rule.criticalDice, 12)
   const undead = rules.spellCasting(wizard, { name: '负能量洪流', level: 5 }, undefined, 5, false, false, true)
@@ -726,6 +796,17 @@ const beast = petActions(caster, '野兽召唤术', 1)[0]
 assert.equal(beast.changes.focus, 1)
 assert.equal(beast.changes.slot2, 1)
 assert.equal(beast.changes['pet:野兽召唤术:hp'], 20)
+assert.equal(beast.changes['cast:slot'], 1)
+const summonSpell = caster.sheet.spells.find(s => s.name === '野兽召唤术')
+const cost = rules.payments(caster, summonSpell).find(p => p.key === 'slot2')
+const summoning = { combat: true, maintain: true, outside: false }
+assert.match(rules.planCast(caster, summonSpell, undefined, cost, summoning).error, /形态/)
+const fromSpell = rules.planCast(caster, summonSpell, undefined, cost, { ...summoning, form: 1 })
+for (const [key,value] of Object.entries(beast.changes)) assert.equal(fromSpell.changes[key], value, key)
+assert.equal(fromSpell.changes['fx:c:2:野兽召唤术'], 600)
+caster.sheet.resourceValues = fromSpell.changes
+assert.equal(rules.breakFocus(caster)['pet:野兽召唤术:hp'], 0)
+assert.ok(petActions(caster, '野兽召唤术').every(a => !('slot2' in a.changes)))
 const spark = fromBook('咒火学徒')
 const absorb = rules
   .events(spark, pools(spark), 6, () => 4)

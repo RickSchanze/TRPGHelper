@@ -9,7 +9,8 @@
         </view>
         <view class="muted meta">
           <RuleText v-if="card.systemCode === 'dnd5r'" :text="metaText(card)" />
-          <KeywordText v-else :text="metaText(card)" />
+          <KeywordText v-else-if="card.systemCode === 'dnd5e'" auto :text="metaText(card)" />
+          <text v-else>{{ metaText(card) }}</text>
         </view>
       </view>
       <text class="badge">{{ card.systemCode === 'coc7' ? '调查员' : 'Lv.' + card.level }}</text>
@@ -17,7 +18,8 @@
 
     <view v-if="card.summary" class="summary">
       <RuleText v-if="card.systemCode === 'dnd5r'" :text="card.summary" />
-          <KeywordText v-else :text="card.summary" />
+      <KeywordText v-else-if="card.systemCode === 'dnd5e'" auto :text="card.summary" />
+      <text v-else>{{ card.summary }}</text>
     </view>
 
     <view class="actions">
@@ -26,6 +28,7 @@
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
+    <RuleLookup :system="card.systemCode" />
     <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" @saved="updateBattle" />
     <template v-else>
     <view v-if="card.systemCode === 'dnd5r' && canTrack" class="combat-layout">
@@ -81,6 +84,7 @@
     </view>
 
     <view v-if="resources.length" id="resources" class="section">
+      <EffectTracker :card="card" @saved="updateBattle" />
       <view class="section-title">资源</view>
       <CardResourcePanel :card-id="card.id" :resources="resources" @saved="updateResources" />
     </view>
@@ -100,11 +104,12 @@
     <view v-if="hasDescription" class="section">
       <view class="section-title">背景与描述</view>
       <view v-if="card.sheet.backgroundName" class="detail-row">
-        <text class="muted">背景</text><RuleText v-if="card.systemCode === 'dnd5r'" kind="背景" :text="card.sheet.backgroundName" /><text v-else>{{ card.sheet.backgroundName }}</text>
+        <text class="muted">背景</text><RuleText v-if="card.systemCode === 'dnd5r'" kind="背景" :text="card.sheet.backgroundName" /><KeywordText v-else auto :text="card.sheet.backgroundName" />
       </view>
       <view v-if="card.sheet.backgroundFeatureName" class="detail-row">
         <text class="muted">{{ card.systemCode === 'dnd5r' ? '起源专长' : '背景特性' }}</text>
-        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="card.sheet.backgroundFeatureName" /><text v-else>{{ card.sheet.backgroundFeatureName }}{{ card.sheet.backgroundFeatureText ? `：${card.sheet.backgroundFeatureText}` : '' }}</text>
+        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="card.sheet.backgroundFeatureName" />
+        <KeywordText v-else auto :text="[card.sheet.backgroundFeatureName, card.sheet.backgroundFeatureText].filter(Boolean).join(' · ')" />
       </view>
       <view v-if="card.sheet.gender" class="detail-row">
         <text class="muted">性别</text><text>{{ card.sheet.gender }}</text>
@@ -137,13 +142,17 @@
 
     <view v-if="card.sheet.languages.length" class="section">
       <view class="section-title">语言</view>
-      <view class="detail-row"><text>{{ card.sheet.languages.join('、') }}</text></view>
+      <view class="detail-row">
+        <RuleText v-if="card.systemCode === 'dnd5r'" :text="card.sheet.languages.join('、')" />
+        <KeywordText v-else auto :text="card.sheet.languages.join('、')" />
+      </view>
     </view>
 
     <view v-if="proficiencyEntries.length" class="section">
       <view class="section-title">熟练项</view>
       <view v-for="entry in proficiencyEntries" :key="entry.label" class="detail-row">
-        <text class="muted">{{ entry.label }}</text><text>{{ entry.value.join('、') }}</text>
+        <text class="muted">{{ entry.label }}</text>
+        <text><template v-for="(term,i) in entry.value" :key="term">{{i?'、':''}}<RuleText v-if="card.systemCode==='dnd5r'" kind="装备" :text="term" /><KeywordText v-else auto :text="term" /></template></text>
       </view>
     </view>
 
@@ -156,8 +165,10 @@
     <view v-if="otherItems.length" class="section">
       <view class="section-title">物品</view>
       <view class="item-list">
-        <QuantityLabel v-for="item in otherItems" :key="item.name" class="item-quantity"
-          :label="item.name" :quantity="item.count" />
+        <view v-for="item in otherItems" :key="item.name" class="item-quantity">
+          <RuleText v-if="card.systemCode==='dnd5r'" kind="装备" :text="item.name" />
+          <KeywordText v-else auto :text="item.name" />{{item.count && item.count>1?' × '+item.count:''}}
+        </view>
       </view>
     </view>
 
@@ -207,6 +218,7 @@
           <view v-for="spell in group.spells" :key="spell.name + '-' + group.label + '-' + spell.note" class="spell-item">
             <template v-if="card.systemCode === 'dnd5r'">
               <RuleText kind="法术" :text="spell.name" />
+              <button class="cast-link" v-if="canTrack" @tap="trackedSpell = spell">施法</button>
               <text v-if="isRitual(spell.name)" class="ritual-badge">{{ spell.note?.endsWith('法术书') ? '仪式 · 需读书' : spell.note?.endsWith('仪式') ? '仅限仪式' : '仪式' }}</text>
             </template>
             <button v-else class="spell-button" @tap="openSpell(spell)">{{ preparesFromList ? oathDisplayName(spell.name) : spell.name }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</button>
@@ -222,14 +234,16 @@
     <view v-if="featEntries.length" class="section">
       <view class="section-title">专长</view>
       <view v-for="entry in featEntries" :key="entry.title" class="detail-row">
-        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="entry.title" /><text v-else>{{ entry.title }}</text><text class="muted">{{ entry.description }}</text>
+        <RuleText v-if="card.systemCode === 'dnd5r'" kind="专长" :text="entry.title" /><KeywordText v-else auto :text="entry.title"/>
+        <RuleText v-if="card.systemCode === 'dnd5r'" class="muted" :text="entry.description" />
+        <KeywordText v-else class="muted" auto :text="entry.description" />
       </view>
     </view>
 
     <view v-if="featureEntries.length" id="features" class="section">
       <view class="section-title">特性选择</view>
       <view v-for="entry in featureEntries" :key="entry.label" class="detail-row">
-        <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'" :text="entry.value" :owners="entry.owners" /><text v-else>{{ entry.value }}</text>
+        <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'" :text="entry.value" :owners="entry.owners" /><KeywordText v-else auto :text="entry.value" />
       </view>
     </view>
 
@@ -248,6 +262,15 @@
     </view>
 
     <CheckDialog v-if="selectedCheck" :card="card" :row="selectedCheck" @close="selectedCheck = null" />
+    <view v-if="trackedSpell" class="ledger-mask" @tap.self="trackedSpell=null">
+      <view class="ledger-modal" role="dialog" aria-modal="true">
+        <view class="ledger-title"><RuleText kind="法术" :text="trackedSpell.name" />
+          <button class="cast-link" @tap="trackedSpell=null">关闭</button>
+        </view>
+        <view class="muted">{{ trackedSpell.note || '职业法术' }}</view>
+        <CastCost :card="card" :known="trackedSpell" expanded @saved="updateBattle" />
+      </view>
+    </view>
     <SpellCastModal
       v-if="selectedSpell"
       :key="selectedSpell.name + '-' + selectedSpell.note"
@@ -255,6 +278,7 @@
       :known="selectedSpell"
       :spell="selectedSpellInfo"
       :description="selectedSpellDescription"
+      @saved="updateBattle"
       @close="selectedSpell = null"
     />
     <WeaponAttackModal
@@ -264,6 +288,7 @@
       :item="selectedWeapon.item"
       :weapon="selectedWeapon.weapon"
       :catalog="equipmentCatalog"
+      @saved="updateBattle"
       @close="selectedWeapon = null"
     />
     <KeywordModal><template #revised="{content,title,ruleKey}"><RuleDetail :content="content" :title="title" :rule-key="ruleKey" /></template></KeywordModal>
@@ -300,7 +325,7 @@ import RevisedEquipment from '../../dnd5r/Equipment.vue'
 import InvestigatorCard from '../../coc7/InvestigatorCard.vue'
 import { request } from '../../api/http'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
-import { findKeyword, openKeyword } from '../../stores/keywords'
+import { findKeyword, findSpellKeyword, openKeyword } from '../../stores/keywords'
 import { actionSpellNames, cardActionGroups, catalogSpellName, type CardAction } from '../../utils/cardActions'
 import { cardResources } from '../../utils/cardResources'
 import { careerChoiceLabel, splitCareerPicks } from '../../utils/careerChoices'
@@ -324,6 +349,9 @@ import WizardBook from '../../components/WizardBook/WizardBook.vue'
 import { isBookSpell, isSignature } from '../../utils/wizardSpells'
 import SpellList from '../../components/create/steps/SpellList.vue'
 import SpellCastModal from '../../components/SpellCastModal/SpellCastModal.vue'
+import CastCost from '../../components/CastCost.vue'
+import RuleLookup from '../../components/RuleLookup.vue'
+import EffectTracker from '../../components/EffectTracker.vue'
 import WeaponAttackModal from '../../components/WeaponAttackModal/WeaponAttackModal.vue'
 
 const card = ref<CharacterDetail | null>(null)
@@ -462,6 +490,7 @@ function updateResources(result: { resourceValues: Record<string, number>; updat
 }
 
 const selectedSpell = ref<SheetSpell | null>(null)
+const trackedSpell = ref<SheetSpell | null>(null)
 const selectedSpellInfo = computed(() => {
   const name = selectedSpell.value?.name
   return name ? actionSpells.value.find(spell => spell.name === catalogSpellName(name)) : undefined
@@ -469,7 +498,7 @@ const selectedSpellInfo = computed(() => {
 const selectedSpellDescription = computed(() => {
   const name = selectedSpell.value?.name
   if (!name) return ''
-  return selectedSpellInfo.value?.description || findKeyword(name)?.content || findKeyword(catalogSpellName(name))?.content || ''
+  return selectedSpellInfo.value?.description || findSpellKeyword(catalogSpellName(name))?.content || ''
 })
 
 function openSpell(spell: SheetSpell): void {
@@ -874,6 +903,11 @@ onShow(() => {
   line-height: 1.7;
 }
 
+.cast-link { display:inline-block; color:#824522; background:#f2e7d6; border-radius:8px; margin:2px 6px; font-size:13px; line-height:1.45; padding:5px 9px; vertical-align:middle; }
+.cast-link::after { border:0; }
+.ledger-mask { position:fixed; inset:0; z-index:950; background:#23180c88; display:flex; align-items:center; justify-content:center; padding:18px; }
+.ledger-modal { background:#fffcf6; padding:18px; border-radius:16px; width:100%; max-width:440px; max-height:78vh; overflow-y:auto; }
+.ledger-title { display:flex; align-items:center; justify-content:space-between; font-weight:600; }
 .spell-button {
   display: inline-block;
   margin: 0;

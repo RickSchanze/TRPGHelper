@@ -13,8 +13,8 @@
                 :key="item.name + (item.note || '')"
                 class="equip-row"
               >
-                <text class="muted">{{ item.name }}</text>
-                <text>{{ item.note || '' }}</text>
+                <KeywordText auto class="muted" :text="item.name" />
+                <KeywordText auto :text="item.note" />
               </view>
             </view>
             <view v-else class="muted">这张卡还没有记录装备。</view>
@@ -45,16 +45,18 @@
             <view v-else-if="!equipmentKits.length" class="muted">这个职业还没配置起始装备，直接下一步。</view>
             <template v-else>
               <template v-if="draft.classCode === 'wizard'">
-                <view class="bg-section-title">固定获得 · 法术书</view>
+                <view class="bg-section-title">固定获得 · <KeywordText auto text="法术书" /></view>
                 <view class="bg-section-title">施法媒介</view>
                 <view class="skill-grid">
                   <view v-for="item in ['奥术法器', '材料包']" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.wizardFocus === item }" @tap="draft.wizardFocus = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.wizardFocus === item }" @tap="draft.wizardFocus = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">装备包</view>
                 <view class="skill-grid">
                   <view v-for="item in ['学者包', '探索者包']" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.wizardPack === item }" @tap="draft.wizardPack = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.wizardPack === item }" @tap="draft.wizardPack = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">武器 · 选一把</view>
               </template>
@@ -63,12 +65,14 @@
                 <view class="bg-section-title">装备包</view>
                 <view class="skill-grid">
                   <view v-for="item in ['艺人包', '外交官包']" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.bardPack === item }" @tap="draft.bardPack = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.bardPack === item }" @tap="draft.bardPack = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">乐器 · 可用作施法法器</view>
                 <view class="skill-grid">
                   <view v-for="item in instruments" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.bardInstrument === item }" @tap="draft.bardInstrument = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.bardInstrument === item }" @tap="draft.bardInstrument = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">刺剑、长剑或一件简易武器</view>
               </template>
@@ -78,7 +82,8 @@
                 <view class="bg-section-title">木盾或一件简易武器</view>
                 <view class="skill-grid">
                   <view v-for="item in druidExtras" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.druidExtra === item }" @tap="draft.druidExtra = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.druidExtra === item }" @tap="draft.druidExtra = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">弯刀或一件简易近战武器</view>
                 <view class="muted">可选择未熟练的武器，攻击检定不加熟练加值。</view>
@@ -88,17 +93,20 @@
                 <view class="bg-section-title">护甲</view>
                 <view class="skill-grid">
                   <view v-for="item in clericArmors" :key="item.id" class="skill-chip"
-                    :class="{ 'skill-chosen': selectedKit?.armorId === item.id }" @tap="draft.clericArmor = item.id">{{ item.name }}</view>
+                    :class="{ 'skill-chosen': selectedKit?.armorId === item.id }" @tap="draft.clericArmor = item.id"><text>{{ item.name }}</text>
+                    <text v-if="findKeyword(item.name)" class="equip-weapon-detail" @tap.stop="openKeyword(item.name)">详情</text></view>
                 </view>
                 <view class="bg-section-title">轻弩与弩矢，或一件简易武器</view>
                 <view class="skill-grid">
                   <view v-for="item in clericExtras" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.clericExtra === item }" @tap="draft.clericExtra = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.clericExtra === item }" @tap="draft.clericExtra = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">装备包</view>
                 <view class="skill-grid">
                   <view v-for="item in ['祭司包', '探索者包']" :key="item" class="skill-chip"
-                    :class="{ 'skill-chosen': draft.clericPack === item }" @tap="draft.clericPack = item">{{ item }}</view>
+                    :class="{ 'skill-chosen': draft.clericPack === item }" @tap="draft.clericPack = item"><text>{{ item }}</text>
+                    <text v-if="findKeyword(item)" class="equip-weapon-detail" @tap.stop="openKeyword(item)">详情</text></view>
                 </view>
                 <view class="bg-section-title">主武器 · 选一把</view>
               </template>
@@ -116,14 +124,14 @@
                     <text class="equip-kit-name">{{ kit.name }}</text>
                     <view v-if="selectedKit?.kitId === kit.kitId" class="race-check">✓</view>
                   </view>
-                  <view class="equip-kit-line muted">{{ kitSummary(kit) }}</view>
+                  <view class="equip-kit-line muted"><KeywordText stop auto :text="kitSummary(kit)" /></view>
                 </view>
               </view>
 
               <view class="equip-kit">
-                <view class="equip-row"><text class="muted">护甲</text><text>{{ armorOption?.name || '无甲' }}</text></view>
+                <view class="equip-row"><text class="muted">护甲</text><KeywordText auto :text="armorOption?.name || '无甲'" /></view>
                 <view class="equip-row"><text class="muted">盾</text><text>{{ selectedKit?.shield ? '有（AC +2）' : '无' }}</text></view>
-                <view class="equip-row"><text class="muted">装备包</text><text>{{ selectedKit?.pack || '无' }}</text></view>
+                <view class="equip-row"><text class="muted">装备包</text><KeywordText auto :text="selectedKit?.pack || '无'" /></view>
               </view>
               <view class="bg-section-title">武器（选一把当主手，其余随身携带）</view>
               </template>
@@ -175,7 +183,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import type { WeaponOption } from '../../../api/types'
-import { openKeyword } from '../../../stores/keywords'
+import { findKeyword, openKeyword } from '../../../stores/keywords'
 import { equipmentWeapon, weaponKeyword } from '../../../utils/dndEquipment'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 

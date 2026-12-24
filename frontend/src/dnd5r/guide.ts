@@ -11,7 +11,9 @@ import { speciesGuide, speciesTraits } from './speciesGuide'
 import { featUses, everydayChoices } from './choiceGuide'
 import { spellUses } from './spellUses'
 import spellDescriptions from './spellDescriptions.json'
+import { editionNote } from '../utils/editionNotes'
 import data from './guideData.json'
+import { baseName } from './loadout'
 import { reference, choiceDetails, lineageDetails, termDetails, alignmentExamples, optionSources, equipmentNotes } from './reference'
 
 const terms: Record<string, string> = {
@@ -116,6 +118,7 @@ function entry(kind: string, name: string, brief: string, meta = '', body = '', 
 type Item = ReturnType<typeof entry>
 const byKind = new Map<string, Item>(),
   byName = new Map<string, Item>()
+export const revisedTerms = () => Array.from(byKind.values())
 function add(item: Item) {
   byKind.set(item.key, item)
   byName.set(item.title, item)
@@ -315,7 +318,8 @@ for (const s of spellList) {
         save ? '豁免　' + save : '',
         s.classes.length ? '职业　' + s.classes.join('、') : '',
         '【效果】',
-        description.slice(split + 2)
+        description.slice(split + 2),
+        editionNote(s.name, true)
       )
     )
   )
@@ -330,10 +334,16 @@ for (const [name, body] of Object.entries({ ...reference.物品, ...equipmentNot
 }
 for (const [name, body] of Object.entries(reference.规则))
   if (!byName.has(name)) add(entry('规则', name, body))
+for (const [name, body] of Object.entries(reference.语言))
+  if (!byName.has(name)) add(entry('语言', name, body))
 export function guide(name: string, kind = '') {
   if (kind.startsWith('物种特性/') || kind.startsWith('特性/')) return byKind.get('5R/' + kind + '/' + name)
   if (kind === '狗头人遗赠') return byKind.get('5R/选择/' + name)
-  if (kind === '装备') return byKind.get('5R/武器/' + name) || byKind.get('5R/物品/' + name) || byName.get(name)
+  if (kind === '装备') {
+    const base = baseName(name)
+    return byKind.get('5R/武器/' + base) || byKind.get('5R/物品/' + base) ||
+      byKind.get('5R/物品/' + name) || byName.get(name)
+  }
   if (optionSources[kind]) {
     const body = reference.特性[optionSources[kind]]
     const benefit = body.split('\n').find((line) => line.startsWith('【' + name + '】'))

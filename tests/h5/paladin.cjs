@@ -28,7 +28,8 @@ async function check(page) {
     if (route.request().method() === 'PUT') {
       const data = route.request().postDataJSON()
       assert.equal(data.expectedUpdatedAt, card.updatedAt)
-      card.sheet = data.sheet
+      if (data.sheet) card.sheet = data.sheet
+      if (data.resourceChanges) card.sheet.resourceValues = { ...card.sheet.resourceValues, ...data.resourceChanges }
       if (data.level) {
         card.level = data.level
         card.subclassName = data.subclassName
@@ -96,6 +97,11 @@ async function check(page) {
   await page.getByText('14d8 光耀 · 重击').waitFor()
   await tap('掷光耀伤害')
   await page.locator('.cast-roll-result').filter({ hasText: '光耀伤害' }).waitFor()
+  await tap('确认扣除 5 环法术位 · 余 1')
+  await page.getByText('本次命中已扣除一枚 5 环法术位。').waitFor()
+  assert.equal(card.sheet.resourceValues['spell-slots:5'], 0)
+  await tap('掷光耀伤害')
+  assert.equal(await page.getByText(/确认扣除/).count(), 0)
   await tap('投掷')
   assert.equal(await page.getByText('掷光耀伤害').count(), 0)
   console.log('Paladin smite passed')

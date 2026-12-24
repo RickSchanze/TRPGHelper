@@ -14,10 +14,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { SpellOption } from '../../../api/types'
-import { findKeyword, openKeyword } from '../../../stores/keywords'
-import { formatRuleCopy, ritualForClass, spellDescription } from '../../../utils/format'
-import { spellLevelLabel } from '../../../utils/spellProgression'
-import { classicSpellReference } from '../../../utils/classicSpellReference'
+import { findKeyword } from '../../../stores/keywords'
+import { spellDescription } from '../../../utils/format'
+import { classicSpellMeta, inspectClassicSpell } from '../../../utils/inspectClassicSpell'
 
 const props = defineProps<{ spell: SpellOption; chosen?: boolean; caster?: string; browse?: boolean }>()
 const emit = defineEmits<{ pick: [] }>()
@@ -26,30 +25,13 @@ function handleTap(): void {
   else emit('pick')
 }
 
-const metadata = computed(() => {
-  const spell = props.spell
-  return [spellLevelLabel(spell.level), spell.school, formatRuleCopy(spell.castingTime), spell.range,
-    spell.ritual ? ritualForClass(props.caster) : '', spell.concentration ? '需要维持专注' : ''].filter(Boolean).join(' · ')
-})
+const metadata = computed(() => classicSpellMeta(props.spell, props.caster))
 const description = computed(() =>
   spellDescription(props.spell.description || findKeyword(props.spell.name)?.summary).replace(/[\[\]]/g, ''),
 )
 
 function showDetails(): void {
-  const spell = props.spell
-  // 同名通用词条可能缺少职业的仪式施法限制。
-  const title = spell.ritual && props.caster ? props.caster + '法术 · ' + spell.name : spell.name
-  const ref = classicSpellReference(spell)
-  openKeyword(ref?.key || title, {
-    title,
-    key: ref?.key || spell.name,
-    summary: [ref?.summary, metadata.value].filter(Boolean).join(' · '),
-    content: [
-      !ref && spell.components ? `成分 ${spell.components}` : '',
-      spell.duration ? `持续时间 ${spell.duration}` : '',
-      ref?.content || spellDescription(spell.description || findKeyword(spell.name)?.content),
-    ].filter(Boolean).join('\n'),
-  })
+  inspectClassicSpell(props.spell, props.caster)
 }
 </script>
 

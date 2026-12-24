@@ -100,6 +100,8 @@
           </view>
           <button v-if="canRage" class="cast-pill" :class="{ 'cast-pill-on': raging }"
             :disabled="busy" @tap="raging = !raging">狂暴伤害 {{ raging ? '已计入' : '未计入' }}（+{{ rageBonus }}）</button>
+          <button v-if="hasMark" class="cast-pill" :class="{ 'cast-pill-on': marked }" :disabled="busy"
+            @tap="marked = !marked">目标有猎人印记 · +1d6</button>
           <button v-if="canSneak" class="cast-pill" :class="{ 'cast-pill-on': sneak }" :disabled="busy"
             @tap="sneak = !sneak">偷袭 · {{ Math.ceil(card.level / 2) }}d6</button>
           <view v-if="canSneak" class="cast-meta">每回合限一次。须有优势，或目标 5 尺内有未失能的另一名目标之敌且你无劣势。</view>
@@ -109,6 +111,13 @@
             <text>{{ finalDamage(damageRoll.total, context.defense) }} · {{ weapon.damageType }}伤害</text>
             <text class="cast-meta">{{ damageRoll.detail }}</text>
           </view>
+        </view>
+        <view v-if="favor" class="cast-block">
+          <view class="cast-roll-row">
+            <view><KeywordText text="[神恩]" /> · {{outcome.critical?'2d4':'1d4'}} 光耀</view>
+            <button class="cast-roll" :disabled="busy || outcome.miss || outOfRange" @tap="rollFavor">掷神恩伤害</button>
+          </view>
+          <view v-if="favorRoll" class="cast-roll-result">{{favorRoll.total}} · 光耀伤害</view>
         </view>
         <view v-if="strikeTypes.length" class="cast-block">
           <view class="cast-block-title">神圣打击 · 自己回合内武器攻击命中生物后，限一次</view>
@@ -125,7 +134,7 @@
         </view>
         <view v-if="smiteSlots.length" class="cast-block">
           <view class="cast-block-title">至圣斩 · 近战武器攻击命中生物后</view>
-          <view class="cast-meta">光耀伤害单独掷骰，消耗的法术位请在资源栏手动扣除。</view>
+          <view class="cast-meta">光耀伤害单独掷骰。确认使用至圣斩后扣除所选法术位，重掷伤害不会重复扣费。</view>
           <view class="cast-pills">
             <button v-if="improved" class="cast-pill" :class="{ 'cast-pill-on': !smiteRank }"
               :disabled="busy" @tap="smiteRank = 0">仅精通至圣斩</button>
@@ -145,7 +154,10 @@
           <view v-if="radiantRoll" class="cast-roll-result">
             <text>{{ radiantRoll.total }} · 光耀伤害</text>
             <text class="cast-meta">{{ radiantRoll.detail }}</text>
+            <button v-if="smiteRank && !spentRank" class="cast-pill" :disabled="busy || !smiteSlot?.current"
+              @tap="paySmite">确认扣除 {{smiteRank}} 环法术位 · 余 {{smiteSlot?.current ?? 0}}</button>
           </view>
+          <view v-if="spentRank" class="cast-meta">本次命中已扣除一枚 {{spentRank}} 环法术位。</view>
         </view>
         <view v-if="error" class="cast-error" role="alert">{{ error }}</view>
         <view v-if="properties.length || specialRule || needsFreeHand" class="cast-description">
@@ -164,6 +176,8 @@ import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem } from '../
 import { attackOutcome, rollCombatDice, rollModes, signedBonus, type CombatRoll, type RollMode } from '../../utils/combatRoll'
 import { dualWieldEligible, equipmentArmor, equipmentSlot, equipmentWeapon, specialWeaponRules, type Weapon } from '../../utils/dndEquipment'
 import { spellSlotsForClass } from '../../utils/spellProgression'
+import { activeEffects, saveLedger } from '../../utils/spellLedger'
+import { cardResources } from '../../utils/cardResources'
 import { readFeats } from '../../utils/feats'
 import { classicDefense } from '../../utils/classicLoadout'
 import AttackContext from '../AttackContext.vue'
@@ -174,7 +188,15 @@ import { preferredWeaponAbility, rageDamageBonus, singleHandedMeleeWeapon, weapo
 import KeywordText from '../KeywordText/KeywordText.vue'
 
 const props = defineProps<{ card: CharacterDetail; item: SheetEquipmentItem; weapon: Weapon; catalog?: EquipmentResponse }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; saved: [card: CharacterDetail] }>()
+const effects = computed(() => activeEffects(props.card))
+const favor = computed(() => effects.value.some(e => e.name === '神恩'))
+const hasMark = computed(() => effects.value.some(e => e.name === '猎人印记'))
+const marked = ref(false)
+const favorRoll = ref<CombatRoll>()
+async function rollFavor() {
+  favorRoll.value = await roll(outcome.value.critical ? '2d4' : '1d4')
+}
 const open = ref(true)
 const motion = usePopupMotion(() => open.value, () => emit('close'))
 const useLabels: Record<WeaponUse, string> = { melee: '近战', 'two-handed': '双手近战', thrown: '投掷', ranged: '远程' }
@@ -262,6 +284,23 @@ const improved = computed(() => props.card.level >= 11)
 const smiteRank = ref(improved.value ? 0 : 1)
 const unholy = ref(false)
 const radiantRoll = ref<CombatRoll>()
+const spentRank = ref(0)
+const smiteSlot = computed(() => cardResources(props.card, true).find(r => r.key === 'spell-slots:' + smiteRank.value))
+async function paySmite() {
+  const slot = smiteSlot.value
+  if (busy.value || spentRank.value || !slot?.current || !radiantRoll.value || outcome.value.miss) return
+  busy.value = true
+  error.value = ''
+  try {
+    const saved = await saveLedger(props.card, { [slot.key]: slot.current - 1 })
+    spentRank.value = smiteRank.value
+    emit('saved', saved)
+  } catch {
+    error.value = '法术位扣除失败，请刷新角色卡核对余量。'
+  } finally {
+    busy.value = false
+  }
+}
 const radiantDice = computed(() => {
   const active = smiteRank.value ? Math.min(5, smiteRank.value + 1) + Number(unholy.value) : 0
   return (active + Number(improved.value)) * (outcome.value.critical ? 2 : 1) + 'd8'
@@ -293,7 +332,8 @@ const damage = computed(() => {
   if (!base) return
   const c = props.card
   const expression = classicDamage(base.expression, c.level, c.raceName, c.className, !!attack.value.reach,
-    outcome.value.critical, !!(canSneak.value && sneak.value))
+    outcome.value.critical, !!(canSneak.value && sneak.value)) +
+    (hasMark.value && marked.value ? outcome.value.critical ? '+2d6' : '+1d6' : '')
   const limit = (max: boolean) => {
     const parts = expression.match(/[+-]?\d+(?:d\d+)?/gi) || []
     const total = parts.reduce((sum, part) => {
@@ -343,7 +383,8 @@ watch([ability, use, mode, targetDistance, power, () => context.value.enemy, () 
   damageRoll.value = undefined
 })
 watch(targetAc, () => { damageRoll.value = undefined })
-watch([grip, raging, sneak, reroll], () => { damageRoll.value = undefined })
+watch([grip, raging, sneak, reroll, marked], () => { damageRoll.value = undefined })
+watch(hit, () => { favorRoll.value = undefined })
 
 function close(): void {
   open.value = false
@@ -370,6 +411,7 @@ async function rollAttack(): Promise<void> {
   const result = await roll(dice + (context.value.blessed ? '+1d4' : '') + signedBonus(bonus))
   if (result) {
     hit.value = result
+    spentRank.value = 0
     damageRoll.value = undefined
   }
 }

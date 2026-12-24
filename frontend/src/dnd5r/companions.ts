@@ -198,6 +198,18 @@ export function companions(card: CharacterDetail) {
   spell('植物召唤术', 5, 50, 10, 11, [{ name: '巨树', hp: 50, ac: 13 }], true, '其他植物')
   return list
 }
+export function companionForSpell(card: CharacterDetail, name: string) {
+  if (card.systemCode !== 'dnd5r') return
+  return companions(card).find(p => p.name === (name === '寻获魔宠' ? '魔宠' : name) && (p.step || p.name === '魔宠'))
+}
+export function summonState(p: Companion, index: number, rank: number): State {
+  const key = 'pet:' + p.name
+  const form = p.forms[index] || p.forms[0]
+  return {
+    [key]: (p.name === '魔宠' ? 0 : rank * 10) + p.forms.indexOf(form) + 1,
+    [key + ':hp']: form.hp + Math.max(0, rank - p.base) * p.step,
+  }
+}
 export function companionPools(card: CharacterDetail): Pool[] {
   const rows: Pool[] = []
   for (const p of companions(card)) {
@@ -238,11 +250,11 @@ export function companionActions(card: CharacterDetail, rows: Pool[], p: Compani
     return result
   }
   if (!left('hp') || ((p.action || p.revive) && !left('action'))) return result
-  const form = p.forms[formIndex] || p.forms[0]
   function summon(label: string, cost = '', rank = 0) {
-    const changes: State = {
-      [key]: rank * 10 + formIndex + 1,
-      [key + ':hp']: form.hp + Math.max(0, rank - p.base) * p.step,
+    const changes = summonState(p, formIndex, rank)
+    if (p.step && p.action && /^(slot[1-9]|extra[1-9]|pact)$/.test(cost)) {
+      if (card.sheet.resourceValues?.['cast:slot']) return
+      changes['cast:slot'] = 1
     }
     if (cost) changes[cost] = left(cost) - 1
     if (p.action || p.revive) changes.action = 0

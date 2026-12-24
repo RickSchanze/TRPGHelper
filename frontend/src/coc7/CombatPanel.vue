@@ -85,18 +85,13 @@ async function roll(damage: boolean) {
     <view class="hint">快速入门武器示例 · <RuleLink name="伤害加值" /> {{ db }} · <RuleLink name="极难伤害" /></view>
     <template v-if="open">
       <view class="weapons">
-        <button
-          v-for="(w, i) in weapons"
-          :key="w.name"
-          :class="{ on: index === i }"
-          :disabled="busy"
-          @tap="index = i"
-        >
-          {{ w.name }}
-        </button>
+        <view v-for="(w, i) in weapons" :key="w.name" class="weapon-choice">
+          <button :class="{ on: index === i }" :disabled="busy" @tap="index = i">{{ w.name }}</button>
+          <RuleLink :name="w.name">详情</RuleLink>
+        </view>
       </view>
       <view class="strip">
-        <text>{{ weapon.skill }}　{{ rating ?? '缺少技能' }}%</text>
+        <text><RuleLink :name="weapon.skill" />　{{ rating ?? '缺少技能' }}%</text>
         <text>行动顺序 {{ weapon.gun ? shot.order : dex }}</text>
       </view>
       <template v-if="weapon.gun">
@@ -203,10 +198,18 @@ async function roll(damage: boolean) {
 .encounter {
   @include controls;
   .weapons {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
     gap: 6px;
     margin: 12px 0;
+  }
+  .weapon-choice {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    padding-right: 6px;
+    color: #245747;
   }
   .weapons button,
   .conditions button {

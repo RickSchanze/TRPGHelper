@@ -526,20 +526,23 @@ public static class CharacterEndpoints
             return attributeError;
         }
 
-        // 5R 伤害、休息、升级可能同时改变多项资源，随版本检查一次提交。
+        // 一次施法、重置回合或休息涉及多项资源，沿用整卡的版本检查和事务。
         var resourceOnly = !changed && request.ResourceChanges is { Count: > 0 };
         if (request.ResourceChanges is { } changes)
         {
-            if (card.System.Code != "dnd5r" || request.ExpectedUpdatedAt is null || changes.Count > 128)
-                return Validation("resourceChanges", "请提供 5R 角色卡的最新版本。");
+            if (card.System.Code is not ("dnd5r" or "dnd5e") || request.ExpectedUpdatedAt is null || changes.Count > 128)
+                return Validation("resourceChanges", "请提供 5E 或 5R 角色卡的最新版本。");
             foreach (var (key, value) in changes)
             {
                 var maximum = key switch
                 {
-                    "hp" => card.Sheet.Combat.HitPoints,
+                    "hp" or "hit-points" => card.Sheet.Combat.HitPoints,
+                    "hit-dice" => card.Level,
+                    _ when key.StartsWith("fx:", StringComparison.Ordinal) => 5256000,
                     _ when key == "dice" || key.StartsWith("dice:", StringComparison.Ordinal) => RevisedProgression.DiceLimit(card, key),
-                    "speed" => card.Sheet.Combat.Speed,
-                    "action" or "reaction" or "bonus" or "focus" or "inspiration" => 1,
+                    "speed" or "movement" => card.Sheet.Combat.Speed,
+                    "action" or "reaction" or "bonus" or "bonus-action" or "focus" or "inspiration"
+                        or "cast:slot" or "cast:bonus" or "cast:other" => 1,
                     "death-ok" or "death-fail" => 3,
                     "exhaustion" => 6,
                     _ => 9999
@@ -547,7 +550,10 @@ public static class CharacterEndpoints
                 if (string.IsNullOrWhiteSpace(key) || key.Length > 120 || key.Any(char.IsControl)
                     || value < 0 || value > maximum)
                     return Validation("resourceChanges", "资源名称或数值超出范围。");
-                card.Sheet.ResourceValues[key] = value;
+                if (value == 0 && (key.StartsWith("fx:", StringComparison.Ordinal) || key.StartsWith("cast:", StringComparison.Ordinal)))
+                    card.Sheet.ResourceValues.Remove(key);
+                else
+                    card.Sheet.ResourceValues[key] = value;
                 changed = true;
             }
         }

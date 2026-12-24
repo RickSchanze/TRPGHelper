@@ -8,10 +8,10 @@ import { checkPlan } from '../../utils/checkPlan'
 import RuleText from '../../dnd5r/RuleText.vue'
 import KeywordText from '../KeywordText/KeywordText.vue'
 
-const props = defineProps<{ card: CharacterDetail; row: SheetNumber }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ card: CharacterDetail; row: SheetNumber; concentration?: number }>()
+const emit = defineEmits<{ close: []; resolve: [success: boolean] }>()
 const mode = ref<RollMode>('normal')
-const dc = ref('')
+const dc = ref(props.concentration ? String(props.concentration) : '')
 const busy = ref(false)
 const result = ref<CombatRoll>()
 const revised = computed(() => props.card.systemCode === 'dnd5r')
@@ -19,7 +19,7 @@ const save = computed(() => props.row.key.startsWith('save-'))
 const skill = computed(() => props.row.key.startsWith('skill-'))
 const name = computed(() => props.row.label.replace(/豁免$/, ''))
 const keyword = computed(() => (findKeyword(name.value) ? '[' + name.value + ']' : name.value))
-const selected = ref(['floor', 'aura', 'might', ...(revised.value ? ['danger'] : [])])
+const selected = ref(['floor', 'aura', 'might', ...(props.concentration ? ['focus'] : []), ...(revised.value ? ['danger'] : [])])
 const plan = computed(() => checkPlan(props.card, props.row, mode.value, selected.value))
 function toggle(key: string) {
   if (busy.value) return
@@ -96,12 +96,16 @@ async function roll() {
           </button>
         </view>
         <view class="cast-roll-row">
-          <input v-model="dc" class="cast-input" type="number" maxlength="3" placeholder="难度等级 DC（可选）" />
+          <view v-if="concentration" class="cast-field">维持专注 · DC {{concentration}}</view>
+          <input v-else v-model="dc" class="cast-input" type="number" maxlength="3" placeholder="难度等级 DC（可选）" />
           <button class="cast-roll" :disabled="busy" @tap="roll">掷检定</button>
         </view>
         <view v-if="result" class="cast-roll-result"
           >{{ result.total }}{{ dc !== '' ? (result.total >= Number(dc) ? ' · 成功' : ' · 失败') : '' }}
           <text class="cast-meta">{{ result.detail }}</text>
+          <button v-if="concentration" class="cast-roll" @tap="emit('resolve', result.total >= concentration)">
+            {{result.total >= concentration ? '确认维持专注' : '确认专注中断'}}
+          </button>
         </view>
       </view>
     </view>

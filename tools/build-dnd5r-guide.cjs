@@ -85,9 +85,12 @@ const details = {}
 for (const spell of spells) {
   const source = spell.source || 'XPHB'
   if (!cache.has(source)) cache.set(source, read(index[source]).spell)
-  const s = cache.get(source).find((x) => x.name === spell.name)
+  const s = cache.get(source).find((x) => x.source === source && x.name === spell.name)
+  if (!s || s.level !== spell.level || s.school !== spell.school) throw Error(source + '/' + spell.name)
   const time = s.time.map((t) => measure(t.unit, t.number) + (t.note ? '（' + t.note + '）' : '')).join(' / ')
   const r = s.range?.distance
+  const shape = { emanation: '光环', cone: '锥状', line: '线状', radius: '半径', sphere: '半径球状', cube: '立方' }[s.range?.type]
+  const distance = r ? measure(r.type, r.amount) : '特殊'
   const { v, s: somatic, m } = s.components
   const components = [v && '言语', somatic && '姿势', m && '材料（' + plain(m.text || m) + '）']
   descriptions[s.name] = [
@@ -102,7 +105,8 @@ for (const spell of spells) {
     ?.map(
       (x) =>
         (x.concentration ? '专注，至多' : '') +
-        (x.duration ? measure(x.duration.type, x.duration.amount) : measure(x.type))
+        (x.duration ? measure(x.duration.type, x.duration.amount) :
+          x.ends?.length ? '直至' + x.ends.join('或') : measure(x.type))
     )
     .join(' / ')
   const save = s.savingThrow
@@ -119,7 +123,7 @@ for (const spell of spells) {
     )
     .filter(Boolean)
     .join(' / ')
-  details[s.name] = [time, r && measure(r.type, r.amount), duration, save, !!s.meta?.ritual]
+  details[s.name] = [time, shape ? '自身（' + distance + shape + '）' : distance, duration, save, !!s.meta?.ritual]
 }
 const weapons = {}
 for (const w of read('items-base.json').baseitem.filter((w) => w.weapon && w.source === 'XPHB')) {

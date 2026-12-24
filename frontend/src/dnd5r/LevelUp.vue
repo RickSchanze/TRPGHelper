@@ -51,23 +51,26 @@
     </view>
     <view v-if="swaps.length" id="swaps" class="summary swaps">
       <view class="swap-title">升级替换 · 可选</view>
-      <view class="hint">点选要换出的法术或戏法。每类限换一道，不占新增名额。</view>
+      <view class="hint">点「详情」查看规则，点名称选择换出。每类限换一道，不占新增名额。</view>
       <view v-for="g in swaps" :key="g.title" class="swap">
         <view class="swap-header">
           <view class="swap-title">{{ g.title === '替换旧法术' ? '替换法术' : '替换戏法' }}</view>
           <view class="pick" :class="{ active: g.selected.includes('保留全部') }" @tap="pick(g, '保留全部')">不替换</view>
         </view>
         <view class="spell-grid">
-          <view v-for="name in g.outgoing" :key="name" class="pick" :class="{ active: g.selected.includes(name) }"
-            @tap="pick(g, name)">{{ spellLabel(name) }}</view>
+          <view v-for="name in g.outgoing" :key="name" class="pick swap-old" :class="{ active: g.selected.includes(name) }"
+            @tap="pick(g, name)">
+            <text>{{ spellLabel(name) }}</text>
+            <button class="swap-detail" :aria-label="'查看' + name + '详情'" @tap.stop="inspectSpell(name)">详情 ›</button>
+          </view>
         </view>
         <view v-if="g.incoming" class="block">
           <view v-if="g.incoming.selected.length" class="swap-result">
-            <text>{{ g.selected[0] }} → {{ g.incoming.selected[0] }}</text>
+            <text><RuleText kind="法术" :text="g.selected[0]" /> → <RuleText kind="法术" :text="g.incoming.selected[0]" /></text>
             <view class="pick" @tap="clearIncoming(g)">重新选择</view>
           </view>
           <template v-else>
-            <view class="heading">{{ g.incoming.title }} · 替换「{{ g.selected[0] }}」</view>
+            <view class="heading">{{ g.incoming.title }} · 替换「<RuleText kind="法术" :text="g.selected[0]" />」</view>
             <LevelUpOptions :key="job + g.selected[0]" :group="g.incoming" @pick="pick" />
           </template>
         </view>
@@ -152,6 +155,12 @@ import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { advance, spellLabel, type Picks, type Selection } from './growth'
+import { guide } from './guide'
+import { openKeyword } from '../stores/keywords'
+function inspectSpell(name: string) {
+  const rule = guide(name, '法术')
+  if (rule) openKeyword(rule.key, rule)
+}
 
 import { describe, classLevel, jobOptions, tracks } from './multiclass'
 import { bookOf } from './books'
@@ -357,6 +366,9 @@ async function save() {
   font-weight: 600;
 }
 .swap-result .pick { flex-shrink: 0; }
+.swap .pick.swap-old { justify-content: space-between; gap: 8rpx; text-align: left; padding: 6rpx 10rpx 6rpx 16rpx; }
+.swap-detail { flex: none; padding: 12rpx 4rpx; margin: 0; background: transparent; color: inherit; font-size: 24rpx; line-height: 1.5; text-decoration: underline; }
+.swap-detail::after { border: 0; }
 .hint {
   font-size: 24rpx;
   font-weight: 400;

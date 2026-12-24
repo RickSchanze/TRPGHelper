@@ -92,11 +92,12 @@
                     :class="{ 'skill-chosen': selectedFeat?.id === feat.id }"
                     @tap="pickFeat(feat.id)">
                     <text>{{ feat.name }}</text>
+                    <button class="choice-details" @tap.stop="openKeyword(feat.name)">详情 ›</button>
                   </view>
                 </view>
                 <view v-if="selectedFeat" class="feature-block">
                   <view class="bg-section-title">{{ selectedFeat.name }}</view>
-                  <view class="option-hint">{{ selectedFeat.description }}</view>
+                  <view class="option-hint"><KeywordText auto :text="selectedFeat.description" /></view>
                   <view v-if="featCatalogLoading" class="muted option-hint">正在读取专长法术…</view>
                   <view v-else-if="featCatalogError" class="load-error" @tap="loadFeatSpells">法术加载失败，点此重试</view>
                   <view v-for="group in featChoiceGroups" :key="group.key" class="feature-group">
@@ -106,6 +107,8 @@
                         :class="{ 'skill-chosen': featSelection.choices[group.key]?.includes(option.value) }"
                         @tap="pickFeatOption(group.key, option.value)">
                         {{ option.label }}
+                        <button v-if="findKeyword(option.value) || findKeyword(option.label)" class="choice-details"
+                          @tap.stop="openKeyword(findKeyword(option.value) ? option.value : option.label)">详情 ›</button>
                       </view>
                     </view>
                   </view>
@@ -289,6 +292,7 @@
 import { inputValue } from '../../../utils/inputValue'
 import { inject } from 'vue'
 import KeywordText from '../../KeywordText/KeywordText.vue'
+import { openKeyword,findKeyword } from '../../../stores/keywords'
 
 // 状态与处理函数都来自 create.vue（provide/inject），这里只做展示
 const wizard = inject<Record<string, any>>('createWizard')

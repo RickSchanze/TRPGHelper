@@ -365,7 +365,7 @@
       "level": 3,
       "school": "塑能",
       "castingTime": "1 个动作",
-      "range": "自身",
+      "range": "自身（30 尺半径）",
       "components": "言语",
       "duration": "专注，至多 1 分钟",
       "concentration": true,

@@ -7,6 +7,7 @@ import { careers, values } from './combat'
 import { labels } from './rules'
 import { featNames } from './featRules'
 import { knownAttacks, spellStrike } from './spellAttacks'
+import { activeEffects } from '../utils/spellLedger'
 import {
   abilityMod,
   baseName,
@@ -40,6 +41,7 @@ export type AttackOptions = {
   hex?: boolean
   reckless?: boolean
   innate?: boolean
+  radiantStar?: boolean
   spellName?: string
   rank?: number
 }
@@ -87,7 +89,7 @@ export function attackPlan(card: CharacterDetail, source: string, options: Attac
   const range = ranged ? w?.range : undefined
   const reach = casting
     ? casting.range +
-      (has('法术射手') && casting.range >= 10 && !['燃火术', '魔石术'].includes(casting.name) ? 60 : 0)
+      (has('法术射手') && !casting.fromEffect && casting.range >= 10 && !['燃火术', '魔石术'].includes(casting.name) ? 60 : 0)
     : ranged || spell
       ? undefined
       : props.includes('触及')
@@ -180,7 +182,8 @@ export function attackPlan(card: CharacterDetail, source: string, options: Attac
       ? w.mastery
       : ''
   const fighter = classLevel(card, '战士')
-  const criticalFrom = !spell && hasPath(card, '勇士') ? (fighter >= 15 ? 18 : 19) : cursed ? 19 : 20
+  const criticalFrom = casting?.name === '灾厄之刃' ? 18
+    : !spell && hasPath(card, '勇士') ? (fighter >= 15 ? 18 : 19) : cursed ? 19 : 20
   const damageParts: [string, number][] = []
   const omit = extra && !has('双武器战斗') && modifier > 0 && !(has('强弩专家') && w?.name === '手弩')
   if (!spell || casting?.addMod) damageParts.push([omit ? '轻型额外攻击' : labels[ability], omit ? 0 : modifier])
@@ -194,11 +197,14 @@ export function attackPlan(card: CharacterDetail, source: string, options: Attac
   const canSlayer = !!w && hasPath(card, '怪物杀手')
   const canSwarm = hasPath(card, '集群守卫')
   const planar = canPlanar && options.planar
-  const damageType = planar ? '力场' : casting?.type || w?.damageType || '钝击'
+  const damageType = casting?.name === '密斯特拉圣星' && options.radiantStar ? '光耀'
+    : planar ? '力场' : casting?.type || w?.damageType || '钝击'
   const riders: { name: string; type: string; count: number; sides: number }[] = []
   if (classLevel(card, '圣武士') >= 11 && (melee || unarmed))
     riders.push({ name: '光耀打击', type: '光耀', count: 1, sides: 8 })
   if (marked) riders.push({ name: '猎人印记', type: '力场', count: 1, sides: ranger >= 20 ? 10 : 6 })
+  if (w && activeEffects(card).some(e => e.name === '神恩'))
+    riders.push({ name: '神恩', type: '光耀', count: 1, sides: 4 })
   if (canHex && options.hex && !marked) riders.push({ name: '脆弱诅咒', type: '暗蚀', count: 1, sides: 6 })
   if (planar) riders.push({ name: '位面战士', type: '力场', count: ranger >= 11 ? 2 : 1, sides: 8 })
   if (canSlayer && options.slayer) riders.push({ name: '狩猎开始', type: damageType, count: 1, sides: 6 })

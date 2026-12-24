@@ -1,4 +1,5 @@
 import type { ArmorOption, KeywordEntry, SheetEquipmentItem, WeaponOption } from '../api/types'
+import items from './classicItems.json'
 
 type DamageType = '钝击' | '穿刺' | '挥砍'
 type WeaponProperty = '灵巧' | '轻型' | '重型' | '触及' | '双手' | '弹药' | '装填' | '投掷' | '多用' | '特殊'
@@ -205,12 +206,27 @@ export function weaponKeyword(weapon: Weapon, key: string, title = weapon.name):
   }
 }
 
+const itemAliases:Record<string,string>={
+  探索者包:'探索套组',探索包:'探索套组',地城探索包:'地城套组',地城包:'地城套组',地下城探索包:'地城套组',
+  牧师包:'祭司套组',祭司包:'祭司套组',学者包:'学者套组',艺人包:'艺人套组',外交官包:'外交套组',
+  盗贼包:'窃贼套组',窃贼包:'窃贼套组',木盾:'盾牌',旅行服:'旅行服装',箭矢:'箭矢(20)',弩矢:'弩矢(20)',
+}
+const foci:Record<string,string>={
+  奥术法器:'可选水晶、法球、权杖、法杖或魔杖，供相应职业施法。',
+  德鲁伊法器:'可用槲寄生枝条、图腾、紫杉魔杖或木质法杖等自然媒介。',
+  圣徽:'可握持圣徽、将其佩戴在显眼处或刻在盾牌上，供牧师和圣武士施法。',
+}
+export const equipmentTerms=[...weapons.keys(),...armor.flatMap(a=>a.names),...Object.keys(items),...Object.keys(itemAliases),...Object.keys(foci),...Object.keys(weaponPropertyRules)]
 export function equipmentKeyword(key: string): KeywordEntry | undefined {
+  if(Object.prototype.hasOwnProperty.call(foci,key))return {key,title:key,summary:'5E · 施法法器',content:foci[key]+'可替代没有标价且不消耗的材料。有价格或会消耗的材料仍须备齐。'}
+  const name=itemAliases[key]||key
   const weapon = weapons.get(key)
   if (weapon) return weaponKeyword(weapon, key, key)
-  const piece = equipmentArmor(key)
+  const piece = equipmentArmor(name)
   if (piece) return { key, title: key, summary: piece.type, content: armorDetails(piece).join('\n') }
   if (Object.prototype.hasOwnProperty.call(weaponPropertyRules, key)) {
     return { key, title: key, summary: '武器词条', content: weaponPropertyRules[key as WeaponProperty] }
   }
+  const value=items[name as keyof typeof items]
+  if(Array.isArray(value))return {key,title:key,summary:'5E · '+name,content:value.filter(Boolean).join('\n')}
 }

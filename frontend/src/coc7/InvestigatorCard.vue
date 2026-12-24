@@ -149,7 +149,7 @@ async function test(name: string, n: number) {
       <view class="inset" v-if="result">{{ result }}</view>
       <view class="checkline dim legend"><text>属性</text><text>常规</text><text>困难</text><text>极难</text></view>
       <view class="checkline" v-for="a in attributes" :key="a.key" @tap="test(a.label, a.value)">
-        <text>{{ a.label }} · {{ a.key }}</text
+        <text>{{ a.label }} · {{ a.key }} <RuleLink :name="a.label">详情</RuleLink></text
         ><text class="total">{{ a.value }}</text
         ><text>{{ half(a.value) }}</text
         ><text>{{ fifth(a.value) }}</text>
@@ -185,7 +185,7 @@ async function test(name: string, n: number) {
       <view v-if="!skills.length" class="hint">没有匹配的技能，请更换关键词。</view>
       <view v-for="x in skills" :key="x.name" class="checkline" :class="{ markable: c }" @tap="test(x.name, x.value)">
         <view
-          >{{ x.name }}<text v-if="x.name === '母语' && c?.motherTongue"> · {{ c.motherTongue }}</text
+          >{{ x.name }} <RuleLink :name="x.name">详情</RuleLink><text v-if="x.name === '母语' && c?.motherTongue"> · {{ c.motherTongue }}</text
           ><view class="small">{{ x.note }}</view></view
         >
         <text class="total">{{ x.value }}</text><text>{{ half(x.value) }}</text

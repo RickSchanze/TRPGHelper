@@ -37,6 +37,7 @@
     </view>
     <view class="hint"><RuleText text="短休时可逐颗掷生命骰治疗，再点短休恢复资源。" />点击中间数值可直接修改。</view>
     <view v-if="message" class="notice">{{ message }}</view>
+    <EffectTracker :card="card" @saved="emit('saved',$event)" />
     <view v-for="note in triggers.notes" :key="note" class="notice"><RuleText :text="note" /></view>
     <view class="tools" v-if="triggers.actions.length">
       <button @tap="showEvents = !showEvents">
@@ -55,7 +56,7 @@
       <template v-if="showPets">
         <view class="hint">指挥一般消耗附赠动作。限时效果到期请结束召唤。非战斗施法需自行确认时间和材料。</view>
         <view v-for="p in pets" :key="p.name" class="health">
-          <view>{{ p.name }}　{{ p.alive ? p.hp.label : '未在场' }}</view>
+          <view><RuleText :text="p.name" />　{{ p.alive ? p.hp.label : '未在场' }}</view>
           <view class="hint"><RuleText :text="p.hint" /></view>
           <view v-if="p.alive">
             <view class="row"
@@ -162,7 +163,10 @@
 </template>
 <script setup lang="ts">
 import RuleText from './RuleText.vue'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import EffectTracker from '../components/EffectTracker.vue'
+import { activeEffects, advanceTime, breakFocus, clearTurnFlags, concentrationDC, durationRounds } from '../utils/spellLedger'
+import guideData from './guideData.json'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { companions, companionActions, companionPools } from './companions'
@@ -224,7 +228,7 @@ function initiative() {
       value +
       '）' +
       (find('trigger:重整姿态')?.current ? ' · 可在条件触发中使用重整姿态' : '')
-    void save(startCombat(props.card, rows.value), text)
+    void save({ ...clearTurnFlags(props.card), ...startCombat(props.card, rows.value) }, text)
   }
   if (roll <= 9 && feats.includes('生还者')) {
     uni.showModal({
@@ -287,6 +291,8 @@ function repair() {
 const message = ref('')
 const status = ref('')
 const undo = ref<State | null>(null)
+let savedVersion = ''
+watch(() => props.card.updatedAt, stamp => { if (stamp !== savedVersion) undo.value = null })
 const editing = ref<Pool | null>(null)
 const draft = ref('')
 const validEdit = computed(() => editing.value && /^\d+$/.test(draft.value) && Number(draft.value) <= editing.value.max)
@@ -364,17 +370,35 @@ async function save(changes: State, text = '', reverting = false) {
         changes[key] = 0
         if (p.focus && changes.focus !== 1) changes.focus = 0
       }
+      if (p.timed && p.step && changes[key] != null) {
+        for (const e of activeEffects(props.card)) if (e.name === p.name) changes[e.key] = 0
+        const rank = Math.floor(changes[key] / 10)
+        const time = guideData.details[p.name as keyof typeof guideData.details]?.[2]
+        if (rank && time) {
+          const turns = durationRounds(p.name, String(time), rank, true)
+          if (turns) changes['fx:' + (p.focus ? 'c' : 't') + ':' + rank + ':' + p.name] = turns
+        }
+      }
       if (p.focus && changes.focus === 0 && find(key).current) {
         changes[key] = 0
         changes[key + ':hp'] = 0
       }
     }
+  if (!reverting && (changes.focus === 0 || changes.hp === 0 || changes.focus === 1 && Object.keys(changes).some(k=>k.startsWith('pet:')&&changes[k]))) {
+    changes = { ...breakFocus(props.card), ...changes }
+    if(changes.hp===0)changes.focus=0
+  }
   const caps = companionPools({
     ...props.card,
     sheet: { ...props.card.sheet, resourceValues: { ...props.card.sheet.resourceValues, ...changes } },
   })
   const previous: State = {}
   for (const [key, value] of Object.entries(changes)) {
+    if (key.startsWith('fx:') || key.startsWith('cast:')) {
+      const current = props.card.sheet.resourceValues?.[key] ?? 0
+      if (value !== current) previous[key] = current
+      continue
+    }
     const r = find(key)
     const limit = key === 'speed' ? props.card.sheet.combat.speed : (caps.find((x) => x.key === key)?.max ?? r?.max)
     if (!r || limit === undefined || !Number.isInteger(value) || value < 0 || value > limit) return false
@@ -393,6 +417,7 @@ async function save(changes: State, text = '', reverting = false) {
     })
     emit('saved', saved)
     restore.value = {}
+    savedVersion = saved.updatedAt
     undo.value = reverting ? null : previous
     message.value = text
     status.value = '已保存'
@@ -406,6 +431,10 @@ async function save(changes: State, text = '', reverting = false) {
 }
 async function apply(sign: number) {
   if (!valid.value) return
+  if (sign < 0 && props.card.sheet.resourceValues?.['cast:dc']) {
+    message.value = '请先结算上一次伤害的专注豁免。'
+    return
+  }
   const n = Number(amount.value)
   const changes = changeHp(rows.value, n * sign)
   let text =
@@ -415,6 +444,7 @@ async function apply(sign: number) {
   if (sign < 0 && find('focus').current) {
     text += changes.hp ? '，请做 DC ' + Math.min(30, Math.max(10, Math.floor(n / 2))) + ' 的专注豁免' : '，专注结束'
     if (!changes.hp) changes.focus = 0
+    else changes['cast:dc'] = concentrationDC(props.card,n)
   }
   if (sign < 0 && !hp.value.current) text += '。请按伤害来源记录死亡豁免失败。'
   if (await save(changes, text)) amount.value = ''
@@ -450,7 +480,7 @@ function revert() {
 function rest(mode: (typeof modes)[number]) {
   if (saving.value) return
   if (mode === '回合') {
-    const changes = recover(rows.value, mode)
+    const changes = { ...recover(rows.value, mode), ...advanceTime(props.card, mode) }
     if (hasPath(props.card, '勇士') && classLevel(props.card, '战士') >= 10) changes.inspiration = 1
     void save(changes, '已重置本回合的动作与移动')
     return
@@ -467,7 +497,7 @@ function rest(mode: (typeof modes)[number]) {
         : '恢复生命、生命骰、法术位及休息资源，清除临时生命、死亡豁免和专注，力竭降低一级。',
     success: (res) => {
       if (!res.confirm) return
-      const changes = recover(rows.value, mode)
+      const changes = { ...recover(rows.value, mode), ...advanceTime(props.card, mode) }
       for (const p of companions(props.card)) {
         const key = 'pet:' + p.name
         if ((p.timed && find(key).current) || (mode === '长休' && p.name === '苏生伴兵')) {

@@ -187,6 +187,7 @@
               >
                 <text>{{ row.name }}</text>
                 <text class="skill-ability muted">{{ row.kind }}</text>
+                <button class="choice-details" @tap.stop="openKeyword(row.name)">详情 ›</button>
               </view>
             </view>
             <view class="muted option-count">
@@ -305,6 +306,7 @@
 import { inputValue } from '../../../utils/inputValue'
 import { inject } from 'vue'
 import KeywordText from '../../KeywordText/KeywordText.vue'
+import { openKeyword } from '../../../stores/keywords'
 
 // 状态与处理函数都来自 create.vue（provide/inject），这里只做展示
 const wizard = inject<Record<string, any>>('createWizard')

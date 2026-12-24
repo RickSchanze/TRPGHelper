@@ -336,7 +336,7 @@ watch(
           <view class="job-grid">
             <button v-for="job in visibleJobs" :key="job.name" class="job-card"
               :class="{ chosen: c.job === job.name }" @tap="choose(job)">
-              <view class="job-name">{{ job.name }}</view>
+              <view class="job-name">{{ job.name }}　<RuleLink :name="job.name">详情</RuleLink></view>
               <view class="job-credit">{{ job.name === custom ? '自定技能与信用范围' : '信用 ' + job.min + '–' + job.max }}</view>
             </button>
           </view>
@@ -464,7 +464,7 @@ watch(
         </view>
         <view class="skill" v-for="x in list" :key="x.name" :class="{ exceeded: x.excess > 0 }">
           <view>
-            {{ x.name }}<text v-if="x.work" class="work-tag">本职</text>
+            <RuleLink :name="x.name" /><text v-if="x.work" class="work-tag">本职</text>
             <view v-if="x.name === myth" class="small">建卡时不可加点</view>
             <view v-else class="small">基础 {{ x.base }} · 上限 {{ x.cap }}</view>
           </view>
@@ -538,7 +538,7 @@ watch(
         </view>
         <view class="review-skills">
           <view v-for="x in summarySkills" :key="x.name" class="between">
-            <text>{{ x.name }}</text><text class="total">{{ x.total }}%</text>
+            <RuleLink :name="x.name" /><text class="total">{{ x.total }}%</text>
           </view>
         </view>
         <view class="between row">

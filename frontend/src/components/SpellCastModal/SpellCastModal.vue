@@ -31,6 +31,7 @@
           </view>
         </view>
 
+        <CastCost v-if="!cannotCast" :card="card" :known="known" :spell="spell" :rank="casting.slot" @saved="emit('saved', $event)" />
         <view v-if="cannotCast" class="cast-condition">穿着未熟练的护甲或盾牌时无法施法，请先调整装备。</view>
         <view v-else-if="unprepared" class="cast-condition">{{ castingCost }}</view>
         <template v-else>
@@ -92,7 +93,7 @@
           </view>
           <view v-if="effectResult" class="cast-roll-result">
             <text>{{ resolvedEffect }} · {{ casting.dice.type }}{{ reductionLabel }}</text>
-            <view v-if="known.name === '汲能术'">按此伤害恢复 {{ Math.floor(resolvedEffect / 2) }} 点生命</view>
+            <view v-if="['汲能术','汲血之触','吸血鬼之触'].includes(known.name)">按此伤害恢复 {{ Math.floor(resolvedEffect / 2) }} 点生命</view>
             <text class="cast-meta">{{ effectResult.detail }}</text>
           </view>
         </view>
@@ -124,7 +125,7 @@
         <view v-if="casting.rule?.noCheck" class="cast-calculation">施放时无需法术攻击检定或目标豁免。</view>
         <view v-if="casting.rule?.condition" class="cast-condition">{{ casting.rule.condition }}</view>
 
-        <view v-if="description" class="cast-description"><KeywordText :text="spellDescription(description)" /></view>
+        <view v-if="description" class="cast-description"><KeywordText auto :skip="known.name" :text="spellDescription(description)" /></view>
         <button v-if="reference" class="cast-pill cast-reference" @tap="openKeyword(reference.key, reference)">
           查看扩展原条目 · {{ reference.summary }}
         </button>
@@ -148,12 +149,13 @@ import { classicDefense } from '../../utils/classicLoadout'
 import { spellLevelLabel, spellRankLabel } from '../../utils/spellProgression'
 import { usePopupMotion } from '../../utils/popupMotion'
 import KeywordText from '../KeywordText/KeywordText.vue'
+import CastCost from '../CastCost.vue'
 import { openKeyword } from '../../stores/keywords'
 import { classicSpellReference } from '../../utils/classicSpellReference'
 
 const props = defineProps<{ card: CharacterDetail; known: SheetSpell; spell?: SpellOption; description?: string }>()
 const reference = computed(() => classicSpellReference(props.spell))
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; saved:[card:CharacterDetail] }>()
 
 const open = ref(true)
 const motion = usePopupMotion(() => open.value, () => emit('close'))

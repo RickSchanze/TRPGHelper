@@ -32,7 +32,8 @@
                   :src="card.imageUrl" mode="aspectFit" @error="onImageError(card.id)" />
                 <slot name="revised" :content="card.content" :title="card.title" :ruleKey="card.key" />
               </template>
-              <KeywordText v-else-if="card.content" class="kw-content" :text="card.content" />
+              <text v-else-if="card.key.startsWith('COC7/')" class="kw-content">{{card.content}}</text>
+              <KeywordText v-else-if="card.content" class="kw-content" auto :skip="card.title" :text="card.content" />
               <text v-else class="kw-empty">没有找到「{{ card.key }}」的解释。</text>
             </view>
 

@@ -2,7 +2,7 @@
   <view>
     <template v-if="group.options.length > 12">
       <input class="filter" v-model="search" :placeholder="spells ? '按名称、环阶或仪式筛选' : '输入名称筛选'" />
-      <view v-if="group.selected.length" class="hint">已选　{{ group.selected.join('、') }}</view>
+      <view v-if="group.selected.length" class="hint">已选　<template v-for="(name,i) in group.selected" :key="name">{{ i ? '、' : '' }}<RuleText :text="name" :kind="group.title" /></template></view>
     </template>
     <BookSection v-for="section in sections" :key="section.id" :title="section.title"
       :count="section.items.length" :selected="section.selected">
@@ -27,6 +27,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import ChoiceCard from './ChoiceCard.vue'
+import RuleText from './RuleText.vue'
 import BookSection from './create/BookSection.vue'
 import { books, grouped, isRitual, type Choice } from './books'
 import { spellLabel, type Selection } from './growth'

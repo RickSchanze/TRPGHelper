@@ -1,35 +1,18 @@
 <script setup lang="ts">
 import { openKeyword } from '../stores/keywords'
+import { investigatorTerm } from './terms'
 const props = defineProps<{ name: string }>()
-const notes: Record<string, string> = {
-  年龄修正:
-    '15–19 岁在力量与体型间合计扣 5 点，教育减 5，两组幸运取高。20–39 岁检定一次教育。40、50、60、70、80 岁起，力量、体质、敏捷合计分别减 5、10、20、40、80，外貌分别减 5、10、15、20、25。教育检定次数依次为 2、3、4、4、4。每次 D100 大于当前教育时加 1D10，最高 99。',
-  信用评级:
-    '建卡时基础值为 0。先用本职点满足职业的信用范围，再分配其余点数。兴趣点补信用请先征得守秘人同意。消费水平表示日常无需逐笔追踪的开销，其他资产不能直接当作现金使用。信用评级不做技能成长检定。',
-  技能成长:
-    '按守秘人裁定，成功使用的技能可以标记一次。不标记信用评级、克苏鲁神话和属性。成长阶段每项标记掷一次 D100，大于当前技能或大于 95 时加 1D10。技能首次因成长达到 90 时获得 2D6 理智，最高 99 减克苏鲁神话。',
-  检定难度:
-    '常规、困难、极难分别比较完整值、二分之一和五分之一，均向下取整。01 为大成功，100 为大失败，目标值低于 50 时 96–100 均为大失败。奖励骰和惩罚骰互相抵消，共用个位，00 与个位 0 的组合算 100。',
-  伤害加值:
-    '按力量与体型之和计算。64 以下为 −2，65–84 为 −1，85–124 为 0，125–164 为 +1D4，165–204 为 +1D6。普通近战伤害计入 DB，枪械不加。体格用于战技等判定。',
-  近战对抗:
-    '主动攻击至少要常规成功。对方闪避时，攻击方必须取得更高成功等级。对方反击时，同级由主动攻击方获胜。反击即使极难成功也只造成常规伤害。战斗检定不可孤注一掷。',
-  极难伤害:
-    '主动攻击极难成功或大成功时，钝器造成最大伤害，含最大伤害加值。可穿刺武器再加掷一次武器伤害，不重复加 DB。霰弹枪不穿刺。护甲在伤害合计后扣除。',
-  枪械射击:
-    '依快速入门简表，已就绪枪械用于射击时行动顺序按敏捷加 50。距离不超过敏捷五分之一尺时获得一颗奖励骰。手枪一轮射击两三次，每发均加一颗惩罚骰。目标成功扑向掩体时再加一颗惩罚骰。霰弹枪在敏捷值尺内为 4D6，否则 2D6。精确射程、故障和弹药依具体武器与守秘人裁定。',
-}
 function show() {
-  const key = 'COC7/' + props.name
-  openKeyword(key, { key, title: props.name, summary: '克苏鲁的呼唤 · 第七版', content: notes[props.name] })
+  const entry=investigatorTerm(props.name)
+  openKeyword(entry.key,entry)
 }
 </script>
 <template>
-  <text class="coc-link" @tap.stop="show">{{ name }}</text>
+  <text class="coc-link" @tap.stop="show"><slot>{{ name }}</slot></text>
 </template>
 <style scoped>
 .coc-link {
-  color: #245747;
+  color: inherit;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
   cursor: pointer;

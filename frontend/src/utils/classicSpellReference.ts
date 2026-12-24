@@ -1,4 +1,4 @@
-import type { SpellOption } from '../api/types'
+import type { KeywordEntry, SpellOption } from '../api/types'
 import { bookTitle, books } from '../dnd5r/books'
 import descriptions from '../dnd5r/spellDescriptions.json'
 
@@ -18,4 +18,19 @@ export function classicSpellReference(spell?: Pick<SpellOption, 'name' | 'source
     summary: bookTitle(record.source),
     content: body,
   }
+}
+
+// Only generated spell headers carry this edition, source and rank tuple.
+// Other entries (including class abilities with the same name) stay intact.
+export function expandSpellKeyword(item: KeywordEntry) {
+  const header = item.content?.split('\n', 1)[0] || ''
+  const match = /^5E · ([\w-]+) · (戏法|[1-9] 环) · /.exec(header)
+  if (!match) return item
+  const reference = classicSpellReference({
+    name: item.key.replace(/（法术）$/, ''),
+    source: match[1],
+    level: parseInt(match[2]) || 0,
+  })
+  if (!reference) return item
+  return { ...item, content: header + '\n' + reference.content }
 }

@@ -29,8 +29,11 @@ function proofread(rules, spells, books) {
       .replaceAll('感知（察觉或求生）', '感知（察觉或生存）')
   }
   const adapted = new Set(books.paths.flatMap((p) => (p.levels[3] || []).map((n) => p.name + '/' + n)))
+  rules.专长.翠色魔法 = rules.专长.翠色魔法.replace('Benfits', 'Benefits')
   for (const [key, body] of Object.entries(rules.特性)) {
     let text = body
+      .replace(/([\u4e00-\u9fff])(Action Surge|Second Wind|Indomitable|Reckless Attack|Spirit Shield|Spirit Totem|Storm Aura|Arcane Deflection|Elemental Cleaver|Mighty Impel|Bottled Respite|Sacred Oath|Wizard Quill|Full Moon|New Moon|Crescent Moon|Extreme Heat|Extreme Cold)\b/g, '$1')
+      .replace(/^(.* · (\d+) 级\n)\2级[^\n]{1,16}特性\n/, '$1')
       .replaceAll('法术法术溯回之恩惠', '法术溯回之恩惠')
       .replaceAll('法术法术替换', '法术替换')
       .replaceAll('法术法术反制', '法术反制')
@@ -38,6 +41,7 @@ function proofread(rules, spells, books) {
       .replaceAll('若内你', '若你')
       .replaceAll('敏捷（特技）', '敏捷（体操）')
     if (key === '剑咏者/战歌训练') text = text.replace('特技、运动', '体操、运动')
+    if (key === '紫龙骑士(旗将)/振奋之潮') text = text.replace(' · 10 级\n', ' · 10 级、18 级\n')
     if (key === '野蛮人/原初学识') text = text.replace('特技，威吓，察觉，隐匿或求生', '体操、威吓、察觉、隐匿或生存')
     if (key.startsWith('集群守卫/')) text = text.replaceAll('集群牧者', '集群守卫')
     if (adapted.has(key)) {

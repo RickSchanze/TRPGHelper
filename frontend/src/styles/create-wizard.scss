@@ -1514,6 +1514,30 @@
   font-size: 18rpx;
 }
 
+.skill-grid.known-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 134px), 1fr));
+  gap: 8px;
+  .skill-chip {
+    min-width: 0;
+    padding: 6px 9px;
+    align-items: center;
+    justify-content: space-between;
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .known-name { font-size: 14px; font-weight: 600; }
+  .skill-chip .choice-details {
+    border: 0;
+    padding: 6px 2px;
+    font-size: 12px;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+  }
+}
+
 .skill-granted {
   border-color: #d8c6a5;
   background: #f3e7d4;

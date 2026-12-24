@@ -9,6 +9,16 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 # 2014 PHB, Elemental Evil Player's Companion, XGE (including errata) and TCE.
 # Store the same mechanics on every class list, keeping class-specific source tags.
 DESCRIPTIONS = {
+    "毕格比之手": "创造大型力场手掌。AC 20，生命上限与你相同，力量 26，敏捷 10。施法时和后续用附赠动作时，可令手掌移动至多 60 尺并选择一种效果。金刚拳对手掌 5 尺内的生物或物件作近战法术攻击，命中造成 4d8 力场伤害。飞击掌推开生物，擒拿掌可擒抱至多巨型的生物并以附赠动作挤压，造成 2d6 加施法属性调整值的钝击伤害。护身掌挡在你与选定的生物之间提供半身掩护。每升一环，拳击加 2d8，挤压加 2d6。",
+    "魔邓肯之剑": "剑形力场出现时，对剑刃 5 尺内的一个目标作近战法术攻击，命中造成 3d10 力场伤害。持续期间可用附赠动作将剑移动至多 20 尺至可见位置，再对相同或不同目标发动一次攻击。",
+    "风暴法球": "半径 20 尺的球内是困难地形。球出现时在内或在其中结束回合的生物做力量豁免，失败受 2d6 钝击伤害。可用附赠动作对距球心 60 尺内的一个生物作远程法术攻击，球内目标使攻击具有优势。命中受 4d6 闪电伤害。每升一环，两类伤害各增加 1d6。",
+    "众星冠冕": "生成七枚光点。以附赠动作消耗一枚，对 120 尺内的生物或物件作远程法术攻击，命中受 4d12 光耀伤害。未命中也消耗光点，用完即结束。至少四枚时提供 30 尺明亮光照及其外 30 尺微光，余一至三枚时只有 30 尺微光。每升一环多两枚。",
+    "光墙术": "光墙出现时身处其中的生物做体质豁免，失败受 4d8 光耀伤害并目盲，成功只受半伤。目盲者每个回合结束时可重试豁免。在墙内结束回合受 4d8 光耀伤害。你能用动作对墙壁 60 尺内可见生物作远程法术攻击，命中受 4d8 光耀伤害。每发射一次墙长减少 10 尺，减至零时结束。每升一环，伤害增加 1d8。",
+    "剑刃防护": "直到你下个回合结束，你对武器攻击造成的钝击、穿刺和挥砍伤害具有抗性。此戏法无需专注。",
+    "毒气喷涌": "选择 10 尺内一个你能看见的生物。目标进行体质豁免，失败受 1d12 毒素伤害。5、11、17 级各加 1d12。",
+    "颤栗之触": "对射程内一个生物作远程法术攻击。命中受 1d8 暗蚀伤害，且直到你下回合开始都无法恢复生命。若命中亡灵，它直到你下回合结束对你的攻击检定具有劣势。5、11、17 级各加 1d8。",
+    "灵体武器": "在射程内创造一把浮空武器，可立即对武器 5 尺内的生物作近战法术攻击。命中造成 1d8 加施法属性调整值的力场伤害。后续回合可用附赠动作将它移动至多 20 尺并再攻击一次。无需专注。每比二环高两环，伤害增加 1d8。",
+    "猎人印记": "用附赠动作标记一个可见生物。每次以武器攻击命中它时额外造成 1d6 伤害，寻找它的感知（察觉或生存）检定具有优势。它降至 0 生命值后可在后续自己的回合以附赠动作转移印记。三至四环专注至多 8 小时，五环及以上至多 24 小时。",
     "鸣雷破": "周围 5 尺内除你外的生物做体质豁免，失败受 1d6 雷鸣伤害。雷声在 100 尺内可闻。5、11、17 级时各增加 1d6。",
     "靡叶生华": "指定一点，半径 10 尺内由你选择的生物做体质豁免，失败受 2d6 暗蚀伤害，成功减半。非魔法植被枯萎。区域内一个指定生物可花费一颗未用的生命骰，恢复掷值加你的施法属性调整值点生命。每升一环伤害加 1d6，可花费的生命骰上限加一颗。",
     "龙息术": "触碰一个有嘴的自愿生物，选择强酸、寒冷、火焰、闪电或毒素。目标可用动作喷吐 15 尺锥形能量。区域内每个生物做敏捷豁免，失败受该类型的 3d6 伤害，成功减半。每升一环加 1d6。",
@@ -30,7 +40,6 @@ DESCRIPTIONS = {
     "箭如雨下": "向空中抛出一件非魔法武器或射出一发非魔法弹药，复制品覆盖 60 尺锥形区域。其中每个生物做敏捷豁免，失败受 3d8 伤害，成功减半。类型与武器或弹药相同。",
     "万箭齐发": "向空中抛出一件非魔法武器或射出一发非魔法弹药，复制品落入以射程内一点为中心、半径 40 尺、高 20 尺的柱形区域。其中每个生物做敏捷豁免，失败受 8d8 伤害，成功减半。类型与武器或弹药相同。",
     "迅捷箭袋": "持续期间每个自己的回合可用附赠动作，以使用此箭袋弹药的武器攻击两次。用去的弹药由相似的非魔法弹药补上。箭袋离手即结束，法术创造的弹药在法术结束时瓦解。施法本身也占用附赠动作。",
-    "猎人印记": "用附赠动作标记一个可见生物。每次以武器攻击命中它时额外造成 1d6 伤害，寻找它的感知（察觉或生存）检定具有优势。它降至 0 生命值后可在后续自己的回合以附赠动作转移印记。三至四环专注至多 8 小时，五环及以上至多 24 小时。",
     "轰雷剑": "用作法术材料的近战武器攻击 5 尺内一个生物。命中后，若目标在你下回合开始前自愿移动至少 5 尺，则受 1d8 雷鸣伤害并结束法术。5 级起命中另加 1d8 雷鸣伤害，移动伤害升至 2d8。11、17 级时两项各再加 1d8。",
     "翠炎剑": "用作法术材料的近战武器攻击 5 尺内一个生物。命中时可让火焰跳向目标 5 尺内你可见的另一生物，造成等同施法属性调整值的火焰伤害。5、11、17 级时，首次命中的额外火焰伤害和跳跃伤害各增加 1d8。",
     "剑刃爆发": "你周围 5 尺内所有其他生物各做敏捷豁免，失败受 1d6 力场伤害。5、11、17 级时各增加 1d6。",
@@ -44,6 +53,10 @@ DESCRIPTIONS = {
     "史尼洛雪球群": "指定施法距离内一点。其周围 5 尺半径球形区域内的每个生物做敏捷豁免，失败受 3d6 寒冷伤害，成功减半。每升一环加 1d6。",
     "治愈之魂": "生物在一回合内首次进入灵体空间或在那里开始回合时，若你能看见它，可让它恢复 1d6 生命值，无需动作。对构装和亡灵无效。总治疗次数为 1 加施法属性调整值，至少 2 次，用完后灵体消失。可用附赠动作将灵体移动至多 30 尺。每升一环每次治疗增加 1d6。",
 }
+
+for alias in ("吸血鬼之触", "汲血之触"):
+    DESCRIPTIONS[alias] = ("近战法术攻击命中造成 3d6 暗蚀伤害，你恢复等于所造成暗蚀伤害一半的生命值，向下取整。"
+                           "专注期间每个自己的回合可用动作再攻击一次。每升一环伤害加 1d6。")
 
 SUMMONS = {
     "野兽召唤术": "选择陆地、海洋或天空。陆地与海洋形态能协同作战，天空形态可飞掠。",
@@ -66,7 +79,8 @@ def reviewed_text(rows):
     for row in rows:
         if row[9] and len(row[9]) > len(by_name.get(row[2], "")):
             by_name[row[2]] = row[9]
-    return [DESCRIPTIONS.get(r[2]) or r[9] or by_name.get(r[2]) for r in rows]
+    return [(DESCRIPTIONS.get(r[2]) or r[9] or by_name.get(r[2]) or "")
+            .replace("[构装生物]生物", "[构装生物]") for r in rows]
 
 
 def audit(write=False):
@@ -76,8 +90,9 @@ def audit(write=False):
     terms = keyword_book.active
     used = {row[1] for f in DATA.glob("关键词.*.xlsx")
             for row in list(openpyxl.load_workbook(f, read_only=True).active.values)[1:]}
+    reviewed_keys = {"剑刃防护", "毒气喷涌", "颤栗之触", "灵体武器", "十字军披风", "魔邓肯之剑", "毕格比之手"}
     generated = {row[1].value: row for row in list(terms.rows)[1:]
-                 if str(row[5].value).startswith("5E · ")}
+                 if str(row[5].value).startswith("5E · ") or row[1].value in reviewed_keys}
     next_id = max(int(row[0]) for row in list(terms.values)[1:]) + 1
     entries, seen, metadata = {}, set(), {}
     changes = additions = updates = 0
@@ -85,6 +100,9 @@ def audit(write=False):
     for cells, revised in zip(list(tab.rows)[1:], reviewed):
         values = [cell.value for cell in cells]
         _, job, name, level, school, time, distance, components, duration, body, ritual, focus, source = values
+        if name == "十字军披风" and distance == "自身":
+            distance = cells[6].value = "自身（30 尺半径）"
+            changes += 1
         assert (job, name) not in seen, (job, name)
         seen.add((job, name))
         assert 0 <= level <= 9 and name and school and revised and time and distance and duration, name
@@ -102,6 +120,9 @@ def audit(write=False):
             entries[name] = head, components, body
     assert not (set(DESCRIPTIONS) - set(entries))
     for name, (head, components, body) in entries.items():
+        # The two unqualified names are also paladin Channel Divinity options.
+        if name in {"自然之怒", "神圣武器"}:
+            name += "（法术）"
         if name in used and name not in generated:
             continue
         summary = re.sub(r'[\[\]]', '', body.split("。")[0])

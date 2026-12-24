@@ -11,6 +11,8 @@ type Formula = {
   range: number
   melee?: boolean
   addMod?: boolean
+  perRank?: number
+  fromEffect?: boolean
   scaling?: 'beams' | 'fixed'
   note?: string
 }
@@ -49,6 +51,93 @@ export const spellAttacks: Record<string, Formula> = {
   冰刃: { rank: 1, dice: 1, sides: 10, type: '穿刺', range: 60, scaling: 'fixed' },
   灼热射线: { rank: 2, dice: 2, sides: 6, type: '火焰', range: 120, scaling: 'beams' },
   火焰刀: { rank: 2, dice: 3, sides: 6, type: '火焰', range: 5, melee: true, addMod: true },
+  吸血鬼之触: {
+    rank: 3,
+    dice: 3,
+    sides: 6,
+    type: '暗蚀',
+    range: 5,
+    melee: true,
+    note: '恢复实际造成暗蚀伤害的一半，向下取整。',
+  },
+  风暴法球: {
+    rank: 4,
+    dice: 4,
+    sides: 6,
+    type: '闪电',
+    range: 60,
+    fromEffect: true,
+    note: '从球心量起，目标在球内时可选优势。',
+  },
+  钢风斩: {
+    rank: 5,
+    dice: 6,
+    sides: 10,
+    type: '力场',
+    range: 30,
+    melee: true,
+    scaling: 'fixed',
+    note: '最多选择五个可见生物，逐一攻击。',
+  },
+  毕格比之手: {
+    rank: 5,
+    dice: 5,
+    sides: 8,
+    type: '力场',
+    range: 5,
+    melee: true,
+    perRank: 2,
+    note: '金刚拳，距离从手的位置量起。',
+  },
+  光墙术: {
+    rank: 5,
+    dice: 4,
+    sides: 8,
+    type: '光耀',
+    range: 60,
+    fromEffect: true,
+    note: '从墙壁量起，无论命中与否，墙均缩短 10 尺。',
+  },
+  魔邓肯之剑: {
+    rank: 7,
+    dice: 4,
+    sides: 12,
+    type: '力场',
+    range: 5,
+    melee: true,
+    addMod: true,
+    scaling: 'fixed',
+    note: '从剑刃量起。',
+  },
+  众星冠冕: {
+    rank: 7,
+    dice: 4,
+    sides: 12,
+    type: '光耀',
+    range: 120,
+    fromEffect: true,
+    scaling: 'fixed',
+    note: '每次射击消耗一个光点，无论是否命中。',
+  },
+  密斯特拉圣星: {
+    rank: 8,
+    dice: 4,
+    sides: 10,
+    type: '力场',
+    range: 120,
+    fromEffect: true,
+    addMod: true,
+    scaling: 'fixed',
+  },
+  灾厄之刃: {
+    rank: 9,
+    dice: 10,
+    sides: 6,
+    type: '力场',
+    range: 5,
+    melee: true,
+    note: '以裂隙为起点，分两次掷攻击。自然 18–20 重击。',
+  },
   灵体武器: {
     rank: 2,
     dice: 1,
@@ -80,7 +169,7 @@ export function spellStrike(name: string, level: number, rank?: number) {
   const s = spellAttacks[name]
   const tier = 1 + Number(level >= 5) + Number(level >= 11) + Number(level >= 17)
   const up = s.rank ? Math.max(0, Math.min(rank || s.rank, 9) - s.rank) : tier - 1
-  const dice = s.dice + (s.scaling ? 0 : up)
+  const dice = s.dice + (s.scaling ? 0 : up * (s.perRank ?? 1))
   const beams = s.scaling === 'beams' ? up + (name === '灼热射线' ? 3 : 1) : 1
   const note =
     name === '冰刃'

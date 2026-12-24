@@ -10,6 +10,7 @@
           :class="{ 'skill-chosen': row.chosen }" @tap="pickSkill(row.name)">
           <text>{{ row.name }}</text>
           <text class="skill-ability muted">{{ row.ability }}</text>
+          <button v-if="findKeyword(row.name)" class="choice-details" @tap.stop="openKeyword(row.name)">详情 ›</button>
         </view>
       </view>
       <view class="muted option-count">已选 {{ draft.selectedSkills.length }} / {{ skillPickCount }}</view>
@@ -19,9 +20,10 @@
     <view v-if="careerSwapSources.length" class="feature-block">
       <view class="bg-block-title">替换{{ careerSwapRule.label }}（可选）</view>
       <view class="skill-grid">
-        <view v-for="name in careerSwapSources" :key="name" class="skill-chip"
+        <view v-for="name in careerSwapSources" :key="name" class="skill-chip feature-option"
           :class="{ 'skill-chosen': careerSwapFrom === name }" @tap="pickCareerSwapFrom(name)">
-          {{ name }}
+          <text>{{ name }}</text>
+          <button class="choice-details" @tap.stop="showOldFeature(name)">详情 ›</button>
         </view>
       </view>
       <template v-if="careerSwapFrom">
@@ -55,11 +57,12 @@
 
     <view v-if="replaceableSpells.length" class="spell-block">
       <view class="bg-block-title">替换已知法术（可选）</view>
-      <view class="muted option-hint">先选一项旧法术，再选新法术。再次点旧法术可取消。</view>
-      <view class="skill-grid">
-        <view v-for="spell in replaceableSpells" :key="spell.name" class="skill-chip"
+      <view class="muted option-hint">点「详情」查看规则。点法术名选择换出，再点一次可取消。</view>
+      <view class="skill-grid known-grid">
+        <view v-for="spell in replaceableSpells" :key="spell.name" class="skill-chip feature-option"
           :class="{ 'skill-chosen': replacementFrom === spell.name }" @tap="pickReplacementFrom(spell.name)">
-          {{ spell.name }} · {{ spellLevelLabel(spell.level) }}
+          <view><view class="known-name">{{ spell.name }}</view><view>{{ spellLevelLabel(spell.level) }}</view></view>
+          <button class="choice-details" :aria-label="'查看' + spell.name + '详情'" @tap.stop="showKnown(spell)">详情 ›</button>
         </view>
       </view>
       <template v-if="replacementFrom && replacementRows.length">
@@ -94,10 +97,11 @@
           <view v-if="wizardLimit" class="wizard-preparation">
             <view class="bg-section-title">从法术书准备 · {{ draft.wizardPrepared.length }} / {{ wizardLimit }}</view>
             <view class="muted option-hint">智力调整值 + 法师等级，至少 1 个。长休后可更换。书中的仪式法术无需准备也能以仪式施放。</view>
-            <view class="skill-grid">
+            <view class="skill-grid known-grid">
               <view v-for="name in draft.selectedSpells" :key="name" class="skill-chip"
                 :class="{ 'skill-chosen': draft.wizardPrepared.includes(name) }" @tap="toggleWizardPrepared(name)">
-                {{ name }}
+                <text>{{ name }}</text>
+                <button class="choice-details" @tap.stop="showKnown({name})">详情 ›</button>
               </view>
             </view>
           </view>
@@ -123,18 +127,19 @@
 import { computed, inject } from 'vue'
 import type { SpellOption } from '../../../api/types'
 import { spellLevelLabel } from '../../../utils/spellProgression'
-import { findKeyword, openKeyword } from '../../../stores/keywords'
+import { findKeyword, findSpellKeyword, openKeyword } from '../../../stores/keywords'
 import type { ChoiceOption } from '../../../utils/careerChoices'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 import SpellList from './SpellList.vue'
 import SpellChoiceCard from './SpellChoiceCard.vue'
+import { inspectClassicSpell } from '../../../utils/inspectClassicSpell'
 
 const wizard = inject<Record<string, any>>('createWizard')
 if (!wizard) throw new Error('createWizard 上下文缺失')
 
 const {
   spellAward, awardRows, bonusPicks, pickAward,
-  canReplaceSpell, replaceableSpells, replacementRows, replacementFrom, replacementTo,
+  canReplaceSpell, replaceableSpells, spellCatalog, bonusCatalog, replacementRows, replacementFrom, replacementTo,
   pickReplacementFrom, pickReplacementTo, ensureSkillsData, featureCatalogClass,
   cantripLimit, cantripRows, currentStep, draft, featureGroups, isUpgrade,
   loadSpells, pickFeature, pickSkill, pickSpell, skillCatalog, skillHintText, skillPickCount,
@@ -165,6 +170,17 @@ function groupByLevel(rows: (SpellOption & { chosen: boolean })[]) {
   return Array.from(groups, ([level, spells]) => ({ level, spells })).sort((a, b) => a.level - b.level)
 }
 
+function showKnown(spell: {name: string; level?: number}) {
+  const match = (s: SpellOption) => s.name === spell.name && (spell.level == null || s.level === spell.level)
+  const info = spellCatalog.value.find(match) ?? bonusCatalog.value.find(match)
+  if (info) inspectClassicSpell(info, draft.value.className)
+  else openKeyword(findSpellKeyword(spell.name)?.key || spell.name)
+}
+function showOldFeature(name: string) {
+  const option = careerSwapRule.value?.options?.find((o: ChoiceOption) => o.name === name)
+  if (option) showFeature(option)
+  else openKeyword(name)
+}
 function showFeature(option: ChoiceOption): void {
   if (option.description) {
     openKeyword('职业特性 · ' + option.name, { key: option.name, title: option.name, content: option.description, summary: '' })

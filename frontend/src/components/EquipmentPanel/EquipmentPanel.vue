@@ -25,6 +25,7 @@
             <QuantityLabel :label="tile.entry.item.name" :quantity="tile.entry.count" />
           </button>
           <QuantityLabel v-else class="equipment-name" :label="tile.entry?.item.name || '空'" :quantity="tile.entry?.count" />
+          <button v-if="tile.entry?.weapon" class="control" @tap.stop="weaponInfo(tile.entry)">详情 ›</button>
           <view v-if="tile.entry?.summary && !draft" class="help">{{ tile.entry.summary }}</view>
           <view v-if="draft && tile.entry && (tile.entry.weapon || tile.entry.armor)" class="tools">
             <button v-if="tile.slot" class="control" :disabled="busy" @tap.stop="move(tile.entry.index, '')">卸下</button>
@@ -47,7 +48,7 @@ import { classicDefense, changeSlot } from '../../utils/classicLoadout'
 import { preferredWeaponAbility, weaponAbilityModifier, weaponAttack, weaponUses } from '../../utils/weaponAttack'
 import { signedBonus } from '../../utils/combatRoll'
 import { findKeyword, openKeyword } from '../../stores/keywords'
-import { armorDetails, equipmentArmor, equipmentSlot, equipmentSlots, equipmentWeapon, type Weapon } from '../../utils/dndEquipment'
+import { armorDetails, equipmentArmor, equipmentSlot, equipmentSlots, equipmentWeapon, weaponKeyword, type Weapon } from '../../utils/dndEquipment'
 import QuantityLabel from '../QuantityLabel/QuantityLabel.vue'
 
 const props = defineProps<{ items: SheetEquipmentItem[]; card?: CharacterDetail; catalog?: EquipmentResponse }>()
@@ -126,11 +127,16 @@ const groups = computed<{ label: string; tiles: EquipmentTile[] }[]>(() => {
   ]
 })
 
+function weaponInfo(entry:EquipmentEntry) {
+  if(!entry.weapon)return
+  const key='5E/武器/'+entry.item.name
+  openKeyword(key,weaponKeyword(entry.weapon,key,entry.item.name))
+}
 function inspect(entry?: EquipmentEntry): void {
   if (!entry?.clickable) return
   const { item, armor, index, weapon } = entry
   if (weapon) {
-    if (draft.value) return
+    if (draft.value) return weaponInfo(entry)
     emit('attack', item, weapon)
     return
   }

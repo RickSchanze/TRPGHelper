@@ -1,7 +1,10 @@
 import { reactive } from 'vue'
 import { request } from '../api/http'
 import type { KeywordEntry } from '../api/types'
-import { equipmentKeyword } from '../utils/dndEquipment'
+import { equipmentKeyword, equipmentTerms } from '../utils/dndEquipment'
+import { careerChoices } from '../utils/careerChoices'
+import { feats } from '../utils/feats'
+import { expandSpellKeyword } from '../utils/classicSpellReference'
 
 /**
  * 关键词词条缓存 + 弹窗栈。
@@ -75,7 +78,7 @@ export function ensureKeywords(force = false): Promise<void> {
       for (const item of list ?? []) {
         const key = normalizeKey(item?.key)
         if (key) {
-          map[key] = item
+          map[key] = expandSpellKeyword(item)
         }
       }
 
@@ -142,9 +145,22 @@ const legacyKeywordNames: Record<string, string> = {
   '黯蚀伤害': '暗蚀伤害',
 }
 
+const classicFeatures = new Map<string,KeywordEntry>()
+for (const group of careerChoices) {
+  for (const option of group.options ?? []) {
+    if (option.description) classicFeatures.set(option.name,{key:option.name,title:option.name,summary:'5E · '+group.label,content:option.description})
+  }
+}
+for(const f of feats) classicFeatures.set(f.name,{key:f.name,title:f.name,summary:'5E · 专长',content:f.description})
+export const classicNames=()=>[...new Set([...Object.values(keywordState.map).map(k=>k.key),...classicFeatures.keys(),...equipmentTerms])]
 export function findKeyword(key?: string | null): KeywordEntry | null {
   const name = normalizeKey(key)
-  return keywordState.map[name] ?? keywordState.map[legacyKeywordNames[name]] ?? equipmentKeyword(name) ?? null
+  const stored = keywordState.map[name] ?? keywordState.map[legacyKeywordNames[name]]
+  return stored ?? equipmentKeyword(key?.trim() ?? '') ?? classicFeatures.get(name) ?? null
+}
+
+export function findSpellKeyword(name: string) {
+  return findKeyword(name + '（法术）') ?? findKeyword(name)
 }
 
 /* ---------------- 弹窗栈 ---------------- */
