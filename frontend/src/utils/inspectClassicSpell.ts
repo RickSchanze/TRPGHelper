@@ -3,7 +3,6 @@ import { findSpellKeyword, openKeyword } from '../stores/keywords'
 import { formatRuleCopy, ritualForClass, spellDescription } from './format'
 import { spellLevelLabel } from './spellProgression'
 import { classicSpellReference } from './classicSpellReference'
-import { editionNote } from './editionNotes'
 
 export function classicSpellMeta(spell: SpellOption, caster?: string) {
   return [
@@ -30,7 +29,6 @@ export function inspectClassicSpell(spell: SpellOption, caster?: string) {
       !ref && spell.components ? '施法成分　' + spell.components : '',
       spell.duration ? '持续时间　' + spell.duration : '',
       ref?.content || spellDescription(spell.description || findSpellKeyword(spell.name)?.content),
-      editionNote(spell.name, false),
     ]
       .filter(Boolean)
       .join('\n'),

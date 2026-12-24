@@ -90,7 +90,7 @@ async function apply() {
       {{ opened ? '▴' : '▾' }}
     </button>
     <view v-if="opened" class="cost-body">
-      <view v-if="note" class="compare">{{ note }}</view>
+      <view v-if="note" class="spell-reminder">{{ note }}</view>
       <view>{{ facts.time }} · {{ facts.duration }}</view>
       <view v-if="completed" class="paid">
         已记录 · {{ completed }}
@@ -211,8 +211,7 @@ async function apply() {
 .paid {
   color: #235345;
 }
-.compare {
-  white-space: pre-line;
+.spell-reminder {
   color: #533b28;
   background: #f8f3e9;
   padding: 9px;

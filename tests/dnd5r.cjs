@@ -45,6 +45,19 @@ new Function('module', bundle.outputFiles[0].text)(compiled)
 const rules = compiled.exports
 const { build, newHero, classes, backgrounds, races, keys, methods, resetScores } = rules
 {
+  for (const spell of rules.spellList) {
+    const info = rules.guide(spell.name, '法术')
+    assert.doesNotMatch(info.summary + '\n' + info.content, /5E|对照/, spell.name)
+    for (const revised of [false, true]) {
+      assert.doesNotMatch(rules.editionNote(spell.name, revised), /5[ER]|对照/, spell.name)
+    }
+  }
+  assert.match(rules.editionNote('颤栗之触', false), /远程.*1d8/)
+  assert.match(rules.editionNote('颤栗之触', true), /近战.*1d10/)
+  assert.doesNotMatch(rules.guide('疗伤术', '法术').content, /1d8/)
+  assert.match(rules.guide('疗伤术', '法术').content, /2d8/)
+}
+{
   const cantrip = { name: '火焰箭', level: 0 }
   const low = { name: '侦测魔法', level: 1 }
   const high = { name: '流星爆', level: 9 }

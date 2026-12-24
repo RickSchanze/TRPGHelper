@@ -1,5 +1,5 @@
-// Each pair is independent. The active edition always comes first in the UI.
-const differences: Record<string, [string, string]> = {
+// 仅用于施法时的简短提示。详情正文由对应版本的法术资料提供。
+const reminders: Record<string, [classic: string, revised: string]> = {
   剑刃防护: ['无需专注，至下回合结束抵抗武器攻击的钝击、穿刺、挥砍伤害', '专注至多 1 分钟，针对你的攻击检定减 1d4'],
   克敌先击: ['专注至多 1 轮，下个回合对目标首次攻击有优势', '立即用武器攻击，可改用施法属性，随等级增加光耀伤害'],
   颤栗之触: ['120 尺远程法术攻击，基础 1d8', '触及距离的近战法术攻击，基础 1d10'],
@@ -32,9 +32,7 @@ const differences: Record<string, [string, string]> = {
   邪魔召唤术: ['材料是装有类人生物血液的红宝石瓶', '材料是一小瓶价值至少 600 金币的血'],
 }
 export function editionNote(name: string, revised: boolean) {
-  const pair = differences[name]
+  const pair = reminders[name]
   if (!Array.isArray(pair)) return ''
-  return revised
-    ? '5R · ' + pair[1] + '。\n5E 对照 · ' + pair[0] + '。'
-    : '5E · ' + pair[0] + '。\n5R 对照 · ' + pair[1] + '。'
+  return pair[revised ? 1 : 0] + '。'
 }

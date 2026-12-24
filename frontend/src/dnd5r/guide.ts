@@ -12,7 +12,6 @@ import { speciesGuide, speciesTraits } from './speciesGuide'
 import { featUses, everydayChoices } from './choiceGuide'
 import { spellUses } from './spellUses'
 import spellDescriptions from './spellDescriptions.json'
-import { editionNote } from '../utils/editionNotes'
 import data from './guideData.json'
 import { baseName } from './loadout'
 import { reference, choiceDetails, lineageDetails, termDetails, alignmentExamples, optionSources, equipmentNotes } from './reference'
@@ -112,7 +111,7 @@ function entry(kind: string, name: string, brief: string, meta = '', body = '', 
   return {
     key: '5R/' + kind + '/' + name,
     title: name,
-    summary: ['5R', ...kind.split('/'), source && bookTitle(source), adapted && '旧版子职按 5R 成长表获得'].filter(Boolean).join(' · '),
+    summary: ['5R', ...kind.split('/'), source && bookTitle(source), adapted && '按 5R 子职成长表获得'].filter(Boolean).join(' · '),
     content: kind === '法术' ? body : lines(brief, kind === '职业' ? '' : meta, body),
     brief,
     meta,
@@ -322,8 +321,7 @@ for (const s of [...spellList].sort(compareSpells)) {
         save ? '豁免　' + save : '',
         s.classes.length ? '职业　' + s.classes.join('、') : '',
         '【效果】',
-        description.slice(split + 2),
-        editionNote(s.name, true)
+        description.slice(split + 2)
       )
     )
   )
