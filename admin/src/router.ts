@@ -15,6 +15,7 @@ export const router = createRouter({
       component: AdminLayout,
       redirect: '/overview',
       children: [
+        { path: 'characters', name: 'characters', component: () => import('./views/CharactersView.vue') },
         { path: 'overview', name: 'overview', component: OverviewView },
         { path: 'creation-flow', name: 'creation-flow', component: CreationFlowView },
         { path: 'keywords', name: 'keywords', component: KeywordsView },

@@ -33,6 +33,8 @@ public static class AdminEndpoints
             .WithTags("Admin")
             .RequireAuthorization(PolicyName);
 
+        group.MapAdminCharacters();
+
         group.MapGet("/overview", GetOverviewAsync)
             .WithName("AdminOverview")
             .WithSummary("管理台概览：系统 / 素材 / 用户 / 卡数量");

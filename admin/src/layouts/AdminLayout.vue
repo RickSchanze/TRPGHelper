@@ -9,6 +9,7 @@ const user = computed(() => getStoredUser())
 
 const pageTitles: Record<string, string> = {
   overview: '概览',
+  characters: '角色卡管理',
   'creation-flow': '车卡流程',
   keywords: '关键词',
 }
@@ -34,6 +35,7 @@ function logout(): void {
 
       <el-menu :default-active="route.path" router class="admin-menu">
         <el-menu-item index="/overview">概览</el-menu-item>
+        <el-menu-item index="/characters">角色卡管理</el-menu-item>
         <el-menu-item index="/creation-flow">车卡流程</el-menu-item>
         <el-menu-item index="/keywords">关键词</el-menu-item>
       </el-menu>
