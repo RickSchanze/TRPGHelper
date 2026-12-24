@@ -1,5 +1,6 @@
 import { classes, backgrounds, races, labels, skillKeys } from './rules'
-import { books, bookOf, bookTitle, spellList } from './books'
+import { compareSpells, orderSpellEntries } from '../utils/spellOrder'
+import { books, bookOf, bookTitle, compareSpellNames, spellList, spellsByName } from './books'
 import { careers, ranks } from './combat'
 import { originHint, pathHint, jobHint } from './guidance'
 import { portrait } from './portraits'
@@ -94,10 +95,13 @@ const schools: Record<string, string> = {
 }
 const stats = (keys: string[]) => keys.map((k) => labels[k]).join('、')
 const lines = (...items: string[]) => items.filter(Boolean).join('\n')
-const levels = (list: Record<number, string[]>) =>
-  Object.entries(list)
-    .map(([level, names]) => level + ' 级　' + names.join('、'))
-    .join('\n')
+const levels = (list: Record<number, string[]>, spells = false) => {
+  const entries = Object.entries(list)
+  if (spells) entries.sort(([a], [b]) => Number(b) - Number(a))
+  return entries.map(([level, names]) =>
+    level + ' 级　' + (spells ? [...names].sort(compareSpellNames) : names).join('、')
+  ).join('\n')
+}
 function entry(kind: string, name: string, brief: string, meta = '', body = '', imageUrl = '') {
   const [category, owner] = kind.split('/')
   const source = category === '特性' && owner ? bookOf('子职',owner) || bookOf('职业',owner)
@@ -201,7 +205,7 @@ for (const job of classes) {
         pathHint[name],
         job.name + ' · 3 级',
         lines(reference.子职[name], '【子职成长】', levels(p.levels),
-          ...Object.entries(p.grants).map(([key, list]) => (key === 'default' ? '子职法术' : key) + '\n' + levels(list)),
+          ...Object.entries(p.grants).map(([key, list]) => (key === 'default' ? '子职法术' : key) + '\n' + levels(list, true)),
           ...Object.entries(p.levels).map(([level, names]) => '\n' + level + ' 级特性\n' + featureSections(name, names))),
         portrait(name)
       )
@@ -293,7 +297,7 @@ for (const b of backgrounds)
     reference.背景[b.name],
     '【专长效果】', byKind.get('5R/专长/' + b.feat)?.content || ''
   )))
-for (const s of spellList) {
+for (const s of [...spellList].sort(compareSpells)) {
   const [time, range, duration, save, ritual] = data.details[s.name as keyof typeof data.details]
   const casting = [time, range, typeof duration === 'string' && duration.includes('专注') && '专注', ritual && '仪式']
     .filter(Boolean)
@@ -307,7 +311,7 @@ for (const s of spellList) {
       '法术',
       s.name,
       use || casting,
-      [ranks[s.level], schools[s.school], use && casting].filter(Boolean).join(' · '),
+      [ranks[s.level], schools[s.school], use && casting, bookTitle(bookOf('法术', s.name))].filter(Boolean).join(' · '),
       lines(
         '类型　' + ranks[s.level] + ' · ' + schools[s.school] + '系',
         '资源　' + resources,
@@ -360,6 +364,23 @@ export function guide(name: string, kind = '') {
           : kind
   return byKind.get('5R/' + category + '/' + name) || byName.get(name)
 }
+type ChoiceGroup = { title: string; options: string[]; selected: string[] }
+
+export function isSpellGroup(group: ChoiceGroup) {
+  return group.options.length > 0 && group.options.every(name => guide(name, group.title)?.key.startsWith('5R/法术/'))
+}
+
+// 按每个选项组可选的最高环位排列。同环保留流程顺序，例如先抄录再准备。
+export function orderedSpellGroups<T extends ChoiceGroup>(groups: T[], review = false) {
+  return orderSpellEntries(groups, group => {
+    if (!group.options.length && group.title === '已准备') return { level: 1, name: '' }
+    if (!group.title.startsWith('替换旧') && !isSpellGroup(group)) return
+    const names = review ? group.selected : group.options
+    const level = Math.max(...names.map(name => spellsByName.get(name)?.level ?? -1))
+    return { level, name: '' }
+  })
+}
+
 // Match the longest name at each position. Keep short ambiguous words out of running prose.
 const starts = new Map<string, string[]>()
 const contextual = new Set<string>()

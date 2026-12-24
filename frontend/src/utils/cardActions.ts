@@ -3,6 +3,7 @@ import type { CharacterDetail, SheetSpell, SpellOption } from '../api/types'
 import { splitCareerPicks } from './careerChoices'
 import { dualWieldEligible, equipmentWeapon } from './dndEquipment'
 import { readFeats } from './feats'
+import { compareSpells } from './spellOrder'
 import { spellLevelLabel } from './spellProgression'
 
 type Timing = 'action' | 'movement' | 'bonus' | 'reaction'
@@ -207,7 +208,7 @@ export function cardActionGroups(card: CharacterDetail, catalog: SpellOption[]) 
   const spellMetadata = new Map(catalog.map(spell => [spell.name, spell]))
   let hasActionSpell = false
   const listedSpells = new Set<string>()
-  for (const known of card.sheet.spells ?? []) {
+  for (const known of [...(card.sheet.spells ?? [])].sort(compareSpells)) {
     const spell = spellMetadata.get(catalogSpellName(known.name))
     if (!spell || listedSpells.has(spell.name)) continue
     if (className === '法师' && isBookSpell(known) && !isPrepared(card, known)) continue

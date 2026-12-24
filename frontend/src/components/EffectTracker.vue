@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compareNames } from '../utils/spellOrder'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import {
@@ -25,7 +26,9 @@ const busy = ref(false),
 const message = ref(''),
   damage = ref('')
 const modern = computed(() => props.card.systemCode === 'dnd5r')
-const active = computed(() => activeEffects(props.card).map((e) => ({ ...e, next: followUp(props.card, e) })))
+const active = computed(() => activeEffects(props.card)
+  .sort((a, b) => b.rank - a.rank || compareNames(a.name, b.name))
+  .map((e) => ({ ...e, next: followUp(props.card, e) })))
 const innate = computed(() => (modern.value ? pools(props.card).find((p) => p.key === 'innate') : undefined))
 const canStart = computed(() => innate.value && !active.value.some((e) => e.name === '先天术法'))
 const meditated = ref(false)

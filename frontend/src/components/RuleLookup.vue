@@ -4,14 +4,16 @@ import { classicNames, ensureKeywords, findKeyword, findSpellKeyword, openKeywor
 import { guide, revisedTerms } from '../dnd5r/guide'
 import { notes, investigatorTerm } from '../coc7/terms'
 import type { KeywordEntry, SheetSpell } from '../api/types'
+import { orderClassicTerms } from '../utils/classicSpellReference'
 import { catalogSpellName } from '../utils/cardActions'
+import { compareSpells } from '../utils/spellOrder'
 import { spellLevelLabel } from '../utils/spellProgression'
 const props = defineProps<{ system: string; known?: SheetSpell[] }>()
 const spellbook = ref(false)
 const knownSpells = computed(() =>
   (props.known || [])
     .filter((s) => [s.name, s.note, spellLevelLabel(s.level)].join(' ').includes(query.value.trim()))
-    .sort((a, b) => a.level - b.level)
+    .sort(compareSpells)
 )
 function inspectKnown(spell: SheetSpell) {
   const name = modern.value ? spell.name : catalogSpellName(spell.name)
@@ -28,9 +30,9 @@ const list = computed(() => {
   if (!opened.value) return []
   if (modern.value) return revisedTerms()
   if (coc.value) return Object.keys(notes).map(investigatorTerm)
-  return classicNames()
+  return orderClassicTerms(classicNames()
     .map((name) => findKeyword(name))
-    .filter((x): x is KeywordEntry => !!x)
+    .filter((x): x is KeywordEntry => !!x))
 })
 const hits = computed(() => {
   const key = query.value.trim().toLowerCase()

@@ -21,7 +21,7 @@
         </view>
         <view v-else class="muted">花费 8 小时学习，可更换精通法术。各选一个一环和二环法术，准备后可按原环阶随意施放。</view>
         <template v-if="mode !== 'browse'">
-          <view class="picked">{{ picks.join('、') || '尚未选择' }}</view>
+          <view class="picked">{{ sortedPicks.join('、') || '尚未选择' }}</view>
           <view class="book-actions">
             <button :disabled="saving" @tap="mode = ''">取消</button>
             <button class="active" :disabled="saving || !valid" @tap="save">{{ saveLabel }}</button>
@@ -43,6 +43,7 @@
 import { computed, ref } from 'vue'
 import { request } from '../../api/http'
 import type { CharacterDetail, SpellOption } from '../../api/types'
+import { compareSpells, sortedSpellNames, spellRanks } from '../../utils/spellOrder'
 import { spellLevelLabel, spellSlotsForClass } from '../../utils/spellProgression'
 import { isBookSpell, isSignature, preparationLimit, preparedNote, transcriptionCost } from '../../utils/wizardSpells'
 import SpellList from '../create/steps/SpellList.vue'
@@ -65,7 +66,7 @@ const failed = ref(false)
 const saving = ref(false)
 const spells = computed(() => props.card.sheet.spells ?? [])
 const book = computed(() => spells.value.filter(isBookSpell))
-const signatures = computed(() => book.value.filter(s => isSignature(props.card, s)).map(s => s.name))
+const signatures = computed(() => book.value.filter(s => isSignature(props.card, s)).sort(compareSpells).map(s => s.name))
 const ordinary = computed(() => book.value.filter(s => !isSignature(props.card, s)))
 const prepared = computed(() => ordinary.value.filter(s => s.note === preparedNote).map(s => s.name))
 const preparedCount = computed(() => prepared.value.length)
@@ -75,10 +76,10 @@ const limit = computed(() => {
 })
 const maxRank = computed(() => spellSlotsForClass('wizard', '', props.card.level).length)
 const ranks = computed(() => {
-  if (mode.value === 'browse') return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-  if (mode.value === 'mastery') return [1, 2]
-  if (mode.value === 'prepare') return [...new Set(ordinary.value.map(s => s.level))].sort((a, b) => a - b)
-  return Array.from({ length: maxRank.value }, (_, i) => i + 1)
+  if (mode.value === 'browse') return spellRanks(9, true)
+  if (mode.value === 'mastery') return spellRanks(2)
+  if (mode.value === 'prepare') return [...new Set(ordinary.value.map(s => s.level))].sort((a, b) => b - a)
+  return spellRanks(maxRank.value)
 })
 const rows = computed(() => {
   const names = new Set(book.value.map(s => s.name))
@@ -90,6 +91,7 @@ const rows = computed(() => {
     return names.has(s.name) && !signatures.value.includes(s.name)
   }).map(s => ({ ...s, chosen: marked.has(s.name) }))
 })
+const sortedPicks = computed(() => sortedSpellNames(picks.value, catalog.value))
 const selected = computed(() => catalog.value.filter(s => picks.value.includes(s.name)))
 const cost = computed(() => transcriptionCost(props.card.subclassName, selected.value))
 const minutes = computed(() => selected.value.reduce((sum, s) => sum + s.level, 0))

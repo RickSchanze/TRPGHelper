@@ -204,11 +204,11 @@
               <template v-else>
                 <view class="muted">{{ preparationHint(plan.spells, card.className) }}</view>
                 <view v-if="grants.length" class="muted">{{ isDruid ? '结社法术' : wisdomCaster ? '领域赠予' : '誓言法术' }} · 始终可用，不占名额
-                  <view v-for="spell in grants" :key="spell.name">{{ oathDisplayName(spell.name) }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</view>
+                  <view v-for="spell in sortedGrants" :key="spell.name">{{ oathDisplayName(spell.name) }}{{ ritualNames.has(spell.name) ? ' · 仪式' : '' }}</view>
                 </view>
                 <button v-if="!editing" class="spell-button" @tap="beginPreparation">长休后重新准备</button>
                 <view v-else class="preparation">
-                  <view>已准备 {{ picks.length }} / {{ plan.spells }} · {{ picks.join('、') }}</view>
+                  <view>已准备 {{ picks.length }} / {{ plan.spells }} · {{ sortedPicks.join('、') }}</view>
                   <button class="rank-button" :disabled="saving" @tap="editing = false">取消</button>
                   <button class="rank-button active" :disabled="saving || picks.length !== plan.spells"
                     @tap="savePreparation">保存准备法术</button>
@@ -348,6 +348,7 @@ import { formatDateTime } from '../../utils/format'
 import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
 import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
 import { spellLevelLabel, spellProgression } from '../../utils/spellProgression'
+import { groupSpells, orderSpellEntries, sortedSpellNames, spellRanks } from '../../utils/spellOrder'
 import AppHeader from '../../components/AppHeader/AppHeader.vue'
 import CardResourcePanel from '../../components/CardResourcePanel/CardResourcePanel.vue'
 import EquipmentPanel from '../../components/EquipmentPanel/EquipmentPanel.vue'
@@ -463,9 +464,11 @@ const plan = computed(() => {
     isDruid.value ? 2 : wisdomCaster.value ? 3 : 0, Math.floor((score - 10) / 2))
 })
 const grants = computed(() => preparesFromList.value ? grantedSpells(card.value?.className, card.value?.subclassName, card.value?.level ?? 0, card.value?.sheet.featureChoices?.circleLand) : [])
+const sortedGrants = computed(() => groupSpells(grants.value, oathDisplayName).flatMap(g => g.spells))
+const sortedPicks = computed(() => sortedSpellNames(picks.value, catalog.value))
 const ranks = computed(() => editing.value
-  ? Array.from({ length: plan.value.maxLevel }, (_, i) => i + 1)
-  : preparesFromList.value && !wisdomCaster.value ? [1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+  ? spellRanks(plan.value.maxLevel)
+  : preparesFromList.value && !wisdomCaster.value ? spellRanks(5) : spellRanks(9, true))
 const rankLabel = (rank: number) => spellLevelLabel(rank).replace('法术', '')
 const choices = computed(() => catalog.value.filter(spell => spell.level > 0 && spell.level <= plan.value.maxLevel &&
   !grants.value.some(oath => oath.name === spell.name)))
@@ -478,7 +481,7 @@ const catalogRows = computed(() => {
 function toggleCatalog(): void {
   if (saving.value) return
   editing.value = false
-  catalogRank.value = preparesFromList.value ? 1 : 0
+  catalogRank.value = ranks.value[0]
   catalogOpen.value = !catalogOpen.value
   if (catalogOpen.value && !catalog.value.length) void loadCatalog()
 }
@@ -499,8 +502,8 @@ async function loadCatalog(): Promise<void> {
 function beginPreparation(): void {
   const current = new Set(card.value?.sheet.spells?.filter(isPreparedPick).map(spell => spell.name))
   picks.value = choices.value.filter(spell => current.has(spell.name)).map(spell => spell.name)
-  catalogRank.value = 1
   editing.value = true
+  catalogRank.value = ranks.value[0]
 }
 
 function togglePreparation(name: string): void {
@@ -543,7 +546,9 @@ async function savePreparation(): Promise<void> {
 const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
 const preparedJobs=computed(()=>!shared.value && card.value?.systemCode==='dnd5r'?tracks(card.value).filter(t=>['法师','牧师','德鲁伊','游侠','圣武士','奇械师'].includes(t.name)):[])
 const canTrack=computed(()=>!shared.value && !!careers[card.value?.className||''] && (card.value?.sheet.combat.hitPoints||0)>0)
-const resources = computed(() => card.value ? cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')) : [])
+const resources = computed(() => card.value
+  ? orderSpellEntries(cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')), row => row.spell)
+  : [])
 const otherItems = computed(() => {
   const counts = new Map<string, number>()
   for (const name of card.value?.sheet.items ?? []) counts.set(name, (counts.get(name) ?? 0) + 1)
@@ -643,25 +648,8 @@ const ritualCount = computed(() => card.value?.systemCode === 'dnd5r'
   ? new Set(card.value.sheet.spells?.filter((s) => isRitual(s.name)).map((s) => s.name)).size : 0)
 const spellGroups = computed(() => {
   const spells = card.value?.sheet.spells ?? []
-  if (!spells.length) {
-    return []
-  }
-
-  const groups = new Map<number, SheetSpell[]>()
-  for (const spell of spells) {
-    if (ritualCount.value && ritualOnly.value && !isRitual(spell.name)) continue
-    const list = groups.get(spell.level) ?? []
-    list.push(spell)
-    groups.set(spell.level, list)
-  }
-
-  return [...groups.entries()]
-    .sort((a, b) => a[0] - b[0])
-    .map(([level, items]) => ({
-      label: spellLevelLabel(level),
-      // 保留卡上的原有顺序
-      spells: items,
-    }))
+  const visible = ritualCount.value && ritualOnly.value ? spells.filter(s => isRitual(s.name)) : spells
+  return groupSpells(visible, preparesFromList.value ? oathDisplayName : undefined).map(({ level, spells }) => ({ label: spellLevelLabel(level), spells }))
 })
 
 const savedFeats = computed(() => readFeats(card.value?.sheet.featureChoices))

@@ -162,6 +162,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import { orderSpellEntries } from '../utils/spellOrder'
 import RuleText from './RuleText.vue'
 import { computed, ref, watch } from 'vue'
 import EffectTracker from '../components/EffectTracker.vue'
@@ -177,7 +178,7 @@ import { pools, recover, changeHp, modifier, type Pool, type State } from './com
 import { recoveryActions, recoverSlots, startCombat } from './recovery'
 const props = defineProps<{ card: CharacterDetail }>()
 const emit = defineEmits<{ (e: 'saved', card: CharacterDetail): void }>()
-const rows = computed(() => pools(props.card))
+const rows = computed(() => orderSpellEntries(pools(props.card), row => row.spell))
 const find = (key: string) => rows.value.find((x) => x.key === key)!
 const hp = computed(() => find('hp'))
 const temp = computed(() => find('temp'))

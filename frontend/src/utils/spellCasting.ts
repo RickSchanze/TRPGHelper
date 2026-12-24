@@ -238,7 +238,7 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
   const pact = known.level > 0 && !origin.fixed && origin.casterId === 'warlock' && maxSlot >= known.level
   const baseSlot = pact ? maxSlot : known.level
   const canUpcast = known.level > 0 && !origin.fixed && !pact && maxSlot > known.level
-  const slots = canUpcast ? Array.from({ length: maxSlot - known.level + 1 }, (_, index) => known.level + index) : [baseSlot]
+  const slots = canUpcast ? Array.from({ length: maxSlot - known.level + 1 }, (_, index) => maxSlot - index) : [baseSlot]
   const slot = selectedSlot !== undefined && slots.includes(selectedSlot) ? selectedSlot : baseSlot
 
   const effect = wounded && known.name === '亡者丧钟' && rule?.dice

@@ -4,21 +4,12 @@
     <view v-if="hint" class="muted option-hint">{{ hint }}</view>
     <input v-if="group.options.length > 12" v-model="query" class="desc-input" :placeholder="spells ? '按名称或仪式筛选' : '输入名称筛选'" />
     <view v-if="!group.options.length" class="muted">请先完成上面的选择。</view>
-    <view v-else-if="!sections.length" class="muted">没有匹配项，请清空搜索。</view>
+    <view v-else-if="!filtered.length" class="muted">没有匹配项，请清空搜索。</view>
+    <SpellChoices v-if="spells" mode="create" :names="filtered" :selected="group.selected"
+      @pick="pick(group, $event)" />
     <BookSection v-for="section in sections" :key="section.id" :title="section.title"
       :count="section.items.length" :selected="section.selected">
-      <view v-if="spells" class="spell-list">
-        <view v-for="row in section.items" :key="row.name" class="spell-card"
-          :class="{ 'spell-card-on': group.selected.includes(row.name) }" @tap="pick(group, row.name)">
-          <view class="spell-title-row">
-            <text class="spell-name">{{ row.name }}</text>
-            <button class="choice-details" @tap.stop="details(row.name, '法术')">详情 ›</button>
-          </view>
-          <view class="spell-meta muted">{{ guide(row.name, '法术')?.meta }}</view>
-          <text class="spell-desc muted">{{ guide(row.name, '法术')?.brief }}</text>
-        </view>
-      </view>
-      <view v-else class="skill-grid explained-options">
+      <view class="skill-grid explained-options">
         <view v-for="row in section.items" :key="row.name" class="skill-chip feature-option"
           :class="{ 'skill-chosen': group.selected.includes(row.name) }" @tap="pick(group, row.name)">
           <view class="option-copy">
@@ -31,15 +22,16 @@
         </view>
       </view>
     </BookSection>
-    <view v-if="group.selected.length" class="muted option-count">已选　{{ group.selected.join('、') }}</view>
+    <view v-if="group.selected.length" class="muted option-count">已选　{{ selectedNames.join('、') }}</view>
   </view>
 </template>
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import BookSection from './BookSection.vue'
 import { details, useCreation } from './useCreation'
-import { grouped, isRitual } from '../books'
-import { guide } from '../guide'
+import { compareSpellNames, grouped, isRitual } from '../books'
+import SpellChoices from '../SpellChoices.vue'
+import { guide, isSpellGroup } from '../guide'
 import { groupHints } from '../guidance'
 import { labels, skillKeys, type Group } from '../rules'
 const props = defineProps<{ group: Group }>()
@@ -53,12 +45,12 @@ const hint = computed(() => {
   if (title.includes(' · 法术')) return '从这项专长提供的法表中选择法术。'
   return groupHints[title]
 })
-const spells = computed(() => props.group.options.length > 0 &&
-  props.group.options.every(name => guide(name, props.group.title)?.key.startsWith('5R/法术/')))
-const sections = computed(() => {
-  const { options, title, selected } = props.group
-  return grouped(title, options.filter(name => (name + (spells.value && isRitual(name) ? ' 仪式' : '')).includes(query.value.trim())).map(name => ({ name })), selected)
-})
+const spells = computed(() => isSpellGroup(props.group))
+const selectedNames = computed(() => spells.value ? [...props.group.selected].sort(compareSpellNames) : props.group.selected)
+const filtered = computed(() => props.group.options.filter(name =>
+  (name + (spells.value && isRitual(name) ? ' 仪式' : '')).includes(query.value.trim())))
+const sections = computed(() => spells.value ? [] :
+  grouped(props.group.title, filtered.value.map(name => ({ name })), props.group.selected))
 </script>
 <style scoped>
 .explained-options .skill-chip {

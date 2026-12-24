@@ -1,3 +1,4 @@
+import { compareNames } from './spellOrder'
 import type { SpellOption } from '../api/types'
 
 export const abilityNames: Record<string, string> = {
@@ -80,7 +81,9 @@ export function readFeats(featureChoices: Record<string, string> = {}): FeatSele
 }
 
 export function featTitle(selection: FeatSelection): string {
-  const labels = Object.values(selection.choices).flat().map(value => abilityNames[value] ?? featCasters[value] ?? value)
+  const { spells = [], cantrips = [], ...other } = selection.choices
+  const labels = Object.values(other).flat().map(value => abilityNames[value] ?? featCasters[value] ?? value)
+  labels.push(...[...spells].sort(compareNames), ...[...cantrips].sort(compareNames))
   const name = feats.find(feat => feat.id === selection.id)?.name ?? selection.id
   return labels.length ? `${name}（${labels.join('、')}）` : name
 }

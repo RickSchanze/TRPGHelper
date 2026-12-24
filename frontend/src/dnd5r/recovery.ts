@@ -1,3 +1,4 @@
+import { orderSpellEntries } from '../utils/spellOrder'
 import type { CharacterDetail } from '../api/types'
 import { classLevel, hasPath } from './multiclass'
 import { slots as slotTable, modifier, type Pool, type State } from './combat'
@@ -66,7 +67,13 @@ export function recoveryActions(card: CharacterDetail, rows: Pool[]): RecoveryAc
       changes: { [channel]: left(channel) - 1, hp: left('hp') + gain, 'death-ok': 0, 'death-fail': 0 },
     })
   }
-  return actions
+  const ranks = new Map(rows.filter(row => row.spell).map(row => [row.key, row.spell!]))
+  return orderSpellEntries(actions, action => {
+    for (const key of Object.keys(action.changes)) {
+      const spell = ranks.get(key)
+      if (spell) return spell
+    }
+  })
 }
 
 export function startCombat(card: CharacterDetail, rows: Pool[]): State {

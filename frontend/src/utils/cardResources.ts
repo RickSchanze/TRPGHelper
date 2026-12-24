@@ -1,10 +1,12 @@
 import type { CharacterDetail } from '../api/types'
+import { orderSpellEntries } from './spellOrder'
 import { careerChoices, splitCareerPicks } from './careerChoices'
 import { abilityNames, readFeats } from './feats'
 import { sorceryPointMaximum, spellRankLabel, spellSlotsForClass } from './spellProgression'
 
 export interface CardResource {
   key: string
+  spell?: { name: string; level: number }
   label: string
   description: string
   maximum: number | null
@@ -209,6 +211,9 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
   const add = (key: string, label: string, maximum: number | null, description: string, unit?: string, startingValue = maximum) => {
     resources.push({ key, label, maximum, description, unit, current: sheet.resourceValues?.[key] ?? startingValue })
   }
+  const addSpell = (level: number, name: string, key: string, label: string, maximum: number, description: string) => {
+    resources.push({ key, label, maximum, description, current: sheet.resourceValues?.[key] ?? maximum, spell: { name, level } })
+  }
   const modifier = (ability: string) => {
     const score = sheet.attributes.find(attribute => attribute.key === ability || attribute.label === abilityNames[ability])
     return score ? Math.floor((score.value - 10) / 2) : undefined
@@ -226,10 +231,10 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     if (!count) return
     const rank = spellRankLabel(index + 1)
     if (classId === 'warlock') {
-      add('pact-slots', rank + '契约法术位', count, `魔契师通过契约魔法获得的施法额度。这些法术位都是${rank}，用来施放${rank}或更低环的法术。完成短休或长休后恢复。`)
+      addSpell(index + 1, '', 'pact-slots', rank + '契约法术位', count, `魔契师通过契约魔法获得的施法额度。这些法术位都是${rank}，用来施放${rank}或更低环的法术。完成短休或长休后恢复。`)
     } else {
       const spells = index === 0 ? '一环法术' : `${rank}或更低环的法术`
-      add(`spell-slots:${index + 1}`, rank + '法术位', count, `${rank}的施法额度。施放需要法术位的${spells}时，可以消耗一格。用较高环的法术位施放时，部分法术会增强。完成长休后全部恢复。`)
+      addSpell(index + 1, '', `spell-slots:${index + 1}`, rank + '法术位', count, `${rank}的施法额度。施放需要法术位的${spells}时，可以消耗一格。用较高环的法术位施放时，部分法术会增强。完成长休后全部恢复。`)
     }
   })
 
@@ -249,7 +254,7 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     for (let rank = 6; rank <= 9 && level >= rank * 2 - 1; rank++) {
       const spell = sheet.spells?.find(item => item.level === rank && item.note === '玄奥秘法')
       const name = spell?.name ?? `选定的${spellRankLabel(rank)}法术`
-      add(`mystic-arcanum:${rank}`, spell?.name ? `玄奥秘法 · ${spell.name}` : `${spellRankLabel(rank)}玄奥秘法`, 1,
+      addSpell(rank, name, `mystic-arcanum:${rank}`, spell?.name ? `玄奥秘法 · ${spell.name}` : `${spellRankLabel(rank)}玄奥秘法`, 1,
         `宗主赐予你的一次施法机会。可以用于施放${name}，不消耗法术位，完成长休后恢复。`)
     }
     const invocations = new Set(Object.entries(choices).filter(([key]) => key.startsWith('invocations:'))
@@ -264,10 +269,10 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     const signatures = splitCareerPicks(choices['signatureSpells:20'])
     if (signatures.length) {
       for (const name of signatures) {
-        add(`signature:${name}`, `招牌法术 · ${name}`, 1, `可以按三环施放${name}一次，不消耗法术位。完成短休或长休后恢复。`)
+        addSpell(3, name, `signature:${name}`, `招牌法术 · ${name}`, 1, `可以按三环施放${name}一次，不消耗法术位。完成短休或长休后恢复。`)
       }
     } else {
-      add('signature-spells', '招牌法术', 2, '法师选定的两道三环招牌法术各有一次免费施放机会。完成短休或长休后，各自恢复一次。')
+      addSpell(3, '', 'signature-spells', '招牌法术', 2, '法师选定的两道三环招牌法术各有一次免费施放机会。完成短休或长休后，各自恢复一次。')
     }
   }
 
@@ -276,9 +281,9 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
   if (raceName === '提夫林' || ['卓尔', '黑暗精灵', '卓尔精灵'].includes(subraceName ?? '')) {
     if (level >= 3) {
       const name = raceName === '提夫林' ? '炼狱叱喝' : '妖火'
-      add('ancestry-spell:3', name, 1, `种族特性提供的一次施法机会，可免费施放${name}。完成长休后恢复。`)
+      addSpell(1, name, 'ancestry-spell:3', name, 1, `种族特性提供的一次施法机会，可免费施放${name}。完成长休后恢复。`)
     }
-    if (level >= 5) add('ancestry-spell:5', '黑暗术', 1, '种族特性提供的一次施法机会，可免费施放黑暗术。完成长休后恢复。')
+    if (level >= 5) addSpell(2, '黑暗术', 'ancestry-spell:5', '黑暗术', 1, '种族特性提供的一次施法机会，可免费施放黑暗术。完成长休后恢复。')
   }
   for (const feat of readFeats(choices)) {
     if (feat.id === 'lucky') add('luck-points', '幸运点', 3, descriptions['luck-points'])
@@ -291,7 +296,7 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
     }
     if (feat.id === 'magic-initiate') {
       const name = feat.choices.spells?.[0]
-      add('magic-initiate', name ? `魔法学徒 · ${name}` : '魔法学徒', 1,
+      addSpell(1, name ?? '', 'magic-initiate', name ? `魔法学徒 · ${name}` : '魔法学徒', 1,
         `魔法学徒专长提供的一次施法机会。可按一环施放${name ?? '该专长选定的一环法术'}，不消耗法术位，完成长休后恢复。`)
     }
   }
@@ -301,7 +306,7 @@ export function cardResources(card: CharacterDetail, canUseBonus: boolean): Card
 /** 比较资源上限；玩家手动记录的剩余量与升级预览无关。 */
 export function resourceGains(before: CharacterDetail, after: CharacterDetail) {
   const previous = new Map(cardResources(before, false).map(resource => [resource.key, resource]))
-  return cardResources(after, false).flatMap(resource => {
+  return orderSpellEntries(cardResources(after, false), row => row.spell).flatMap(resource => {
     const old = previous.get(resource.key)
     if (old?.label === resource.label && old.maximum === resource.maximum) return []
     const maximum = resource.maximum ?? '不限'

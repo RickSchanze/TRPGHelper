@@ -10,31 +10,21 @@
       <view v-if="book" class="info">法术书中的仪式法术无需准备。阅读法术书并多花 10 分钟即可施展，不消耗法术位。</view>
       <input v-model="search" placeholder="按名称、环阶或仪式筛选" />
       <view class="info">已准备 {{ selected.length }} / {{ count }}</view>
-      <view class="wrap r5-choice-grid">
-        <ChoiceCard
-          v-for="s in core"
-          :key="s.name"
-          role="option"
-          kind="法术"
-          :item="s"
-          :selected="s.picked"
-          @pick="choose"
-      /></view>
-      <BookOptions kind="法术" :options="shown" :selected="selected" @pick="choose" />
+      <SpellChoices class="wrap" mode="prepare" :names="shown" :selected="selected" @pick="choose" />
       <button :disabled="busy || selected.length !== count || !changed" @tap="save">保存准备法术</button>
     </template>
   </view>
 </template>
 <script setup lang="ts">
-import ChoiceCard from './ChoiceCard.vue'
+import SpellChoices from './SpellChoices.vue'
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { careers, slots, ranks } from './combat'
 import { featNote, expandedList, featNames } from './featRules'
-import { spellList, bookOf, isRitual } from './books'
+import { spellList, isRitual } from './books'
 import { partition, classLevel } from './multiclass'
-import BookOptions from './BookOptions.vue'
+import { compareSpells } from '../utils/spellOrder'
 const props = defineProps<{ card: CharacterDetail; job: string }>()
 const emit = defineEmits<{ (e: 'saved', card: CharacterDetail): void }>()
 const open = ref(false)
@@ -59,14 +49,13 @@ const available = computed(() => {
   return source
     .filter((s) => s.level > 0 && !fixed.includes(s.name))
     .map((s) => ({ name: s.name, level: s.level, label: ranks[s.level] + ' · ' + s.name }))
-    .sort((a, b) => a.level - b.level)
+    .sort(compareSpells)
 })
 const shown = computed(() =>
   available.value
     .filter((x) => (x.label + (isRitual(x.name) ? ' 仪式' : '')).includes(search.value.trim()))
-    .map((x) => ({ ...x, picked: selected.value.includes(x.name) }))
+    .map(x => x.name)
 )
-const core = computed(() => shown.value.filter((x) => !bookOf('法术', x.name)))
 function toggle() {
   if (busy.value) return
   search.value = ''

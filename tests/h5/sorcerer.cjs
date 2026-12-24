@@ -12,7 +12,7 @@ async function check(page) {
   const $ = selector => page.locator(selector)
   const tap = text => page.getByText(text, { exact: true }).first().click()
   const spell = name => $('.spell-card').filter({ hasText: name })
-  const book = name => $('.book-toggle').filter({ hasText: name }).last()
+  const book = name => $('.book-toggle').filter({ hasText: name }).first()
   const next = async () => {
     const step = await $('.step-active').innerText()
     await $('.wizard-dock-next:not([disabled])').click()

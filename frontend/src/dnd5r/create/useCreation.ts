@@ -2,7 +2,7 @@ import { computed, inject, type ComputedRef, type InjectionKey } from 'vue'
 import type { Hero, Group, build, creationPages } from '../rules'
 import { classes, races, backgrounds } from '../rules'
 import { bookOf, bookTitle, type Choice } from '../books'
-import { guide } from '../guide'
+import { guide, orderedSpellGroups } from '../guide'
 import { openKeyword } from '../../stores/keywords'
 
 type Context = {
@@ -16,7 +16,7 @@ export function useCreation() {
   const ctx = inject(creationKey)
   if (!ctx) throw new Error('缺少 5R 车卡上下文')
   const { h, page } = ctx
-  const groups = computed(() => page.value.groups)
+  const groups = computed(() => orderedSpellGroups(page.value.groups))
   function pick(g: Group, option: string) {
     const { selected, count, title } = g
     if (count === 1) h.value.picks[title] = [option]

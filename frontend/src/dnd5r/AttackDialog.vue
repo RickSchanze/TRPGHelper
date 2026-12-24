@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { attackOutcome, rollCombatDice, rollModes, signedBonus, type CombatRoll } from '../utils/combatRoll'
 import { attackPlan, type AttackOptions } from './attacks'
+import { compareSpells } from '../utils/spellOrder'
 import { availableRanks, knownAttacks } from './spellAttacks'
 import AttackContext from '../components/AttackContext.vue'
 import { defenses, finalDamage, newContext, targetAC } from '../utils/attackContext'
@@ -22,9 +23,10 @@ const damage = ref<CombatRoll>()
 const otherDamage = ref<Record<string, CombatRoll>>({})
 const mitigation = ref<Record<string, number>>({})
 const context = ref(newContext())
-const available = computed(() => knownAttacks(props.card, props.source))
+const available = computed(() => knownAttacks(props.card, props.source).sort(compareSpells))
 const castingSpell = computed(() => available.value.find(s => s.name === options.value.spellName))
 const ranks = computed(() => availableRanks(props.card, options.value.spellName || ''))
+const displayedRanks = computed(() => [...ranks.value].reverse())
 function chooseSpell(name: string) {
   options.value.spellName = name
   options.value.rank = ranks.value[0]
@@ -173,7 +175,7 @@ async function roll(attack: boolean) {
           <view v-if="plan.casting.note" class="cast-meta">{{ plan.casting.note }}</view>
           <view v-if="ranks.length" class="cast-pills">
             <button
-              v-for="n in ranks"
+              v-for="n in displayedRanks"
               :key="n"
               class="cast-pill"
               :disabled="busy"

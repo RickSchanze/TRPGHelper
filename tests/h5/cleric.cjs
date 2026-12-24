@@ -139,7 +139,7 @@ async function check(page) {
   await $('.step-active').filter({ hasText: '属性' }).waitFor()
   await next()
   await byName('祝福术').waitFor()
-  await $('.book-toggle').filter({ hasText: '珊娜萨' }).first().click()
+  await $('.book-toggle').filter({ hasText: '珊娜萨' }).last().click()
   assert.equal(await $('.spell-card-on').count(), 2)
   for (const name of ['灾祸术', '命令术', '光导箭']) await byName(name).click()
   await $('.final-review').filter({ hasText: '生命上限' }).waitFor()

@@ -87,8 +87,8 @@ async function createAndUpgrade(page) {
   const pickSpells = async (list, count) => {
     for (let i = 0; i < count; i++) await list.locator('.spell-name').nth(i).click()
   }
-  await pickSpells(page.locator('.spell-list').first(), 3)
-  await pickSpells(page.locator('.spell-list').last(), 6)
+  await pickSpells(page.locator('.cantrip-list'), 3)
+  await pickSpells(page.locator('.spell-list').first(), 6)
   const prepare = page.locator('.wizard-preparation')
   const count = Number((await prepare.locator('.bg-section-title').innerText()).split('/').pop())
   for (let i = 0; i < count; i++) await prepare.locator('.skill-chip').nth(i).click()

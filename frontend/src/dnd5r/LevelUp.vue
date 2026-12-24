@@ -44,7 +44,7 @@
     <view v-if="result.missing.length" class="todo">
       <view class="hint">待完成 · 点选可跳转</view>
       <view class="options">
-        <button v-for="g in result.missing" :key="g.title" class="pick" @tap="jump(g)">
+        <button v-for="g in missing" :key="g.title" class="pick" @tap="jump(g)">
           {{ g.title }} · 还需 {{ g.count - g.selected.length }} 项
         </button>
       </view>
@@ -148,6 +148,7 @@
 </template>
 
 <script setup lang="ts">
+import { orderSpellEntries } from '../utils/spellOrder'
 import RuleText from './RuleText.vue'
 import ChoiceCard from './ChoiceCard.vue'
 import LevelUpOptions from './LevelUpOptions.vue'
@@ -155,7 +156,7 @@ import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { advance, spellLabel, type Picks, type Selection } from './growth'
-import { guide } from './guide'
+import { guide, isSpellGroup, orderedSpellGroups } from './guide'
 import { openKeyword } from '../stores/keywords'
 function inspectSpell(name: string) {
   const rule = guide(name, '法术')
@@ -163,7 +164,7 @@ function inspectSpell(name: string) {
 }
 
 import { describe, classLevel, jobOptions, tracks } from './multiclass'
-import { bookOf } from './books'
+import { bookOf, compareSpellNames } from './books'
 import BookOptions from './BookOptions.vue'
 import { careers, hitDie } from './combat'
 const props = defineProps<{ card: CharacterDetail }>()
@@ -220,9 +221,10 @@ function confirmFeat() {
   draft.value = null
   showFeats.value = false
 }
-const pending = computed(() => result.value.missing.map((x) => x.title).join('、'))
+const missing = computed(() => orderedSpellGroups(result.value.missing))
+const pending = computed(() => missing.value.map((x) => x.title).join('、'))
 const gains = computed(() =>
-  result.value.increases
+  orderSpellEntries(result.value.increases, p => p.spell)
     .filter((p) => p.key !== 'hp' && p.group !== '伙伴状态')
     .map((p) => p.label + ' × ' + p.max)
     .join('、')
@@ -234,14 +236,16 @@ const isSwap = (title: string) => /^(替换旧|换入)(法术|戏法)$/.test(tit
 const incomingTitle = (g: Selection) => g.title.replace('替换旧', '换入')
 const swaps = computed(() => {
   const { groups } = result.value
-  return groups.filter((g) => g.title.startsWith('替换旧')).reverse().map((g) => ({
+  return orderedSpellGroups(groups.filter(g => g.title.startsWith('替换旧'))).map((g) => ({
     ...g,
-    outgoing: g.options.filter((name) => name !== '保留全部'),
+    outgoing: g.options.filter((name) => name !== '保留全部').sort(compareSpellNames),
     incoming: groups.find((x) => x.title === incomingTitle(g)),
   }))
 })
-const visible = computed(() => result.value.groups.filter((g) => !isSwap(g.title) && !isFeatDetail(g)))
-const decisions = computed(() => result.value.groups.filter(g => g.selected.length && !g.selected.includes('保留全部')))
+const visible = computed(() => orderedSpellGroups(result.value.groups.filter(g => !isSwap(g.title) && !isFeatDetail(g))))
+const decisions = computed(() => orderedSpellGroups(result.value.groups
+  .filter(g => g.selected.length && !g.selected.includes('保留全部')), true)
+  .map(g => isSpellGroup(g) ? { ...g, selected: [...g.selected].sort(compareSpellNames) } : g))
 function jump(group: Selection) {
   const index = visible.value.findIndex((g) => g.title === group.title)
   uni.pageScrollTo({ selector: index < 0 ? '#swaps' : '#choice-' + index, offsetTop: -96, duration: 220 })

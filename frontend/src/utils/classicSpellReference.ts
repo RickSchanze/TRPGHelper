@@ -1,4 +1,5 @@
 import type { KeywordEntry, SpellOption } from '../api/types'
+import { orderSpellEntries } from './spellOrder'
 import { bookTitle, books } from '../dnd5r/books'
 import descriptions from '../dnd5r/spellDescriptions.json'
 
@@ -18,6 +19,14 @@ export function classicSpellReference(spell?: Pick<SpellOption, 'name' | 'source
     summary: bookTitle(record.source),
     content: body,
   }
+}
+
+// 5E 基础法术和扩展法术的词条头格式不同。仅重排法术，其他搜索结果保留原位置。
+export function orderClassicTerms(entries: KeywordEntry[]) {
+  return orderSpellEntries(entries, entry => {
+    const rank = /^(?:5E · [\w-]+ · )?(戏法|[1-9] 环)(?:｜| · )/.exec(entry.content || '')?.[1]
+    return rank ? { name: entry.title || entry.key, level: parseInt(rank) || 0 } : undefined
+  })
 }
 
 // Only generated spell headers carry this edition, source and rank tuple.

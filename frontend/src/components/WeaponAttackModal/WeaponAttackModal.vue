@@ -279,7 +279,7 @@ async function rollStrike(): Promise<void> {
 }
 
 const smiteSlots = computed(() => props.card.className === '圣武士' && ['melee', 'two-handed'].includes(use.value)
-  ? spellSlotsForClass('paladin', '', props.card.level).map((_, index) => index + 1) : [])
+  ? spellSlotsForClass('paladin', '', props.card.level).map((_, index, slots) => slots.length - index) : [])
 const improved = computed(() => props.card.level >= 11)
 const smiteRank = ref(improved.value ? 0 : 1)
 const unholy = ref(false)

@@ -73,50 +73,35 @@
 
     <view v-if="cantripLimit || spellLimit || spellAward" class="spell-block">
       <view class="bg-block-title">{{ preparesFromList ? '准备法术' : draft.classCode === 'wizard' ? '法术书' : '新学法术' }}</view>
-      <view v-if="preparesFromList && grantRows.length" class="muted option-hint">
-        {{ draft.classCode === 'druid' ? '结社法术' : draft.classCode === 'cleric' ? '领域赠予' : '誓言法术' }} · 始终可用，不占名额
-        <view class="spell-list">
-          <SpellChoiceCard v-for="spell in grantRows" :key="spell.name" :spell="spell" :caster="draft.className" browse />
-        </view>
-      </view>
       <view v-if="spellsLoading" class="muted">正在读取法术…</view>
       <template v-else-if="!spellsError">
         <view v-if="spellHintText.trim()" class="muted option-hint"><KeywordText :text="spellHintText" /></view>
-        <template v-if="cantripLimit">
-          <view class="bg-section-title">戏法 · 选 {{ cantripLimit }} 个</view>
-          <SpellList :spells="cantripRows" :caster="draft.className" @pick="pickSpell($event.name, 0)" />
-          <view class="muted option-count">已选 {{ draft.selectedCantrips.length }} / {{ cantripLimit }}</view>
-        </template>
-
-        <template v-if="spellLimit">
-          <view v-for="group in spellGroups" :key="group.level">
-            <view class="bg-section-title">{{ spellLevelLabel(group.level) }}</view>
-            <SpellList :spells="group.spells" :caster="draft.className" @pick="pickSpell($event.name, $event.level)" />
+        <view v-if="spellAward && draft.classCode === 'bard'" class="muted option-hint">
+          {{ spellAward.name }}可选任意职业的法术或戏法，习得后视为吟游诗人法术。{{ spellAward.name === '额外魔法奥秘' ? '不占已知法术名额。' : '计入已知法术数。' }}
+        </view>
+        <view v-for="group in spellGroups" :key="group.level">
+          <view class="bg-section-title">{{ spellLevelLabel(group.level) }}</view>
+          <template v-if="group.regular.length">
+            <view v-if="group.level && spellLimit" class="muted option-count">有环法术合计已选 {{ draft.selectedSpells.length }} / {{ spellLimit }}</view>
+            <view v-if="!group.level && cantripLimit" class="muted option-count">戏法已选 {{ draft.selectedCantrips.length }} / {{ cantripLimit }}</view>
+            <SpellList :class="{ 'cantrip-list': !group.level }" :spells="group.regular" :caster="draft.className"
+              @pick="pickSpell($event.name, $event.level)" />
+          </template>
+          <view v-if="spellAward && group.awards.length" class="award-group">
+            <view class="bg-section-title">{{ spellAward.name }} · {{ spellLevelLabel(group.level) }} · 合计已选 {{ bonusPicks.length }} / {{ spellAward.count }}</view>
+            <SpellList :spells="group.awards" :caster="draft.className" @pick="pickAward($event.name)" />
           </view>
-          <view class="muted option-count">已选 {{ draft.selectedSpells.length }} / {{ spellLimit }}</view>
-          <view v-if="wizardLimit" class="wizard-preparation">
+          <view v-if="wizardLimit && group.level === 1" class="wizard-preparation">
             <view class="bg-section-title">从法术书准备 · {{ draft.wizardPrepared.length }} / {{ wizardLimit }}</view>
             <view class="muted option-hint">智力调整值 + 法师等级，至少 1 个。长休后可更换。书中的仪式法术无需准备也能以仪式施放。</view>
             <view class="skill-grid known-grid">
-              <view v-for="name in draft.selectedSpells" :key="name" class="skill-chip"
+              <view v-for="name in bookNames" :key="name" class="skill-chip"
                 :class="{ 'skill-chosen': draft.wizardPrepared.includes(name) }" @tap="toggleWizardPrepared(name)">
                 <text>{{ name }}</text>
                 <button class="choice-details" @tap.stop="showKnown({name})">详情 ›</button>
               </view>
             </view>
           </view>
-        </template>
-
-        <view v-if="spellAward" class="feature-block">
-          <view class="bg-section-title">{{ spellAward.name }} · 选 {{ spellAward.count }} 项</view>
-          <view v-if="draft.classCode === 'bard'" class="muted option-hint">
-            任意职业的法术或戏法，习得后视为吟游诗人法术。{{ spellAward.name === '额外魔法奥秘' ? '不占已知法术名额。' : '计入已知法术数。' }}
-          </view>
-          <view v-for="group in awardGroups" :key="group.level" class="award-group">
-            <view class="bg-section-title">{{ spellLevelLabel(group.level) }}</view>
-            <SpellList :spells="group.spells" :caster="draft.className" @pick="pickAward($event.name)" />
-          </view>
-          <view class="muted option-count">已选 {{ bonusPicks.length }} / {{ spellAward.count }}</view>
         </view>
       </template>
     </view>
@@ -127,11 +112,11 @@
 import { computed, inject } from 'vue'
 import type { SpellOption } from '../../../api/types'
 import { spellLevelLabel } from '../../../utils/spellProgression'
+import { groupSpells, sortedSpellNames } from '../../../utils/spellOrder'
 import { findKeyword, findSpellKeyword, openKeyword } from '../../../stores/keywords'
 import type { ChoiceOption } from '../../../utils/careerChoices'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 import SpellList from './SpellList.vue'
-import SpellChoiceCard from './SpellChoiceCard.vue'
 import { inspectClassicSpell } from '../../../utils/inspectClassicSpell'
 
 const wizard = inject<Record<string, any>>('createWizard')
@@ -156,19 +141,20 @@ const replacementChoices = computed(() => replacementRows.value.map((spell: Spel
   ...spell, chosen: replacementTo.value === spell.name,
 })))
 
-const spellGroups = computed(() => groupByLevel(spellRows1.value))
-const awardGroups = computed(() => groupByLevel(awardRows.value.map((spell: SpellOption) => ({
-  ...spell, chosen: bonusPicks.value.includes(spell.name),
-}))))
-function groupByLevel(rows: (SpellOption & { chosen: boolean })[]) {
-  const groups = new Map<number, (SpellOption & { chosen: boolean })[]>()
-  for (const spell of rows) {
-    const group = groups.get(spell.level) ?? []
-    group.push(spell)
-    groups.set(spell.level, group)
-  }
-  return Array.from(groups, ([level, spells]) => ({ level, spells })).sort((a, b) => a.level - b.level)
-}
+const bookNames = computed(() => sortedSpellNames(draft.value.selectedSpells, spellCatalog.value))
+type LearnRow = SpellOption & { chosen?: boolean; grant?: string; award?: boolean }
+const spellGroups = computed(() => {
+  const grant = draft.value.classCode === 'druid' ? '结社法术' : draft.value.classCode === 'cleric' ? '领域赠予' : '誓言法术'
+  const rows: LearnRow[] = [
+    ...(preparesFromList.value ? grantRows.value.map((s: SpellOption) => ({ ...s, grant })) : []),
+    ...(spellLimit.value ? spellRows1.value : []),
+    ...(cantripLimit.value ? cantripRows.value : []),
+    ...awardRows.value.map((s: SpellOption) => ({ ...s, award: true, chosen: bonusPicks.value.includes(s.name) })),
+  ]
+  return groupSpells(rows).map(({ level, spells }) => ({
+    level, regular: spells.filter(s => !s.award), awards: spells.filter(s => s.award),
+  }))
+})
 
 function showKnown(spell: {name: string; level?: number}) {
   const match = (s: SpellOption) => s.name === spell.name && (spell.level == null || s.level === spell.level)

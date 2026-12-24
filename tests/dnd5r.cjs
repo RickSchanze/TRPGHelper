@@ -15,6 +15,8 @@ const bundle = buildSync({
       '../utils/checkPlan',
       '../utils/classicSpellReference',
       '../utils/spellCasting',
+      '../utils/spellOrder',
+      '../utils/useSpellSources',
       '../utils/spellLedger',
       '../utils/editionNotes',
       '../utils/classicLoadout',
@@ -43,6 +45,37 @@ const bundle = buildSync({
 new Function('module', bundle.outputFiles[0].text)(compiled)
 const rules = compiled.exports
 const { build, newHero, classes, backgrounds, races, keys, methods, resetScores } = rules
+{
+  const cantrip = { name: '火焰箭', level: 0 }
+  const low = { name: '侦测魔法', level: 1 }
+  const high = { name: '流星爆', level: 9 }
+  const book = { name: '冰刃', level: 1, sourceTitle: '扩展', chosen: true }
+  const rows = [cantrip, low, high, book, { ...low, note: '专长' }]
+  const groups = rules.groupSpells(rows)
+  assert.deepEqual(groups.map(g => g.level), [9, 1, 0])
+  assert.deepEqual(groups[1].spells, [book, low, rows[4]])
+  assert.deepEqual(rules.sortedSpellNames(rows.map(x => x.name), rows), ['流星爆', '冰刃', '侦测魔法', '侦测魔法', '火焰箭'])
+  assert.deepEqual(rules.spellRanks(9, true), [9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+  const list = rules.useSpellSources(() => rows.map(s => ({ sourceTitle: '', ...s })))
+  assert.deepEqual(list.visible.value.map(s => s.level), [9, 1, 1, 0])
+  list.toggle('扩展')
+  assert.deepEqual(list.visible.value.map(s => s.name), ['流星爆', '冰刃', '侦测魔法', '侦测魔法', '火焰箭'])
+  list.toggle('扩展')
+  assert.equal(list.sources.value[0].selected, 1)
+  assert.deepEqual(rows.map(x => x.level), [0, 1, 9, 1, 1])
+  const terms = [
+    { key: '火焰箭', content: '戏法｜塑能｜1 个动作' },
+    { key: '火焰', content: '伤害类型' },
+    { key: '冰刃', content: '5E · XGE · 1 环 · 咒法' },
+    { key: '流星爆', content: '9 环｜塑能｜1 个动作' },
+  ]
+  assert.deepEqual(rules.orderClassicTerms(terms).map(t => t.key), ['流星爆', '火焰', '冰刃', '火焰箭'])
+  const picks = ['职业戏法', '职业技能', '准备法术', '抄录法术'].map((title, i) =>
+    ({ title, options: [['火焰箭'], ['运动'], ['侦测魔法'], ['流星爆']][i], selected: [] }))
+  assert.deepEqual(rules.orderedSpellGroups(picks).map(g => g.title), ['抄录法术', '职业技能', '准备法术', '职业戏法'])
+  const names = rules.spellList.map(s => s.name).reverse().sort(rules.compareSpellNames)
+  assert.deepEqual(names, [...rules.spellList].sort(rules.compareSpells).map(s => s.name))
+}
 const images = new Set()
 for (const [kind, names] of Object.entries({
   职业: classes.map((c) => c.name),

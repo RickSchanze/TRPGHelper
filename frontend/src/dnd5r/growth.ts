@@ -14,7 +14,7 @@ import {
 import { featNote, prerequisite, featNames, featSpells, expandedList, campaignFor } from './featRules'
 import { sharedSlots, careers, hitDie, modifier, pools, proficiency, ranks, rebase, slots, values } from './combat'
 import { classLevel, tracks, jobOptions, hasPath, partition, describe } from './multiclass'
-import { books, spellList, bookOf, bookTitle, firstLevelRituals } from './books'
+import { books, spellList, spellsByName, bookOf, bookTitle, firstLevelRituals } from './books'
 import data from './progression.json'
 import { defense, trainedWith, weaponFor } from './loadout'
 
@@ -49,7 +49,6 @@ const schools: Record<string, string> = {
 }
 const armorNames: Record<string, string> = { light: '轻甲', medium: '中甲', heavy: '重甲', shield: '盾牌' }
 const weapons = masteryWeapons('战士')
-const spellsByName = new Map(spellList.map((s) => [s.name, s]))
 export const spellLabel = (name: string) =>
   spellsByName.has(name) ? ranks[spellsByName.get(name)!.level] + ' · ' + name : name
 

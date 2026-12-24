@@ -62,6 +62,7 @@ export const values = (card: CharacterDetail, key: string) =>
 export type Recovery = '回合' | '短休' | '短休 +1' | '长休' | '手动' | '长休清零'
 export interface Pool {
   key: string
+  spell?: { name: string; level: number }
   label: string
   max: number
   current: number
@@ -79,7 +80,7 @@ export function pools(card: CharacterDetail) {
   const choices = sheet.featureChoices
   const feats = [sheet.backgroundFeatureName, choices.人类起源专长, ...values(card, '专长')]
   let group = '战斗'
-  function add(key: string, label: string, max = 1, recovery: Recovery = '长休', initial = max) {
+  function add(key: string, label: string, max = 1, recovery: Recovery = '长休', initial = max, spell?: Pool['spell']) {
     if (max < 1 && key !== 'speed') return
     const current = Math.min(max, Math.max(0, sheet.resourceValues?.[key] ?? initial))
     const existing = rows.find((x) => x.key === key)
@@ -90,7 +91,7 @@ export function pools(card: CharacterDetail) {
       }
       return
     }
-    rows.push({ key, label, max, current, recovery, group })
+    rows.push({ key, label, max, current, recovery, group, spell })
   }
   add('hp', '生命值', sheet.combat.hitPoints)
   add('temp', '临时生命', 9999, '长休清零', 0)
@@ -109,13 +110,15 @@ export function pools(card: CharacterDetail) {
   add('death-ok', '死亡豁免成功', 3, '长休清零', 0)
   add('death-fail', '死亡豁免失败', 3, '长休清零', 0)
   group = '施法'
-  sharedSlots(card).forEach((n, i) => add('slot' + (i + 1), ranks[i + 1] + '法术位', n))
-  slots('pact', classLevel(card, '魔契师')).forEach((n, i) => add('pact', ranks[i + 1] + '契约位', n, '短休'))
+  sharedSlots(card).forEach((n, i) =>
+    add('slot' + (i + 1), ranks[i + 1] + '法术位', n, '长休', n, { level: i + 1, name: '' }))
+  slots('pact', classLevel(card, '魔契师')).forEach((n, i) =>
+    add('pact', ranks[i + 1] + '契约位', n, '短休', n, { level: i + 1, name: '' }))
   const sorcerer = classLevel(card, '术士'),
     druid = classLevel(card, '德鲁伊')
   if (sorcerer >= 2 || druid >= 5) {
     const maxRank = Math.max([2, 3, 5, 7, 9].filter((n) => n <= sorcerer).length, druid === 20 ? 8 : druid >= 5 ? 1 : 0)
-    for (let n = 1; n <= maxRank; n++) add('extra' + n, ranks[n] + '额外法术位', 9999, '长休清零', 0)
+    for (let n = 1; n <= maxRank; n++) add('extra' + n, ranks[n] + '额外法术位', 9999, '长休清零', 0, { level: n, name: '' })
   }
   for (const entry of sheet.spells || []) {
     if (entry.note?.endsWith('休免费'))
@@ -123,7 +126,9 @@ export function pools(card: CharacterDetail) {
         'free:' + entry.note + entry.name,
         entry.name + ' · ' + entry.note.split(' · ')[0],
         entry.name === '疗伤术' && entry.note.startsWith('医疗龙纹') && feats.includes('高等医疗龙纹') ? pb : 1,
-        entry.note.endsWith('短休免费') ? '短休' : '长休'
+        entry.note.endsWith('短休免费') ? '短休' : '长休',
+        undefined,
+        entry
       )
     const spell = { ...entry, note: entry.note?.split(' · ').at(-1) }
     if (
@@ -137,7 +142,9 @@ export function pools(card: CharacterDetail) {
         spell.note + '-' + spell.name,
         spell.name + ' · ' + spell.note,
         spell.note === '物种' && choices.血系与传承 === '森林侏儒' ? pb : 1,
-        spell.note === '招牌法术' ? '短休' : '长休'
+        spell.note === '招牌法术' ? '短休' : '长休',
+        undefined,
+        spell
       )
     }
   }

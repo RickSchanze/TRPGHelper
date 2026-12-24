@@ -150,6 +150,12 @@ async function check(page) {
   await levelUp()
   const replace = $('.spell-block').filter({ hasText: '替换已知法术' })
   await $('.known-toggle').click()
+  await $('.lookup-hit').first().waitFor()
+  const sortedSpells = [...card.sheet.spells].sort((a, b) =>
+    b.level - a.level || a.name.localeCompare(b.name, 'zh-CN-u-co-pinyin'))
+  assert.deepEqual(await $('.lookup-hit > uni-text:first-child').allTextContents(), sortedSpells.map(s => s.name))
+  assert.deepEqual(await replace.locator('.known-name').allTextContents(),
+    sortedSpells.filter(s => s.level > 0).map(s => s.name))
   await $('.lookup-hit').filter({ hasText: '火球术' }).first().click()
   await $('.kw-card').filter({ hasText: /8d6/ }).waitFor()
   await $('.kw-btn-primary').click()

@@ -26,6 +26,8 @@ const completed = ref('')
 const choices = computed(() =>
   payments(props.card, props.known, props.spell).filter((p) => props.rank == null || props.rank === p.rank)
 )
+// 显示时高环在前，默认仍优先免费施法或最低可用环位。
+const displayedChoices = computed(() => [...choices.value].sort((a, b) => b.rank - a.rank))
 const facts = computed(() => spellFacts(props.card, props.known, props.spell))
 const key = (p: Payment) => p.key + '|' + p.label
 const payment = computed(
@@ -97,7 +99,7 @@ async function apply() {
       <template v-else-if="payment">
         <view class="picks">
           <button
-            v-for="p in choices"
+            v-for="p in displayedChoices"
             :key="key(p)"
             :disabled="busy || p.current === 0"
             :class="{ on: key(p) === key(payment) }"

@@ -1,3 +1,4 @@
+import { compareNames } from '../utils/spellOrder'
 import books from './books.json'
 import core from './progression.json'
 import base from './catalog.json'
@@ -8,6 +9,10 @@ export const spellList = [...core.spells, ...books.spells].map((s) => ({
   ...s,
   classes: books.artList.includes(s.name) ? [...s.classes, '奇械师'] : s.classes,
 }))
+export const spellsByName = new Map(spellList.map(s => [s.name, s]))
+export function compareSpellNames(a: string, b: string) {
+  return (spellsByName.get(b)?.level ?? -1) - (spellsByName.get(a)?.level ?? -1) || compareNames(a, b)
+}
 export const isRitual = (name: string) => guideData.details[name as keyof typeof guideData.details]?.[4] === true
 export const firstLevelRituals = spellList.filter((s) => s.level === 1 && isRitual(s.name)).map((s) => s.name)
 export const jobs = [...base.classes, books.artificer].map((c) => {

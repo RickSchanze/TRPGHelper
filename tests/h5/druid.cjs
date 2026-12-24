@@ -119,6 +119,7 @@ async function check(page) {
   await tap('查看德鲁伊法表')
   await tap('长休后重新准备')
   await page.getByText(/已准备 5 \/ 5/).waitFor()
+  await tap('一环')
   await byName('神莓术').click()
   await byName('纠缠术').click()
   await tap('保存准备法术')

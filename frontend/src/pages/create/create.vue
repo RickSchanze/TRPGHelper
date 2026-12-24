@@ -439,6 +439,7 @@ import { attributeSourceLines } from '../../utils/format'
 import { usePopupMotion } from '../../utils/popupMotion'
 import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
 import { preparedNote as preparedMarker, preparationLimit } from '../../utils/wizardSpells'
+import { compareNames, compareSpells, sortedSpellNames } from '../../utils/spellOrder'
 import { spellProgression } from '../../utils/spellProgression'
 import { resourceGains } from '../../utils/cardResources'
 import { preferredWeaponAbility, weaponDamage, weaponDamageModifiers, weaponProficient, weaponUses } from '../../utils/weaponAttack'
@@ -790,14 +791,14 @@ const featChoiceGroups = computed(() => {
   add('caster', '施法职业', 1, feat.id === 'spell-sniper' ? casters.filter(item => !['bard', 'cleric'].includes(item)) : casters, featCasters)
   if (!caster) return groups
 
-  const library = featCatalogClass.value === caster ? featCatalog.value : []
+  const library = featCatalogClass.value === caster ? [...featCatalog.value].sort(compareSpells) : []
   if (feat.id === 'spell-sniper') add('cantrips', '攻击戏法', 1, library.filter(isAttackCantrip).map(item => item.name))
-  if (feat.id === 'magic-initiate') add('cantrips', '戏法', 2, library.filter(item => item.level === 0).map(item => item.name))
   if (feat.id !== 'spell-sniper') {
     const ritual = feat.id === 'ritual-caster'
     add('spells', ritual ? '一环仪式' : '一环法术', ritual ? 2 : 1,
       library.filter(item => item.level === 1 && (!ritual || item.ritual)).map(item => item.name))
   }
+  if (feat.id === 'magic-initiate') add('cantrips', '戏法', 2, library.filter(item => item.level === 0).map(item => item.name))
   return groups
 })
 
@@ -2233,7 +2234,7 @@ const replaceableSpells = computed(() => {
     (!spell.note || spell.note === unrestrictedSpellNote || isSecret(spell.note)) &&
     spell.level <= spellPlan.value.maxLevel &&
     (isSecret(spell.note) || spellCatalog.value.some(item => item.name === spell.name && item.level === spell.level)) &&
-    replacementPool.value.some(candidate => unrestrictedReplacement(spell) || thirdCasterSchools.value.includes(candidate.school)))
+    replacementPool.value.some(candidate => unrestrictedReplacement(spell) || thirdCasterSchools.value.includes(candidate.school))).sort(compareSpells)
 })
 const replacementSource = computed(() => replaceableSpells.value.find(item => item.name === replacementFrom.value))
 const canUseAnyReplacementSchool = computed(() => Boolean(replacementSource.value && unrestrictedReplacement(replacementSource.value)))
@@ -2326,7 +2327,7 @@ function toggleWizardPrepared(name: string): void {
 }
 const preparedNote = computed(() => {
   if (draft.value.classCode === 'wizard') {
-    if (!isUpgrade.value) return `选择 3 个戏法和 6 个一环法术。再从书中准备 ${wizardLimit.value} 个法术，戏法不占名额。`
+    if (!isUpgrade.value) return `选择 6 个一环法术，从书中准备 ${wizardLimit.value} 个。另选 3 个戏法，戏法不占准备名额。`
     const bonus = automaticSpells.value.length ? `${draft.value.subclassName}额外获得「${automaticSpells.value[0].name}」。` : ''
     return `${bonus}免费抄入 2 个法术，长休后可从法术书重新准备。当前准备上限为 ${preparationLimit(unlockedLevel.value, modifierOf('INT'))} 个。`
   }
@@ -2536,12 +2537,13 @@ const careerGroups = computed<FeatureGroup[]>(() => {
     : [...grantedSkills.value, ...draft.value.selectedSkills])
   const oldLanguages = card?.sheet.languages ?? [...grantedLanguages.value, ...draft.value.selectedLanguages]
   const pact = draft.value.featureChoices['pactBoon:3']
-  const spellRows = (rows: SpellOption[]) => rows.map(row => choiceOption(row.name, row.description))
+  const spellRows = (rows: SpellOption[]) => [...rows].sort(compareSpells).map(row => choiceOption(row.name, row.description))
   for (const rule of activeCareerRules.value) {
     let options = rule.options ?? []
     const type = `${rule.id}:${level}`
     const alreadySelected = previousCareerPicks(rule.id)
     const selected = currentCareerPicks(rule.id)
+    if (rule.source?.endsWith('Cantrip') || rule.source?.startsWith('wizard')) selected.sort(compareNames)
     if (rule.source === 'expertise') {
       const names = [...skills, ...currentCareerPicks('loreSkills')]
       if (rule.classId === 'rogue') names.push('盗贼工具')
@@ -2583,7 +2585,7 @@ const careerGroups = computed<FeatureGroup[]>(() => {
     const rituals = bonusCatalog.value.filter(row => row.level === 1 && row.ritual && !originalSpellNames.value.has(row.name))
     if (rituals.length >= 2) groups.push({
       type: `bookRituals:${level}`, label: '远古奥秘之书：一环仪式法术', count: 2,
-      options: spellRows(rituals), selected: currentCareerPicks('bookRituals'),
+      options: spellRows(rituals), selected: currentCareerPicks('bookRituals').sort(compareNames),
     })
   }
   return groups
@@ -2617,8 +2619,8 @@ const featureGroups = computed<FeatureGroup[]>(() => {
   if (needsCircleTerrain.value) {
     groups.set('circleLand', circleTerrains.map(name => ({
       name, classId: 'druid', optionType: 'circleLand',
-      description: Object.entries(subclassSpellTables[name]).map(([level, spells]) =>
-        level + ' 级 · ' + spells.join('、')).join('\n'),
+      description: Object.entries(subclassSpellTables[name]).sort(([a], [b]) => Number(b) - Number(a)).map(([level, spells]) =>
+        level + ' 级 · ' + [...spells].sort(compareNames).join('、')).join('\n'),
     })))
   }
   return [...groups.entries()].map<FeatureGroup>(([type, options]) => ({
@@ -3413,9 +3415,9 @@ const upgradeFeatureTitles = computed(() => (classLevels.value?.features ?? [])
 const upgradeChoiceLabels = computed(() => [
   ...(upgradeGainsSubclass.value ? [draft.value.subclassName || '选择子职'] : []),
   ...featureGroups.value.map(group => `${group.label}（选 ${group.count} 项）`),
-  ...(cantripLimit.value > 0 ? [`戏法（选 ${cantripLimit.value} 项）`] : []),
-  ...(spellLimit.value > 0 ? [`${preparesFromList.value ? "准备法术" : "法术"}（选 ${spellLimit.value} 项）`] : []),
   ...(spellAward.value ? [`${spellAward.value.name}（选 ${spellAward.value.count} 项）`] : []),
+  ...(spellLimit.value > 0 ? [`${preparesFromList.value ? "准备法术" : "法术"}（选 ${spellLimit.value} 项）`] : []),
+  ...(cantripLimit.value > 0 ? [`戏法（选 ${cantripLimit.value} 项）`] : []),
 ])
 
 // 预览与提交共用同一份计算，切换专长或装备不会把旧值带进最终卡面。
@@ -3645,7 +3647,7 @@ const reviewRows = computed(() => {
     add('revisedScores', '最终属性', s.attributes.map(a => a.label + ' ' + a.value).join(' · '))
     add('revisedDetails', '技能', s.skills.map(x => x.name).join('、'))
     add('revisedDetails', '精通武器', s.featureChoices.武器精通)
-    add('revisedDetails', '法术', s.spells?.map(x => x.name).join('、'))
+    add('revisedDetails', '法术', [...(s.spells ?? [])].sort(compareSpells).map(x => x.name).join('、'))
   } else if (isUpgrade.value && upgradeCard.value && upgradePreview.value) {
     const old = upgradeCard.value.sheet
     const next = upgradePreview.value.sheet
@@ -3658,7 +3660,7 @@ const reviewRows = computed(() => {
     add('subclass', '子职', d.subclassName)
     add('skills', '本级选择', featureGroups.value.flatMap(g => g.selected).map(keywordLabel).join('、'))
     add('skills', '替换', replacementFrom.value && replacementFrom.value + ' → ' + replacementTo.value)
-    add('skills', '新增法术', next.spells.filter(x => !old.spells?.some(o => o.name === x.name)).map(x => keywordLabel(x.name)).join('、'))
+    add('skills', '新增法术', next.spells.filter(x => !old.spells?.some(o => o.name === x.name)).sort(compareSpells).map(x => keywordLabel(x.name)).join('、'))
   } else if (!isUpgrade.value && !isCoc.value) {
     add('class', '职业', d.className)
     add('subclass', '子职', d.subclassName)
@@ -3666,7 +3668,7 @@ const reviewRows = computed(() => {
     add('background', '身份', [d.characterName.trim() || '未命名冒险者', d.backgroundName, d.alignmentName].filter(Boolean).join(' · '))
     add('attributes', '最终属性', attributeRows.value.map(a => a.label + ' ' + a.final).join(' · '))
     add('skills', '技能', sheetSkills.value.map(x => keywordLabel(x.name)).join('、'))
-    add('skills', '法术', [...d.selectedCantrips, ...d.selectedSpells].map(keywordLabel).join('、'))
+    add('skills', '法术', sortedSpellNames([...d.selectedCantrips, ...d.selectedSpells], spellCatalog.value).map(keywordLabel).join('、'))
   }
   return rows
 })

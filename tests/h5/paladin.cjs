@@ -43,6 +43,8 @@ async function check(page) {
   await page.addInitScript(() => localStorage.setItem('trpg_token', 'fixture'))
   await page.goto(base + '#/pages/detail/detail?id=paladin-test')
   await tap('查看圣武士法表')
+  await page.locator('.catalog-ranks .active').filter({ hasText: '五环' }).waitFor()
+  await tap('一环')
   await spell('祝福术').waitFor()
   assert.equal(await page.locator('.rank-button').count(), 5)
   assert.equal(await page.locator('.ritual-tag').count(), 3)
@@ -86,6 +88,9 @@ async function check(page) {
   card.sheet.equipment = [{ name: '标枪', quantity: 1, note: '主手' }]
   await page.reload()
   await page.locator('.equipment-link').filter({ hasText: '标枪' }).first().click()
+  const smiteRanks = page.locator('.cast-pill').filter({ hasText: /^[1-5] 环$/ })
+  await smiteRanks.first().waitFor()
+  assert.deepEqual(await smiteRanks.allTextContents(), ['5 环', '4 环', '3 环', '2 环', '1 环'])
   await tap('5 环')
   await page.getByText('6d8 光耀', { exact: true }).waitFor()
   await tap('亡灵或邪魔 +1d8')
