@@ -16,7 +16,6 @@ const bundle = buildSync({
       '../utils/classicSpellReference',
       '../utils/spellCasting',
       '../utils/spellOrder',
-      '../utils/useSpellSources',
       '../utils/spellLedger',
       '../utils/editionNotes',
       '../utils/classicLoadout',
@@ -49,19 +48,21 @@ const { build, newHero, classes, backgrounds, races, keys, methods, resetScores 
   const cantrip = { name: '火焰箭', level: 0 }
   const low = { name: '侦测魔法', level: 1 }
   const high = { name: '流星爆', level: 9 }
-  const book = { name: '冰刃', level: 1, sourceTitle: '扩展', chosen: true }
+  const book = { name: '冰刃', level: 1 }
   const rows = [cantrip, low, high, book, { ...low, note: '专长' }]
   const groups = rules.groupSpells(rows)
   assert.deepEqual(groups.map(g => g.level), [9, 1, 0])
   assert.deepEqual(groups[1].spells, [book, low, rows[4]])
   assert.deepEqual(rules.sortedSpellNames(rows.map(x => x.name), rows), ['流星爆', '冰刃', '侦测魔法', '侦测魔法', '火焰箭'])
   assert.deepEqual(rules.spellRanks(9, true), [9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
-  const list = rules.useSpellSources(() => rows.map(s => ({ sourceTitle: '', ...s })))
-  assert.deepEqual(list.visible.value.map(s => s.level), [9, 1, 1, 0])
-  list.toggle('扩展')
-  assert.deepEqual(list.visible.value.map(s => s.name), ['流星爆', '冰刃', '侦测魔法', '侦测魔法', '火焰箭'])
-  list.toggle('扩展')
-  assert.equal(list.sources.value[0].selected, 1)
+  const options = ['控火术', '火焰箭', '吸收元素', '银光锐语', '侦测魔法', '地缚', '流星爆', '地颤'].map(name => ({ name }))
+  const sections = rules.grouped('法术', options, ['地缚', '流星爆'])
+  assert.deepEqual(sections.map(s => [s.id, s.items.map(item => item.name), s.selected]), [
+    ['', ['流星爆', '侦测魔法', '火焰箭'], 1],
+    ['XGE', ['地缚', '地颤', '吸收元素', '控火术'], 1],
+    ['SCC', ['银光锐语'], 0],
+  ])
+  assert.equal(options[0].name, '控火术')
   assert.deepEqual(rows.map(x => x.level), [0, 1, 9, 1, 1])
   const terms = [
     { key: '火焰箭', content: '戏法｜塑能｜1 个动作' },

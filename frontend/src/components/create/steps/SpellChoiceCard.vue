@@ -19,14 +19,14 @@ import { findKeyword } from '../../../stores/keywords'
 import { spellDescription } from '../../../utils/format'
 import { classicSpellMeta, inspectClassicSpell } from '../../../utils/inspectClassicSpell'
 
-const props = defineProps<{ spell: SpellOption; chosen?: boolean; caster?: string; grant?: string; sourceTitle?: string; browse?: boolean }>()
+const props = defineProps<{ spell: SpellOption; chosen?: boolean; caster?: string; grant?: string; browse?: boolean }>()
 const emit = defineEmits<{ pick: [] }>()
 function handleTap(): void {
   if (props.browse) showDetails()
   else emit('pick')
 }
 
-const metadata = computed(() => [classicSpellMeta(props.spell, props.caster), props.sourceTitle].filter(Boolean).join(' · '))
+const metadata = computed(() => classicSpellMeta(props.spell, props.caster))
 const description = computed(() =>
   spellDescription(props.spell.description || findKeyword(props.spell.name)?.summary).replace(/[\[\]]/g, ''),
 )

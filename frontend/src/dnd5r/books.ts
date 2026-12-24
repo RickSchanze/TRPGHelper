@@ -62,10 +62,15 @@ export function grouped(kind: string, options: Choice[], selected: string[]) {
     if (!groups.has(id)) groups.set(id, [])
     groups.get(id)!.push(option)
   }
-  return Array.from(groups, ([id, items]) => ({
+  const sections = Array.from(groups, ([id, items]) => ({
     id,
     title: bookTitle(id),
     items,
     selected: items.filter((x) => selected.includes(x.name)).length,
   }))
+  if (kind === '法术') {
+    sections.sort((a, b) => Number(!!a.id) - Number(!!b.id))
+    for (const section of sections) section.items.sort((a, b) => compareSpellNames(a.name, b.name))
+  }
+  return sections
 }
