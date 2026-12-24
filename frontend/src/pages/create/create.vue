@@ -323,16 +323,16 @@
         </view>
 
         <view class="attr-sources">
-          <view v-for="(source, index) in attributeSheetRow.sources" :key="index" class="attr-source">
+          <view v-for="(source, index) in attributeSheetSources" :key="index" class="attr-source">
             <view class="attr-source-main">
               <text class="attr-source-label">{{ source.label }}</text>
-              <text class="attr-source-value" :class="{ 'attr-source-plus': source.label !== '初始' }">
-                {{ source.label === '初始' ? source.value : signed(source.value) }}
+              <text class="attr-source-value" :class="{ 'attr-source-plus': !source.base }">
+                {{ source.base ? source.value : signed(source.value) }}
               </text>
             </view>
-            <view class="attr-source-note muted">{{ source.note }}</view>
+            <view v-if="source.note" class="attr-source-note muted">{{ source.note }}</view>
           </view>
-          <view v-if="!attributeSheetRow.sources.length" class="muted">还没有数值。</view>
+          <view v-if="!attributeSheetSources.length" class="muted">还没有数值。</view>
         </view>
 
         <button class="btn attr-sheet-done" hover-class="btn-pressed" hover-stay-time="80" @tap="closeAttributeSheet">
@@ -436,6 +436,7 @@ import { careerChoices, splitCareerPicks, type ChoiceOption } from '../../utils/
 import { druidMeleeOptions, equipmentArmor, equipmentWeapon, simpleWeaponNames, simpleWeaponOptions } from '../../utils/dndEquipment'
 import { classicDefense } from '../../utils/classicLoadout'
 import { attributeSourceLines } from '../../utils/format'
+import { attributeParts, levelSource } from '../../utils/attributeSources'
 import { usePopupMotion } from '../../utils/popupMotion'
 import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
 import { preparedNote as preparedMarker, preparationLimit } from '../../utils/wizardSpells'
@@ -975,7 +976,7 @@ const attributeRows = computed<AttributeRow[]>(() =>
           label: `种族「${raceName}」`,
           note: '任意两项 +2 / +1',
           value: 2,
-          short: '种族',
+          short: `种族「${raceName}」自选`,
         })
       }
 
@@ -984,7 +985,7 @@ const attributeRows = computed<AttributeRow[]>(() =>
           label: `种族「${raceName}」`,
           note: '任意两项 +2 / +1',
           value: 1,
-          short: '种族',
+          short: `种族「${raceName}」自选`,
         })
       }
     } else if (!isUpgrade.value) {
@@ -996,7 +997,6 @@ const attributeRows = computed<AttributeRow[]>(() =>
               label: `种族「${race.name}」`,
               note: `${bonus.label} +${bonus.value}`,
               value: bonus.value,
-              short: race.name,
             })
           }
         }
@@ -1006,7 +1006,7 @@ const attributeRows = computed<AttributeRow[]>(() =>
             label: `种族「${race.name}」`,
             note: raceChoice.value.label,
             value: raceChoice.value.value,
-            short: '自选',
+            short: `种族「${race.name}」自选`,
           })
         }
       }
@@ -1019,7 +1019,6 @@ const attributeRows = computed<AttributeRow[]>(() =>
               label: `亚种「${subrace.name}」`,
               note: `${bonus.label} +${bonus.value}`,
               value: bonus.value,
-              short: subrace.name,
             })
           }
         }
@@ -1038,10 +1037,10 @@ const attributeRows = computed<AttributeRow[]>(() =>
         const applied = Math.min(wanted, Math.max(0, 20 - withoutAsi))
         if (applied > 0) {
           sources.push({
-            label: selectedFeat.value?.name ?? `属性提升（第 ${upgradeTargetLevel.value} 级）`,
+            label: levelSource(upgradeCard.value?.className || '', upgradeTargetLevel.value + '级',
+              selectedFeat.value ? '专长「' + selectedFeat.value.name + '」' : '属性值提升'),
             note: '升级时选择，上限 20',
             value: applied,
-            short: selectedFeat.value?.name ?? `第 ${upgradeTargetLevel.value} 级属性提升`,
           })
         }
       }
@@ -1288,6 +1287,18 @@ async function rollHitDie(): Promise<void> {
 const attributeSheetRow = computed<AttributeRow | null>(
   () => attributeRows.value.find((row) => row.key === attributeSheetKey.value) ?? null,
 )
+const attributeSheetSources = computed(() => {
+  const row = attributeSheetRow.value
+  if (!row) return []
+  const card = upgradeCard.value
+  const prior = isUpgrade.value && card?.sheet.attributes.find(a => a.key === row.key)
+  const lines = row.sources.map(s => ({ ...s, base: s.label === '初始' || s.label === '原卡' }))
+  if (!card || !prior) return lines
+  return [
+    ...attributeParts(card, prior).map(s => ({ ...s, note: '' })),
+    ...lines.filter(s => !s.base),
+  ]
+})
 const statSheetRow = computed<StatRow | null>(
   () => attributeSnapshot.value.find((row) => row.key === statSheetKey.value) ?? null,
 )

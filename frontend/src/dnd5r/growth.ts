@@ -1,4 +1,5 @@
 import type { CharacterDetail, SheetSpell } from '../api/types'
+import { levelSource } from '../utils/attributeSources'
 import {
   instruments,
   keys,
@@ -99,12 +100,12 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   const slotCounts = slots(cast?.type, l)
   const rank = slotCounts.reduce((n, v, i) => (v ? i + 1 : n), 0)
   const pb = proficiency(total)
-  const addStat = (key: string, n: number, max = 20) => {
+  const addStat = (key: string, n: number, name: string, max = 20) => {
     const a = sheet.attributes.find((x) => x.key === key)
     if (!a) return
     const increase = Math.max(0, Math.min(n, max - a.value))
-    const source = n === 4 ? gains[0] : feat || '属性值提升'
-    if (increase) a.formula = (a.formula || String(a.value)) + ' + ' + job + ' ' + l + '级' + source + ' +' + increase
+    const source = levelSource(job, l + '级', name)
+    if (increase) a.formula = (a.formula || String(a.value)) + ' + ' + source + ' +' + increase
     a.value += increase
   }
   const stat = (key: string) => sheet.attributes.find((x) => x.key === key)?.value ?? 10
@@ -159,7 +160,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
             '每次 +1，可重复选择同一属性，最高 20。'
           )
         )
-        if (key) addStat(key, 1)
+        if (key) addStat(key, 1, '属性值提升（' + title + '）')
       }
     } else {
       const f = options.find((x) => x.name === choice)
@@ -178,14 +179,14 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
         if (featKey) {
           featCapped = stat(featKey) >= limit
           if (featCapped) save('专长属性上限', ['已达上限'])
-          else addStat(featKey, 1, limit)
+          else addStat(featKey, 1, '专长「' + feat + '」', limit)
         }
         if (feat === '元素掌控') one('能量掌控', elements, '选择一种法术伤害类型，每次必须不同。')
       }
     }
   }
   if (l === 20 && ['武僧', '野蛮人'].includes(job))
-    for (const k of job === '武僧' ? ['DEX', 'WIS'] : ['STR', 'CON']) addStat(k, 4, 25)
+    for (const k of job === '武僧' ? ['DEX', 'WIS'] : ['STR', 'CON']) addStat(k, 4, gains[0], 25)
   const mod = (k: string) => modifier(next, k)
   const delta = (k: string) => mod(k) - modifier(old, k)
   const trained = sheet.skills.filter((x) => /熟练|专精/.test(x.note || '')).map((x) => x.name)

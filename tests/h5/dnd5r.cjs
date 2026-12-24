@@ -719,6 +719,34 @@ async function main() {
     await page.locator('.sheet-feats').filter({ hasText: /法师 4级.*元素掌控.*智力 \+1.*火焰/ }).waitFor()
     await page.locator('.sheet-paths').scrollIntoViewIfNeeded()
     await preview('sheetFeats')
+    const clickAttribute = async name => {
+      const cell = page.locator('#attributes .number-cell').filter({ hasText: name })
+      assert.equal(await cell.locator('.number-source').count(), 0)
+      await cell.click()
+      await page.locator('.cast-panel .number-sources').first().waitFor()
+    }
+    await clickAttribute('智力')
+    await page.locator('.cast-panel .source-name').filter({ hasText: /法师 4级.*专长「元素掌控」/ }).waitFor()
+    await page.locator('.cast-close').click()
+    // Reopen a legacy 5R card whose formula only stores numeric bonuses.
+    const legacy = structuredClone(card)
+    legacy.sheet.backgroundName = '罪犯'
+    Object.assign(legacy.sheet.attributes.find(a => a.key === 'DEX'), { value: 17, formula: '14 +2 +1' })
+    Object.assign(legacy.sheet.featureChoices, { '专长 · 4级': '强健身心', '专长属性 · 4级': '敏捷' })
+    const legacyURL = '**/api/characters/' + legacy.id
+    await page.route(legacyURL, route => route.fulfill({ json: legacy }))
+    await page.reload()
+    await clickAttribute('敏捷')
+    const sourceSections = page.locator('.cast-panel .number-sources')
+    assert.equal(await sourceSections.count(), 2)
+    assert.deepEqual(await sourceSections.first().locator('.source-name').allTextContents(),
+      ['初始', '背景「罪犯」', '法师 4级 · 专长「强健身心」'])
+    assert.deepEqual(await sourceSections.first().locator('.amount').allTextContents(), ['14', '+2', '+1'])
+    assert.match(await sourceSections.last().innerText(), /敏捷调整值[\s\S]*\+3/)
+    await preview('legacyDex')
+    await page.locator('.cast-close').click()
+    await page.unroute(legacyURL)
+    await page.reload()
     await page.locator('.sheet-paths').filter({ hasText: /剑咏者.*战歌训练/ }).waitFor()
     assert.deepEqual(errors, [])
     await page.goto('http://localhost:5080/#/pages/create/create')

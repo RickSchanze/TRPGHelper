@@ -1,6 +1,6 @@
-import type { CharacterDetail, EquipmentResponse, SheetAttribute, SheetSkill } from '../api/types'
+import type { CharacterDetail, EquipmentResponse, SheetSkill } from '../api/types'
 import { abilityNames, readFeats } from './feats'
-import { attributeSourceLines } from './format'
+import { attributeParts } from './attributeSources'
 import { classicDefense } from './classicLoadout'
 import { classicHitDie } from './cardResources'
 import { splitCareerPicks } from './careerChoices'
@@ -19,35 +19,6 @@ export interface SheetNumber {
   caption?: string
   bonus?: number
   trained?: boolean
-}
-
-function attributeSources(card: CharacterDetail, attribute: SheetAttribute) {
-  const lines = attributeSourceLines(attribute.formula)
-  const { backgroundName, featureChoices } = card.sheet
-  // Early 5R cards saved only "score + background + increase ...".
-  const numeric = card.systemCode === 'dnd5r' && /^\d+$/.test(lines[0])
-  const upgrades = numeric ? Object.entries(featureChoices).flatMap(([key, value]) => {
-    const level = /^(?:专长属性|第一点|第二点) · (.+)$/.exec(key)?.[1]
-    if (!level || value !== attribute.label || featureChoices['专长属性上限 · ' + level]) return []
-    return [level + (featureChoices['专长 · ' + level] || '属性值提升')]
-  }) : []
-  const parts: StatSource[] = []
-  for (const [i, line] of lines.entries()) {
-    const match = /^(?:(.+) )?([+-]?\d+)$/.exec(line)
-    if (!match) continue
-    const value = Number(match[2])
-    if (i && !value) continue
-    let label = match[1]
-    if (!label && !i) label = '初始'
-    if (!label && numeric && i === 1) label = (backgroundName || '') + '背景'
-    if (!label) label = upgrades.shift() || '升级提升'
-    parts.push(part(label, value, !i))
-  }
-  if (!parts.some(p => p.base)) {
-    const method = lines[0] && !/^[+-]/.test(lines[0]) ? lines[0] : '角色卡记录'
-    parts.unshift(part(method, attribute.value - total(parts), true))
-  }
-  return explain(parts, attribute.value)
 }
 
 function hitPointSources(card: CharacterDetail, feats: string[], dragon: number) {
@@ -135,7 +106,7 @@ export function sheetNumbers(card: CharacterDetail, catalog?: EquipmentResponse)
   const modifier = (key: string) => part(abilityNames[key] + '调整值', mod(key))
   const attributes = sheet.attributes.map(a => ({
     key: 'attribute-' + a.key, label: a.label, display: String(a.value),
-    caption: signed(mod(a.key)), bonus: mod(a.key) + jack, sources: attributeSources(card, a),
+    caption: signed(mod(a.key)), bonus: mod(a.key) + jack, sources: explain(attributeParts(card, a), a.value),
   }))
   const bg = revised && backgrounds.find(b => b.name === sheet.backgroundName)
   const expert = new Set(classic ? Object.entries(choices)

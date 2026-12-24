@@ -22,14 +22,13 @@ const name = computed(() => props.row.label.replace(/豁免$/, ''))
 const keyword = computed(() => (findKeyword(name.value) ? '[' + name.value + ']' : name.value))
 const selected = ref(['floor', 'aura', 'might', ...(props.concentration ? ['focus'] : []), ...(revised.value ? ['danger'] : [])])
 const plan = computed(() => checkPlan(props.card, props.row, mode.value, selected.value))
+const attribute = computed(() => props.row.key.startsWith('attribute-'))
 const sources = computed(() => {
   const { row } = props
-  const lines = [...row.sources]
-  if (row.key.startsWith('attribute-')) {
-    lines.push('属性值 ' + row.display + ' 的调整值 ' + row.caption)
-    if (row.bonus != null && row.bonus !== Number(row.caption))
-      lines.push('万事通 ' + signedBonus(row.bonus - Number(row.caption)))
-  }
+  if (!attribute.value) return [...row.sources, ...plan.value.notes]
+  const lines = [row.label + '调整值（向下取整） ' + row.caption]
+  if (row.bonus != null && row.bonus !== Number(row.caption))
+    lines.push('万事通（熟练加值的一半） ' + signedBonus(row.bonus - Number(row.caption)))
   return lines.concat(plan.value.notes)
 })
 function toggle(key: string) {
@@ -67,7 +66,8 @@ async function roll() {
           <text>{{ plan.rollMode.name }} · {{ plan.expression }}</text>
           <text class="cast-result-range">{{ signedBonus(plan.bonus) }}</text>
         </view>
-        <NumberSources :lines="sources" />
+        <NumberSources v-if="attribute" :heading="row.label + '值 ' + row.display + ' 的来源'" :lines="row.sources" />
+        <NumberSources :heading="attribute ? '检定加值' : '数值来源'" :lines="sources" />
         <view v-if="plan.up.length || plan.down.length" class="cast-condition">
           <view v-for="line in plan.up" :key="line">优势 · {{ line }}</view>
           <view v-for="line in plan.down" :key="line">劣势 · {{ line }}</view>

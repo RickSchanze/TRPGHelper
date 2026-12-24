@@ -402,8 +402,39 @@ function base(job) {
     圣职: '奇术使', 原初职能: '术师' })
   cleric.sheet.skills = [{ name: '奥秘', value: rules.abilityMod(cleric.sheet,'INT') + 8, note: '职业加值 +8' }]
   const sources = rules.sheetNumbers(cleric)
-  assert.deepEqual(sources.attributes.find(a => a.label === '感知').sources, ['初始 15', '农民背景 +2', '4级元素掌控 +1'])
+  assert.deepEqual(sources.attributes.find(a => a.label === '感知').sources, ['初始 15', '背景「农民」 +2', '牧师 4级 · 专长「元素掌控」 +1'])
   assert.deepEqual(sources.skills[0].sources.slice(1), ['奇术使（感知） +4', '术师（感知） +4'])
+}
+{
+  const card = base('战士')
+  card.level = 4
+  card.sheet.backgroundName = '罪犯'
+  const dex = card.sheet.attributes.find(a => a.key === 'DEX')
+  const details = () => rules.sheetNumbers(card).attributes.find(a => a.label === '敏捷').sources
+  dex.value = 17
+  Object.assign(card.sheet.featureChoices, { '专长 · 4级': '强健身心', '专长属性 · 4级': '敏捷' })
+  for (const formula of ['14 + 2 + 1', '14 +2 +1', '14+2+1', '+2 +1', '初始 14 + 2 + 1', '14 ＋2 ＋1']) {
+    dex.formula = formula
+    const rows = details()
+    assert.match(rows[0], /^初始.* 14$/)
+    assert.deepEqual(rows.slice(1), ['背景「罪犯」 +2', '战士 4级 · 专长「强健身心」 +1'], formula)
+  }
+  dex.formula = '14 +2 +1'
+  card.subclassName = '勇士'
+  const upgraded = levelUp(levelUp(card), '勇士', { 专长: ['属性值提升'], 第一点: ['敏捷'], 第二点: ['体质'] })
+  const upgradedDex = rules.sheetNumbers(upgraded).attributes.find(a => a.label === '敏捷')
+  assert.equal(upgradedDex.display, '18')
+  assert.deepEqual(upgradedDex.sources, ['初始 14', '背景「罪犯」 +2', '战士 4级 · 专长「强健身心」 +1', '战士 6级 · 属性值提升（第一点） +1'])
+  dex.formula = '16 + 0 + 1'
+  assert.deepEqual(details(), ['初始 16', '战士 4级 · 专长「强健身心」 +1'])
+  card.sheet.featureChoices = { '专长 · 游荡者 4级': '属性值提升', '第一点 · 游荡者 4级': '敏捷', '第二点 · 游荡者 4级': '敏捷' }
+  dex.formula = '13 + 2 + 1 + 1'
+  assert.deepEqual(details().slice(2), ['游荡者 4级 · 属性值提升（第一点） +1', '游荡者 4级 · 属性值提升（第二点） +1'])
+  card.systemCode = 'dnd5e'
+  card.raceName = '精灵'
+  card.sheet.featureChoices = { 'feat:4': JSON.stringify({ id: 'athlete', choices: { ability: ['DEX'] } }) }
+  dex.formula = '初始 14 + 精灵 +2 +2 + 运动员 +1'
+  assert.deepEqual(details(), ['初始 14', '种族「精灵」 +2', '战士 4级 · 专长「运动员」 +1'])
 }
 {
   const combat = { combat: true, outside: false, maintain: true }

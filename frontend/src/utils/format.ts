@@ -49,9 +49,19 @@ export function formatDateTime(value?: string | null): string {
 }
 
 export function attributeSourceLines(formula?: string | null): string[] {
-  return (formula ?? '').split(/\r?\n|[ \t]+\+[ \t]+/).map((part, index) => {
+  const text = (formula || '').trim().replace(/＋/g, '+')
+  // An older numeric formula can still precede named increases after a new level.
+  return text.split(/\r?\n|[ \t]+\+[ \t]+/).flatMap((part, index) => {
+    const term = part.trim()
+    if (!term) return []
+    const numeric = /^(?:(初始(?:值)?|基础值|标准数组|掷骰|手动填写)\s+)?(\+?\s*\d+(?:\s*\+\s*\d+)*)$/.exec(term)
+    if (numeric) {
+      return (numeric[2].match(/\d+/g) || []).map((value, i) => {
+        if (index || i || numeric[2].startsWith('+')) return '+' + value
+        return numeric[1] ? numeric[1] + ' ' + value : value
+      })
+    }
     // 旧车卡会把已带加值的简称再拼接一次，例如「精灵 +2 +2」。
-    const source = part.trim().replace(/^(.+?)\s+(\+\d+)\s+\2$/, '$1 $2')
-    return index > 0 && /^\d+$/.test(source) ? `+${source}` : source
-  }).filter(Boolean)
+    return [term.replace(/^(.+?)\s+(\+\d+)\s+\2$/, '$1 $2')]
+  })
 }
