@@ -27,6 +27,10 @@ function proofread(rules, spells, books) {
       .replaceAll('速度速度', '速度')
       .replaceAll('全身掩护掩护', '全身掩护')
       .replaceAll('感知（察觉或求生）', '感知（察觉或生存）')
+    if (name === '法术反制') spells[name] = spells[name].replace(
+      '如果那道法术是使用法术位施展的，则法术位并不会被消耗。',
+      '若目标使用法术位施展被打断的法术，目标保留该法术位。你用于施展法术反制的法术位照常消耗。'
+    )
   }
   const adapted = new Set(books.paths.flatMap((p) => (p.levels[3] || []).map((n) => p.name + '/' + n)))
   rules.专长.翠色魔法 = rules.专长.翠色魔法.replace('Benfits', 'Benefits')

@@ -27,6 +27,7 @@
             />
 
             <view class="kw-body">
+              <NumberSources v-if="card.sources?.length" :lines="card.sources" />
               <template v-if="card.content && card.key.startsWith('5R/')">
                 <image v-if="card.imageUrl && !failedImages.has(card.id)" class="kw-image kw-portrait"
                   :src="card.imageUrl" mode="aspectFit" @error="onImageError(card.id)" />
@@ -34,7 +35,7 @@
               </template>
               <text v-else-if="card.key.startsWith('COC7/')" class="kw-content">{{card.content}}</text>
               <KeywordText v-else-if="card.content" class="kw-content" auto :skip="card.title" :text="card.content" />
-              <text v-else class="kw-empty">没有找到「{{ card.key }}」的解释。</text>
+              <text v-else-if="!card.sources?.length" class="kw-empty">没有找到「{{ card.key }}」的解释。</text>
             </view>
 
             <view v-if="card.isTop" class="kw-actions">
@@ -52,6 +53,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, ref } from 'vue'
+import NumberSources from '../SheetNumbers/NumberSources.vue'
 import KeywordText from '../KeywordText/KeywordText.vue'
 import {
   closeAllKeywords,
@@ -86,6 +88,7 @@ interface CardView {
   title: string
   summary: string
   content: string
+  sources?: string[]
   imageUrl: string
   /** 0 = 最前面，数字越大越靠后 */
   depth: number
@@ -106,6 +109,7 @@ const cards = computed<CardView[]>(() => {
       title: entry?.title || item.key,
       summary: formatRuleCopy(entry?.summary),
       content: formatRuleCopy(entry?.content),
+      sources: item.sources,
       imageUrl: resolveMediaUrl(entry?.imageUrl),
       depth,
       isTop: depth === 0,

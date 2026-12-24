@@ -144,7 +144,8 @@ async function apply() {
           {{ maintain ? '✓ ' : '' }}记录持续效果{{ facts.focus ? '与专注' : '' }}
         </button>
         <view v-if="replace" class="alert">施法将结束「{{ focus }}」的专注及关联召唤。</view>
-        <view v-if="payment.ritual">仪式按原环阶施放。请在施法结束时确认。</view>
+        <view v-if="payment.ritual">仪式按原环阶施放，不消耗法术位。请在施法结束时确认。</view>
+        <view v-else-if="!payment.slot">本次施法不消耗法术位。</view>
         <view class="alert" v-if="plan?.error">{{ plan.error }}</view>
         <view v-else>本次 · {{ plan?.summary }}。掷骰不重复扣费。</view>
         <button class="commit-cast" :disabled="busy || !!plan?.error" @tap="apply">

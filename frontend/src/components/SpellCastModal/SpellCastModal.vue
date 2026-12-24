@@ -214,10 +214,11 @@ const ritualLabel = computed(() => {
   return ritualForClass(props.card.className === '法师' && !isBookSpell(props.known) ? undefined : props.card.className)
 })
 const castingCost = computed(() => {
-  if (!props.known.level) return '戏法'
+  if (!props.known.level) return '戏法不消耗法术位'
   if (props.known.note?.includes('仪式施法者') || ['远古奥秘之书', '链之魔契'].includes(props.known.note ?? '')) return '只能作为仪式法术使用，不消耗法术位'
-  if (props.known.note === '玄奥秘法') return '玄奥秘法 · 长休结束后恢复施放次数'
-  if (props.known.note?.includes('魔法学徒')) return '魔法学徒 · 每次长休结束后可施放一次'
+  if (props.known.note === '玄奥秘法') return '玄奥秘法 · 不消耗法术位，长休结束后恢复施放次数'
+  if (props.known.note?.includes('魔法学徒')) return '魔法学徒 · 每次长休结束后可免法术位施放一次'
+  if (props.known.note?.includes('种族')) return '种族施法 · 消耗种族施法次数，不消耗法术位'
   const choices = props.card.sheet.featureChoices ?? {}
   if (props.card.subclassName === '变化学派' && props.card.level >= 10 && props.known.name === '变形术' && unprepared.value) {
     return '未准备 · 可用变形生物对自身免费施放，限挑战等级不超过 1 的野兽，每次短休或长休恢复。'
@@ -228,7 +229,7 @@ const castingCost = computed(() => {
   if (signature && slot === 3) return '招牌法术 · 短休或长休结束后可施放一次，不消耗法术位'
   const mastery = [choices['spellMastery1:18'], choices['spellMastery2:18']].includes(props.known.name)
   if (mastery && slot === props.known.level) return '法术精通 · 准备该法术后，施放时不消耗法术位'
-  return `${spellRankLabel(slot)}${pact ? '契约法术位' : '法术位'}`
+  return `1 个${spellRankLabel(slot)}${pact ? '契约法术位' : '法术位'}`
 })
 const bonusLine = computed(() => {
   const { abilityLabel, modifier, proficiency } = casting.value

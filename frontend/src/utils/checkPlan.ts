@@ -29,7 +29,7 @@ export function checkPlan(card: CharacterDetail, row: SheetNumber, mode: RollMod
   const def = gear ? defense(sheet, jobs, raceName, gear) : classicDefense(card, sheet.equipment)
   const stealth = gear ? armors[baseName(gear.护甲)]?.stealth : 'stealth' in def && def.stealth
   const barbarian = level('野蛮人')
-  const trained = skill && row.sources.some((text) => !text.includes('未熟练') && /熟练|专精/.test(text))
+  const trained = skill && (row.trained ?? row.sources.some((text) => !text.includes('未熟练') && /熟练|专精/.test(text)))
   const up: string[] = []
   const down: string[] = []
   const notes: string[] = []
@@ -95,6 +95,7 @@ export function checkPlan(card: CharacterDetail, row: SheetNumber, mode: RollMod
     (save || skill || !revised) && active('die', save ? '祝福术' : '神导术', save ? '豁免 +1d4' : '本次检定 +1d4')
   const effective = resolveMode(mode, up.length > 0, down.length > 0)
   const rollMode = rollModes.find((m) => m.key === effective)!
+  if (extra) notes.push((save ? '祝福术' : '神导术') + ' +1d4')
   const expression = rollMode.dice + (extra ? '+1d4' : '') + signedBonus(bonus)
   function apply(roll: CombatRoll) {
     let { total, detail } = roll

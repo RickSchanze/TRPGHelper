@@ -7,6 +7,7 @@ import { findKeyword } from '../../stores/keywords'
 import { checkPlan } from '../../utils/checkPlan'
 import RuleText from '../../dnd5r/RuleText.vue'
 import KeywordText from '../KeywordText/KeywordText.vue'
+import NumberSources from './NumberSources.vue'
 
 const props = defineProps<{ card: CharacterDetail; row: SheetNumber; concentration?: number }>()
 const emit = defineEmits<{ close: []; resolve: [success: boolean] }>()
@@ -21,6 +22,16 @@ const name = computed(() => props.row.label.replace(/豁免$/, ''))
 const keyword = computed(() => (findKeyword(name.value) ? '[' + name.value + ']' : name.value))
 const selected = ref(['floor', 'aura', 'might', ...(props.concentration ? ['focus'] : []), ...(revised.value ? ['danger'] : [])])
 const plan = computed(() => checkPlan(props.card, props.row, mode.value, selected.value))
+const sources = computed(() => {
+  const { row } = props
+  const lines = [...row.sources]
+  if (row.key.startsWith('attribute-')) {
+    lines.push('属性值 ' + row.display + ' 的调整值 ' + row.caption)
+    if (row.bonus != null && row.bonus !== Number(row.caption))
+      lines.push('万事通 ' + signedBonus(row.bonus - Number(row.caption)))
+  }
+  return lines.concat(plan.value.notes)
+})
 function toggle(key: string) {
   if (busy.value) return
   selected.value = selected.value.includes(key) ? selected.value.filter((k) => k !== key) : [...selected.value, key]
@@ -56,15 +67,10 @@ async function roll() {
           <text>{{ plan.rollMode.name }} · {{ plan.expression }}</text>
           <text class="cast-result-range">{{ signedBonus(plan.bonus) }}</text>
         </view>
-        <view v-if="row.key.startsWith('attribute-')" class="cast-calculation">
-          属性值 {{ row.display }} · 调整值 {{ row.caption
-          }}{{ row.bonus !== Number(row.caption) ? ' · 已计入万事通' : '' }}
-        </view>
-        <view v-for="(line, i) in row.sources" :key="i" class="cast-calculation">{{ line }}</view>
-        <view v-for="line in plan.notes" :key="line" class="cast-calculation">{{ line }}</view>
+        <NumberSources :lines="sources" />
         <view v-if="plan.up.length || plan.down.length" class="cast-condition">
-          <view v-if="plan.up.length">优势 · {{ plan.up.join('、') }}</view>
-          <view v-if="plan.down.length">劣势 · {{ plan.down.join('、') }}</view>
+          <view v-for="line in plan.up" :key="line">优势 · {{ line }}</view>
+          <view v-for="line in plan.down" :key="line">劣势 · {{ line }}</view>
           <view v-if="plan.rollMode.key !== mode">已合并所选状况，优势与劣势同时存在时互相抵消。</view>
         </view>
         <view v-for="o in plan.options" :key="o.key" class="condition-row">

@@ -75,6 +75,7 @@ import { useCreation } from './useCreation'
 import { costs, labels, methods, resetScores } from '../rules'
 import { suggested } from '../guidance'
 import { openKeyword } from '../../stores/keywords'
+import { attributeSourceLines } from '../../utils/format'
 const { h, page, model } = useCreation()
 const primary = computed(() => model.value.job?.primary.map(k => labels[k]).join('、'))
 const snapshot = computed(() => {
@@ -92,8 +93,8 @@ function modifier(score: number) {
 }
 function showSource(label: string, formula: string, value: number) {
   const key = '5R/属性来源/' + label
-  openKeyword(key, { key, title: label, summary: modifier(value),
-    content: '基础值 + ' + h.value.origin + '背景加值\n' + formula + ' = ' + value })
+  openKeyword(key, { key, title: label, summary: '属性值 ' + value + ' · ' + modifier(value), content: '' },
+    attributeSourceLines(formula))
 }
 function pairedBonus() {
   const order = (model.value.bg?.abilities || []).map((k) => labels[k])

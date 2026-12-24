@@ -6,7 +6,10 @@
         <button class="control" @tap="edit">调整装备</button>
       </template>
       <template v-else>
-        <view>AC {{ preview.armorClass }} · 速度 {{ preview.speed }} 尺</view>
+        <view>
+          <text class="equipment-link" @tap="inspectStat('ac')">AC {{ preview.armorClass }}</text> ·
+          <text class="equipment-link" @tap="inspectStat('speed')">速度 {{ preview.speed }} 尺</text>
+        </view>
         <button class="control" :disabled="busy" @tap="draft = undefined">取消</button>
         <button class="control save" :disabled="busy" @tap="save">保存装备</button>
       </template>
@@ -44,6 +47,7 @@
 import { computed, ref } from 'vue'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem } from '../../api/types'
 import { request } from '../../api/http'
+import { inspectGearStat } from '../../utils/numberDetails'
 import { classicDefense, changeSlot } from '../../utils/classicLoadout'
 import { preferredWeaponAbility, weaponAbilityModifier, weaponAttack, weaponUses } from '../../utils/weaponAttack'
 import { signedBonus } from '../../utils/combatRoll'
@@ -77,6 +81,11 @@ const preview = computed(() => {
   const combat = card.sheet.combat
   return { ...combat, armorClass: combat.armorClass + after.ac - before.ac, speed: combat.speed + after.speed - before.speed }
 })
+function inspectStat(key: 'ac' | 'speed') {
+  if (!props.card || !draft.value) return
+  const sheet = { ...props.card.sheet, equipment: draft.value, combat: preview.value }
+  inspectGearStat({ ...props.card, sheet }, key, props.catalog)
+}
 async function save() {
   if (!props.card || !draft.value || busy.value) return
   busy.value = true

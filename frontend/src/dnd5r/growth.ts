@@ -103,7 +103,8 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     const a = sheet.attributes.find((x) => x.key === key)
     if (!a) return
     const increase = Math.max(0, Math.min(n, max - a.value))
-    a.formula = (a.formula || String(a.value)) + ' + ' + increase
+    const source = n === 4 ? gains[0] : feat || '属性值提升'
+    if (increase) a.formula = (a.formula || String(a.value)) + ' + ' + job + ' ' + l + '级' + source + ' +' + increase
     a.value += increase
   }
   const stat = (key: string) => sheet.attributes.find((x) => x.key === key)?.value ?? 10

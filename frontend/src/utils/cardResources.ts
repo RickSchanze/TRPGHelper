@@ -12,6 +12,7 @@ export interface CardResource {
   maximum: number | null
   current: number | null
   unit?: string
+  sources?: string[]
 }
 
 const classIds: Record<string, string> = {
@@ -24,6 +25,8 @@ const hitDice: Record<string, number> = {
   barbarian: 12, fighter: 10, paladin: 10, ranger: 10, bard: 8, cleric: 8, druid: 8,
   monk: 8, rogue: 8, warlock: 8, sorcerer: 6, wizard: 6,
 }
+
+export const classicHitDie = (name: string) => hitDice[classIds[name]]
 
 const descriptions = {
   action: '你在自己回合通常有一个动作，可以用来攻击、施法、疾走、撤离或协助同伴。',

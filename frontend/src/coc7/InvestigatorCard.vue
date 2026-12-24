@@ -2,7 +2,8 @@
 import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import CardResourcePanel from '../components/CardResourcePanel/CardResourcePanel.vue'
-import { derived, half, fifth, fields, finances, credit, myth, type Points } from './rules'
+import { adjust, ageRule, derived, half, fifth, fields, finances, credit, myth, type Points } from './rules'
+import { explain, part } from '../utils/statSources'
 import { check, modes as dice } from './checks'
 import CombatPanel from './CombatPanel.vue'
 import RuleLink from './RuleLink.vue'
@@ -20,9 +21,27 @@ const stats = computed(() => derived(v.value, props.card.age || 25))
 const cr = computed(() => props.card.sheet.skills.find((s) => s.name === credit)?.value || 0)
 const wealth = computed(() => finances(cr.value, !!c.value?.modern))
 const current = (key: string, n: number) => props.card.sheet.resourceValues?.[key] ?? n
-const attributes = computed(() =>
-  props.card.sheet.attributes.map((a) => (a.key === 'Luck' ? { ...a, value: current('luck', a.value) } : a)),
-)
+const attributes = computed(() => {
+  const original = c.value ? adjust(c.value).sources : {}
+  return props.card.sheet.attributes.map(a => {
+    const value = a.key === 'Luck' ? current('luck', a.value) : a.value
+    const sources = explain(original[a.key] || [], a.value)
+    if (value !== a.value) sources.push(...explain([part('当前调整', value - a.value)]))
+    return { ...a, value, sources }
+  })
+})
+const agePenalty = computed(() => ageRule(props.card.age || 25).tier)
+const movement = computed(() => [
+  '力量 ' + v.value.STR, '敏捷 ' + v.value.DEX, '体型 ' + v.value.SIZ,
+  '基础移动率 ' + (stats.value.MOV + agePenalty.value),
+  ...(agePenalty.value ? ['年龄调整 −' + agePenalty.value] : []),
+])
+const buildSources = computed(() => ['力量 ' + v.value.STR, '体型 ' + v.value.SIZ, '查表合计 ' + (v.value.STR + v.value.SIZ)])
+function skillSources(note: string | undefined, value: number) {
+  if (!note) return explain([], value)
+  return note.split(' · ').filter(line => !/^(本职|兴趣) 0$/.test(line))
+    .map(line => line.replace(/^(本职|兴趣|成长) (\d+)$/, '$1 +$2'))
+}
 const resources = computed(() => {
   const { HP, MP, SAN } = stats.value
   const maximum = 99 - (props.card.sheet.skills.find((s) => s.name === myth)?.value || 0)
@@ -33,6 +52,7 @@ const resources = computed(() => {
       maximum: HP,
       current: current('hp', HP),
       description: '体质与体型之和的十分之一，向下取整。',
+      sources: ['体质 ' + v.value.CON, '体型 ' + v.value.SIZ, '合计 ÷ 10 向下取整'],
     },
     {
       key: 'mp',
@@ -40,6 +60,7 @@ const resources = computed(() => {
       maximum: MP,
       current: current('mp', MP),
       description: '意志的五分之一，向下取整。',
+      sources: ['意志 ' + v.value.POW, '除以 5 向下取整'],
     },
     {
       key: 'san',
@@ -47,6 +68,7 @@ const resources = computed(() => {
       maximum,
       current: current('san', SAN),
       description: '初始理智 ' + SAN + '，最大理智为 99 减去克苏鲁神话。',
+      sources: ['初始意志 ' + SAN, '上限基础 99', '克苏鲁神话 −' + (99 - maximum)],
     },
     {
       key: 'luck',
@@ -54,6 +76,7 @@ const resources = computed(() => {
       maximum: 99,
       current: current('luck', v.value.Luck),
       description: '初始幸运 ' + v.value.Luck + '。',
+      sources: ['初始幸运 ' + v.value.Luck, '上限 99'],
     },
   ]
 })
@@ -125,11 +148,11 @@ async function test(name: string, n: number) {
       <view class="title">调查员状态</view>
       <view v-if="c" class="hint">{{ c.method === 'buy' ? '购点 · ' + (c.pointBudget ?? 460) + ' 点' : '天命 · 标准掷骰' }}</view>
       <CardResourcePanel :read-only="readOnly" enforce-maximum :card-id="card.id" :resources="resources" @saved="$emit('resources', $event)" />
-      <view class="stats"
-        ><view>移动 MOV　{{ stats.MOV }}</view
-        ><view>体格　{{ stats.体格 }}</view
-        ><view>DB　{{ stats.DB }}</view></view
-      >
+      <view class="stats">
+        <view><RuleLink name="移动率" :value="stats.MOV" :sources="movement">移动 MOV　{{ stats.MOV }}</RuleLink></view>
+        <view><RuleLink name="体格" :value="stats.体格" :sources="buildSources">体格　{{ stats.体格 }}</RuleLink></view>
+        <view><RuleLink name="伤害加值" :value="stats.DB" :sources="buildSources">DB　{{ stats.DB }}</RuleLink></view>
+      </view>
     </view>
     <CombatPanel v-if="v.DEX" :card="card" :dex="v.DEX" :db="stats.DB" />
     <view id="investigator-stats" class="paper">
@@ -149,8 +172,8 @@ async function test(name: string, n: number) {
       <view class="inset" v-if="result">{{ result }}</view>
       <view class="checkline dim legend"><text>属性</text><text>常规</text><text>困难</text><text>极难</text></view>
       <view class="checkline" v-for="a in attributes" :key="a.key" @tap="test(a.label, a.value)">
-        <text>{{ a.label }} · {{ a.key }} <RuleLink :name="a.label">详情</RuleLink></text
-        ><text class="total">{{ a.value }}</text
+        <view>{{ a.label }} · {{ a.key }} <RuleLink :name="a.label" :sources="a.sources" :value="a.value">详情</RuleLink></view>
+        <text class="total">{{ a.value }}</text
         ><text>{{ half(a.value) }}</text
         ><text>{{ fifth(a.value) }}</text>
       </view>
@@ -183,11 +206,11 @@ async function test(name: string, n: number) {
         <text>技能</text><text>常规</text><text>困难</text><text>极难</text><text v-if="c && !readOnly">成长</text>
       </view>
       <view v-if="!skills.length" class="hint">没有匹配的技能，请更换关键词。</view>
-      <view v-for="x in skills" :key="x.name" class="checkline" :class="{ markable: c }" @tap="test(x.name, x.value)">
-        <view
-          >{{ x.name }} <RuleLink :name="x.name">详情</RuleLink><text v-if="x.name === '母语' && c?.motherTongue"> · {{ c.motherTongue }}</text
-          ><view class="small">{{ x.note }}</view></view
-        >
+      <view v-for="x in skills" :key="x.name" class="checkline" :class="{ markable: c && !readOnly }" @tap="test(x.name, x.value)">
+        <view>
+          {{ x.name }} <RuleLink :name="x.name" :sources="skillSources(x.note, x.value)" :value="x.value">详情</RuleLink>
+          <text v-if="x.name === '母语' && c?.motherTongue"> · {{ c.motherTongue }}</text>
+        </view>
         <text class="total">{{ x.value }}</text><text>{{ half(x.value) }}</text
         ><text>{{ fifth(x.value) }}</text>
         <button v-if="c && !readOnly && x.name !== credit && x.name !== myth" class="mark" :class="{ chosen: checks.includes(x.name) }"
@@ -243,6 +266,5 @@ async function test(name: string, n: number) {
   .roll-mode { font-size: 13px; color: #225347; padding: 9px 10px; border-radius: 8px; background: #e5eee6; }
   .outcome { margin: 8px 0; color: #195846; font-size: 14px; }
   .search input { min-width: 0; width: auto; }
-  .markable .small { font-size: 11px; }
 }
 </style>

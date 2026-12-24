@@ -23,17 +23,19 @@
         <RuleText kind="装备" :text="row.name" /><text>{{ worn[row.name] || '背包' }} · × {{ row.quantity }}</text>
       </view>
     </view>
-    <view class="muted option-hint">起始穿戴可在角色卡的「背包与换装」中更改。{{ overview.parts.join(' · ') }}</view>
+    <view class="muted option-hint">点 AC 查看护甲来源。起始穿戴可在角色卡的「背包与换装」中更改。</view>
     <view v-for="message in overview.warnings" :key="message" class="muted option-hint">{{ message }}</view>
     <view class="equip-stats">
       <view class="equip-stat"><text class="equip-stat-value">{{ combat.hitPoints }}</text><text class="muted">生命上限</text></view>
-      <view class="equip-stat"><text class="equip-stat-value">{{ combat.armorClass }}</text><text class="muted">AC</text></view>
+      <view class="equip-stat" @tap="inspectArmor"><text class="equip-stat-value">{{ combat.armorClass }}</text><text class="muted">AC</text></view>
       <view class="equip-stat"><text class="equip-stat-value">{{ combat.initiative }}</text><text class="muted">先攻</text></view>
       <view class="equip-stat"><text class="equip-stat-value">{{ combat.speed }}</text><text class="muted">速度</text></view>
     </view>
   </view>
 </template>
 <script setup lang="ts">
+import { openNumberDetails } from '../../utils/numberDetails'
+import { explain } from '../../utils/statSources'
 import { computed } from 'vue'
 import RuleText from '../RuleText.vue'
 import { useCreation } from './useCreation'
@@ -44,4 +46,8 @@ const combat = computed(() => model.value.sheet.combat)
 const worn = computed(() => Object.fromEntries(Object.entries(loadout(model.value.sheet, h.value.species))
   .filter(([, name]) => name).map(([slot, name]) => [name, slot])))
 const overview = computed(() => defense(model.value.sheet, [{ name: h.value.job, level: 1, sub: '' }], h.value.species))
+function inspectArmor() {
+  const { ac, acSources } = overview.value
+  openNumberDetails({ key: 'ac', label: 'AC', display: String(ac), sources: explain(acSources) })
+}
 </script>

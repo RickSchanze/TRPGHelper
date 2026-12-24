@@ -1,4 +1,5 @@
 import type { KeywordEntry, SpellOption } from '../api/types'
+import { spellSlotCost } from './spellProgression'
 import { orderSpellEntries } from './spellOrder'
 import { bookTitle, books } from '../dnd5r/books'
 import descriptions from '../dnd5r/spellDescriptions.json'
@@ -29,17 +30,22 @@ export function orderClassicTerms(entries: KeywordEntry[]) {
   })
 }
 
-// Only generated spell headers carry this edition, source and rank tuple.
+// Match only the generated base or supplement spell header.
 // Other entries (including class abilities with the same name) stay intact.
 export function expandSpellKeyword(item: KeywordEntry) {
   const header = item.content?.split('\n', 1)[0] || ''
   const match = /^5E · ([\w-]+) · (戏法|[1-9] 环) · /.exec(header)
-  if (!match) return item
+  if (!match) {
+    const rank = /^(戏法|[1-9] 环)｜/.exec(header)?.[1]
+    if (!rank) return item
+    const cost = spellSlotCost(parseInt(rank) || 0)
+    return { ...item, content: item.content.replace(header, header + '\n资源　' + cost) }
+  }
   const reference = classicSpellReference({
     name: item.key.replace(/（法术）$/, ''),
     source: match[1],
     level: parseInt(match[2]) || 0,
   })
   if (!reference) return item
-  return { ...item, content: header + '\n' + reference.content }
+  return { ...item, content: header + '\n资源　' + spellSlotCost(parseInt(match[2]) || 0) + '\n' + reference.content }
 }

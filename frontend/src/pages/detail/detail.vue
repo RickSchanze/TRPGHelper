@@ -50,7 +50,7 @@
     </view>
     <view v-if="numbers.attributes.length" id="attributes" class="section">
       <view class="section-title">属性</view>
-      <view class="muted check-help">点属性、技能或豁免查看来源并掷 D20。属性名旁为调整值。</view>
+      <view class="muted check-help">点数值查看来源。属性、技能、豁免和先攻还可掷 D20。属性名旁是调整值。</view>
       <SheetNumbers :numbers="numbers.attributes" @inspect="showNumberSource" />
     </view>
 
@@ -82,9 +82,6 @@
         </button>
       </view>
       <SheetNumbers :numbers="visibleSkills" @inspect="showNumberSource" />
-      <view v-if="card.systemCode === 'dnd5e' && card.className === '吟游诗人' && card.level >= 2" class="muted">
-        万事通 · 未计入熟练加值的属性检定额外 +{{ Math.floor((card.sheet.combat?.proficiencyBonus ?? 2) / 2) }}
-      </view>
     </view>
 
     <view v-if="numbers.combat.length || numbers.saves.length" class="section">
@@ -329,7 +326,6 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { careers } from '../../dnd5r/combat'
 import { advancement } from '../../dnd5r/advancement'
-import { skillKeys } from '../../dnd5r/rules'
 import { isRitual } from '../../dnd5r/books'
 import {tracks,describe} from '../../dnd5r/multiclass'
 import Preparation from '../../dnd5r/Preparation.vue'
@@ -346,6 +342,7 @@ import type { Weapon } from '../../utils/dndEquipment'
 import { feats, featTitle, readFeats } from '../../utils/feats'
 import { formatDateTime } from '../../utils/format'
 import { sheetNumbers, type SheetNumber } from '../../utils/sheetNumbers'
+import { openNumberDetails } from '../../utils/numberDetails'
 import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
 import { spellLevelLabel, spellProgression } from '../../utils/spellProgression'
 import { groupSpells, orderSpellEntries, sortedSpellNames, spellRanks } from '../../utils/spellOrder'
@@ -609,10 +606,7 @@ const allSkills = ref(false)
 const numbers = computed(() => {
   const c = card.value
   if (!c) return { attributes: [], skills: [], otherSkills: [], combat: [], saves: [], equipment: [] }
-  const classic = c.systemCode === 'dnd5e'
-  const jack = classic && c.className === '吟游诗人' && c.level >= 2
-    ? Math.floor((c.sheet.combat?.proficiencyBonus ?? 2) / 2) : 0
-  return sheetNumbers(c.sheet, jack, classic || c.systemCode === 'dnd5r' ? skillKeys : {}, classic)
+  return sheetNumbers(c, equipmentCatalog.value)
 })
 const visibleSkills = computed(() => {
   const { skills, otherSkills } = numbers.value
@@ -625,13 +619,7 @@ function showNumberSource(number: SheetNumber): void {
     selectedCheck.value = number
     return
   }
-  const key = `数值来源 · ${number.key}`
-  openKeyword(key, {
-    key,
-    title: number.label,
-    summary: `数值 ${number.display}`,
-    content: number.sources.join('\n'),
-  })
+  openNumberDetails(number)
 }
 
 const FEATURE_LABELS: Record<string, string> = {
@@ -676,7 +664,7 @@ function featureOwners(key: string) {
 const growth = computed(() => card.value?.systemCode === 'dnd5r' ? advancement(card.value) : null)
 const featureEntries = computed(() =>
   Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) =>
-    !key.startsWith('feat:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key !== '职业等级' &&
+    !key.startsWith('feat:') && !key.startsWith('hp:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key !== '职业等级' &&
     (!growth.value || (!separateEntries.has(key) && !growth.value.grouped.has(key))) && value?.trim()
   ).map(([key, value]) => ({
     label: FEATURE_LABELS[key] ?? careerChoiceLabel(key) ?? key,

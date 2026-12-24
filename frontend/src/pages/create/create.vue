@@ -2754,7 +2754,8 @@ const sheetSkills = computed(() =>
     .map((skill) => ({
       name: skill.name,
       value: modifierOf(ABILITY_LABELS[skill.ability] ?? 'STR') + (allExpertise.value.includes(skill.name) ? 4 : 2),
-      note: `${skill.ability}熟练`,
+      note: [skill.ability + '熟练', backgroundOption.value?.skills?.includes(skill.name) ? '背景'
+        : raceOption.value?.skills?.includes(skill.name) ? '种族' : ''].filter(Boolean).join(' · '),
     })),
 )
 
@@ -3550,7 +3551,10 @@ function buildUpgrade(card: CharacterDetail) {
     const oldJack = bard && card.level >= 2 ? Math.floor(baseCombat.proficiencyBonus / 2) : 0
     const sheet = {
       ...card.sheet,
-      featureChoices: upgradedFeatureChoices.value,
+      featureChoices: {
+        ...upgradedFeatureChoices.value,
+        ['hp:' + level]: (hpMode.value === 'fixed' ? '固定值 ' : '掷骰 ') + hpDieGain.value,
+      },
       languages: merge(card.sheet.languages, [
         ...druidLanguages.value, ...gainedLanguages.value, ...(feat?.id === 'linguist' ? featChoices.languages : []),
       ]),

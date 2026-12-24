@@ -2,7 +2,7 @@
   <view>
     <view v-if="!readOnly" class="resource-hint">点资源填写当前值</view>
     <view class="resource-list">
-      <button v-for="resource in resources" :key="resource.key" :disabled="readOnly" class="resource-button" @tap="edit(resource)">
+      <button v-for="resource in resources" :key="resource.key" :disabled="readOnly && !resource.sources?.length" class="resource-button" @tap="edit(resource)">
         <QuantityLabel :label="resource.label" :quantity="quantity(resource)" :unit="resource.unit" />
       </button>
     </view>
@@ -17,6 +17,7 @@
           <button class="cast-close" aria-label="关闭资源编辑" :disabled="saving" @tap="close">×</button>
         </view>
         <view class="cast-body">
+          <NumberSources v-if="selected.sources" :lines="selected.sources" />
           <view class="resource-description">{{ selected.description }}</view>
           <view class="cast-field">当前值</view>
           <view class="cast-roll-row">
@@ -37,6 +38,8 @@
 import { computed, ref } from 'vue'
 import { request } from '../../api/http'
 import type { CardResource } from '../../utils/cardResources'
+import NumberSources from '../SheetNumbers/NumberSources.vue'
+import { openKeyword } from '../../stores/keywords'
 import { usePopupMotion } from '../../utils/popupMotion'
 import QuantityLabel from '../QuantityLabel/QuantityLabel.vue'
 
@@ -62,6 +65,11 @@ function quantity(resource: CardResource): string | number {
 }
 
 function edit(resource: CardResource): void {
+  if (props.readOnly) {
+    const key = '数值来源 · ' + resource.key
+    openKeyword(key, { key, title: resource.label, summary: '数值 ' + quantity(resource), content: resource.description }, resource.sources)
+    return
+  }
   selected.value = resource
   draft.value = resource.current === null ? '' : String(resource.current)
   error.value = ''

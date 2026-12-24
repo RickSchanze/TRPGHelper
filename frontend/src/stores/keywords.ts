@@ -28,6 +28,7 @@ export interface KeywordStackItem {
   id: number
   key: string
   fallback?: KeywordEntry
+  sources?: string[]
 }
 
 export const keywordState = reactive<KeywordState>({
@@ -169,14 +170,14 @@ export const keywordStack = reactive<{ items: KeywordStackItem[] }>({ items: [] 
 
 let sequence = 0
 
-export function openKeyword(key: string, fallback?: KeywordEntry): void {
+export function openKeyword(key: string, fallback?: KeywordEntry, sources?: string[]): void {
   const value = (key ?? '').trim()
   if (!value) {
     return
   }
 
   sequence += 1
-  keywordStack.items.push({ id: sequence, key: value, fallback })
+  keywordStack.items.push({ id: sequence, key: value, fallback, sources })
 }
 
 export function closeKeyword(): void {

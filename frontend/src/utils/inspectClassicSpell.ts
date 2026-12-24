@@ -1,7 +1,7 @@
 import type { SpellOption } from '../api/types'
 import { findSpellKeyword, openKeyword } from '../stores/keywords'
 import { formatRuleCopy, ritualForClass, spellDescription } from './format'
-import { spellLevelLabel } from './spellProgression'
+import { spellLevelLabel, spellSlotCost } from './spellProgression'
 import { classicSpellReference } from './classicSpellReference'
 
 export function classicSpellMeta(spell: SpellOption, caster?: string) {
@@ -26,6 +26,7 @@ export function inspectClassicSpell(spell: SpellOption, caster?: string) {
     title: spell.ritual && caster ? caster + '法术 · ' + spell.name : spell.name,
     summary: ['5E', ref?.summary, classicSpellMeta(spell, caster)].filter(Boolean).join(' · '),
     content: [
+      '资源　' + [formatRuleCopy(spell.castingTime), spellSlotCost(spell.level)].filter(Boolean).join('、'),
       !ref && spell.components ? '施法成分　' + spell.components : '',
       spell.duration ? '持续时间　' + spell.duration : '',
       ref?.content || spellDescription(spell.description || findSpellKeyword(spell.name)?.content),

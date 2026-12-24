@@ -1,4 +1,5 @@
 import { classes, backgrounds, races, labels, skillKeys } from './rules'
+import { spellSlotCost } from '../utils/spellProgression'
 import { compareSpells, orderSpellEntries } from '../utils/spellOrder'
 import { books, bookOf, bookTitle, compareSpellNames, spellList, spellsByName } from './books'
 import { careers, ranks } from './combat'
@@ -304,7 +305,7 @@ for (const s of [...spellList].sort(compareSpells)) {
   const use = spellUses[s.name]
   const description = spellDescriptions[s.name as keyof typeof spellDescriptions]
   const split = description.indexOf('\n\n')
-  const resources = [time, String(duration).includes('专注') && '专注'].filter(Boolean).join('、')
+  const resources = [time, String(duration).includes('专注') && '专注', spellSlotCost(s.level)].filter(Boolean).join('、')
   add(
     entry(
       '法术',

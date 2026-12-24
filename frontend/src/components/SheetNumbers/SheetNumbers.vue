@@ -1,6 +1,6 @@
 <template>
   <view class="number-grid">
-    <view v-for="number in numbers" :key="number.key" class="number-cell" :class="{ checkable: number.bonus != null }"
+    <view v-for="number in numbers" :key="number.key" class="number-cell" :class="{ checkable: number.bonus != null || number.sources.length > 0 }"
       @tap="inspect(number)">
       <button
         v-if="number.sources.length || number.bonus != null"

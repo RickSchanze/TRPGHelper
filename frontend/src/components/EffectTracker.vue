@@ -34,7 +34,7 @@ const canStart = computed(() => innate.value && !active.value.some((e) => e.name
 const meditated = ref(false)
 const focus = computed(() => currentFocus(props.card))
 const dc = computed(() => props.card.sheet.resourceValues?.['cast:dc'] || 0)
-const con = computed(() => sheetNumbers(props.card.sheet).saves.find((r) => r.key === 'save-CON'))
+const con = computed(() => sheetNumbers(props.card).saves.find((r) => r.key === 'save-CON'))
 const steps: DurationStep[] = ['回合', '短休', '长休']
 const hp = computed(() => props.card.sheet.resourceValues?.['hit-points'] ?? props.card.sheet.combat.hitPoints)
 async function save(changes: Record<string, number>, text: string) {

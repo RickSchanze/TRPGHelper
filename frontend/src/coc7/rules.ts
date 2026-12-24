@@ -1,3 +1,4 @@
+import { part, type StatSource } from '../utils/statSources'
 import catalog from './catalog.json'
 
 export const labels: Record<string, string> = {
@@ -124,24 +125,32 @@ export function ageRule(age: number) {
     keys: teen ? ['STR', 'SIZ'] : tier ? ['STR', 'CON', 'DEX'] : [],
   }
 }
-export function adjust(c: Investigator) {
+export function adjust(c: Pick<Investigator, 'age' | 'method' | 'baseScores' | 'loss' | 'education' | 'secondLuck'>) {
+  const sources: Record<string, StatSource[]> = {}
   const a = ageRule(c.age),
     v: Points = { ...c.baseScores },
     log: string[] = []
   if (!v.Luck) {
     for (const key of Object.keys(labels)) v[key] = 0
-    return { v, log }
+    return { v, log, sources }
   }
+  for (const key of Object.keys(v))
+    sources[key] = [part(c.method === 'buy' && key !== 'Luck' ? '购点' : '掷骰', v[key], true)]
   for (const k of a.keys) v[k] -= c.loss[k] || 0
   v.APP = Math.max(0, v.APP - a.tier * 5)
   if (a.teen) {
     v.EDU -= 5
     v.Luck = Math.max(v.Luck, c.secondLuck)
   }
+  for (const key of Object.keys(sources)) {
+    const change = v[key] - c.baseScores[key]
+    if (change) sources[key].push(part(key === 'Luck' ? '少年幸运取高' : '年龄调整', change))
+  }
   for (let i = 0; i < a.checks; i++) {
     const d = c.education[2 * i],
       before = v.EDU
     if (d > before) v.EDU = Math.min(99, before + c.education[2 * i + 1])
+    if (v.EDU > before) sources.EDU.push(part('教育成长 ' + (i + 1), v.EDU - before))
     log.push(
       'D100 掷出 ' +
         d +
@@ -150,7 +159,7 @@ export function adjust(c: Investigator) {
         (d > before ? '，教育 +' + (v.EDU - before) : '，不变'),
     )
   }
-  return { v, log }
+  return { v, log, sources }
 }
 export function derived(v: Points, age: number) {
   const sum = v.STR + v.SIZ

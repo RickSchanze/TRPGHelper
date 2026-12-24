@@ -43,6 +43,11 @@ export function spellRankLabel(level: number): string {
   return `${'一二三四五六七八九'[level - 1] ?? level}环`
 }
 
+export function spellSlotCost(level: number): string {
+  if (!level) return '戏法不消耗法术位'
+  return '1 个' + spellRankLabel(level) + (level < 9 ? '或更高环' : '') + '法术位'
+}
+
 export function spellLevelLabel(level: number): string {
   return level === 0 ? '戏法' : spellRankLabel(level) + '法术'
 }

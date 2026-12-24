@@ -3,6 +3,7 @@ import type { Weapon } from '../utils/dndEquipment'
 import type { Track } from './multiclass'
 import data from './guideData.json'
 import { featNames } from './featRules'
+import { part, total, type StatSource } from '../utils/statSources'
 
 type Armor = { type: '轻甲' | '中甲' | '重甲'; base: number; strength?: number; stealth?: boolean }
 export const armors: Record<string, Armor> = {
@@ -135,57 +136,42 @@ export function defense(sheet: CharacterSheet, jobs: Track[], race?: string, gea
   const heavy = armor?.type === '重甲'
   const dex = mod('DEX')
   const warnings: string[] = []
-  const parts: string[] = []
-  let ac = 10 + dex
-  let speed = 0
+  const speedSources: StatSource[] = []
+  const agility = part('敏捷调整值', dex)
+  let acSources = [part('无甲基础', 10, true), agility]
   if (armor) {
     const cap = feats.includes('中甲大师') ? 3 : 2
-    const bonus = heavy ? 0 : armor.type === '中甲' ? Math.min(cap, dex) : dex
-    ac = armor.base + bonus + enhancement(gear.护甲)
-    parts.push(gear.护甲 + ' ' + (armor.base + enhancement(gear.护甲)))
-    if (!heavy) parts.push('敏捷 ' + bonus)
-    if (heavy && path('锻造领域') && level('牧师') >= 6) {
-      ac++
-      parts.push('锻造之魂 +1')
-    }
-    if (feats.includes('防御')) {
-      ac++
-      parts.push('防御 +1')
-    }
+    acSources = [part(baseName(gear.护甲), armor.base, true)]
+    if (!heavy) acSources.push(armor.type === '中甲' && dex > cap ? part('敏捷（上限 ' + cap + '）', cap) : agility)
+    if (enhancement(gear.护甲)) acSources.push(part('护甲增强', enhancement(gear.护甲)))
+    if (heavy && path('锻造领域') && level('牧师') >= 6) acSources.push(part('锻造之魂', 1))
+    if (feats.includes('防御')) acSources.push(part('防御战斗风格', 1))
     if (untrained) warnings.push('未受训护甲使涉及力量或敏捷的 D20 检定具有劣势，且不能施法。')
     if (armor.stealth) warnings.push('敏捷（隐匿）检定具有劣势。')
     if (armor.strength && score(sheet, 'STR') < armor.strength) {
-      speed -= 10
+      speedSources.push(part(baseName(gear.护甲) + '（力量不足）', -10))
       warnings.push('力量不足 ' + armor.strength + '，速度 −10 尺。')
     }
   } else {
-    let source = '无甲'
-    function consider(value: number, label: string) {
-      if (value > ac) {
-        ac = value
-        source = label
-      }
+    function consider(...candidate: StatSource[]) {
+      if (total(candidate) > total(acSources)) acSources = candidate
     }
-    if (level('野蛮人')) consider(10 + dex + mod('CON'), '无甲防御 · 敏捷与体质')
-    if (level('武僧') && !shield) consider(10 + dex + mod('WIS'), '无甲防御 · 敏捷与感知')
-    if (path('舞蹈学院') && !shield) consider(10 + dex + mod('CHA'), '舞蹈学院')
-    if (path('龙族术法')) consider(10 + dex + mod('CHA'), '龙族术法')
-    if (race === '龟人') consider(17, '龟壳')
-    if (race === '蜥蜴人') consider(13 + dex, '天生护甲')
-    parts.push(source + ' ' + ac)
+    const base = part('无甲基础', 10, true)
+    if (level('野蛮人')) consider(base, agility, part('无甲防御（体质）', mod('CON')))
+    if (level('武僧') && !shield) consider(base, agility, part('无甲防御（感知）', mod('WIS')))
+    if (path('舞蹈学院') && !shield) consider(base, agility, part('舞蹈学院（魅力）', mod('CHA')))
+    if (path('龙族术法')) consider(base, agility, part('龙族术法（魅力）', mod('CHA')))
+    if (race === '龟人') consider(part('龟壳', 17, true))
+    if (race === '蜥蜴人') consider(part('天生护甲', 13, true), agility)
   }
-  if (race === '战俑') {
-    ac++
-    parts.push('战俑 +1')
-  }
+  if (race === '战俑') acSources.push(part('战俑', 1))
   if (shield && trained.includes('盾牌')) {
-    const amount = 2 + enhancement(gear.副手)
-    ac += amount
-    parts.push('盾牌 +' + amount)
+    acSources.push(part('盾牌', 2))
+    if (enhancement(gear.副手)) acSources.push(part('盾牌增强', enhancement(gear.副手)))
   } else if (shield) warnings.push('未受过盾牌训练，无法获得盾牌的 AC 加值。')
   const monk = level('武僧')
-  if (!armor && !shield && monk >= 2) speed += 10 + 5 * Math.floor((monk - 2) / 4)
-  if (!heavy && level('野蛮人') >= 5) speed += 10
-  if (!heavy && level('游侠') >= 6) speed += 10
-  return { ac, parts, warnings, speed, untrained, heavy, shield }
+  if (!armor && !shield && monk >= 2) speedSources.push(part('无甲移动', 10 + 5 * Math.floor((monk - 2) / 4)))
+  if (!heavy && level('野蛮人') >= 5) speedSources.push(part('快速移动', 10))
+  if (!heavy && level('游侠') >= 6) speedSources.push(part('越野', 10))
+  return { ac: total(acSources), speed: total(speedSources), acSources, speedSources, warnings, untrained, heavy, shield }
 }

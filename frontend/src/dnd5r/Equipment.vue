@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { request } from '../api/http'
 import type { CharacterDetail, CharacterSheet } from '../api/types'
+import { inspectGearStat } from '../utils/numberDetails'
 import { signedBonus } from '../utils/combatRoll'
 import { tracks } from './multiclass'
 import { rebase } from './combat'
@@ -84,6 +85,12 @@ function add(name: string) {
   adding.value = false
   search.value = ''
 }
+function inspectStat(key: 'ac' | 'speed') {
+  const card = props.card
+  if (!draft.value) return inspectGearStat(card, key)
+  const combat = { ...card.sheet.combat, armorClass: defenseNow.value.ac, speed: speed.value }
+  inspectGearStat({ ...card, sheet: { ...draft.value, combat } }, key)
+}
 async function save() {
   if (!draft.value || busy.value) return
   busy.value = true
@@ -125,14 +132,9 @@ const openedAt = ref('')
       </view>
     </view>
     <view class="bar">
-      <view
-        >护甲等级 <text class="bonus">{{ defenseNow.ac }}</text></view
-      >
-      <view
-        >速度 <text class="bonus">{{ speed }}</text> 尺</view
-      >
+      <view class="stat-link" @tap="inspectStat('ac')">护甲等级 <text class="bonus">{{ defenseNow.ac }}</text></view>
+      <view class="stat-link" @tap="inspectStat('speed')">速度 <text class="bonus">{{ speed }}</text> 尺</view>
     </view>
-    <view class="hint">{{ defenseNow.parts.join(' · ') }}</view>
     <view v-for="message in defenseNow.warnings" :key="message" class="warning">{{ message }}</view>
     <template v-if="draft">
       <view class="bar">
@@ -182,6 +184,7 @@ const openedAt = ref('')
   </view>
 </template>
 <style scoped lang="scss">
+.stat-link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 4px; }
 .arsenal {
   font-size: 27rpx;
   color: $trpg-ink;

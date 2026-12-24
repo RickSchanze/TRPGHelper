@@ -13,6 +13,7 @@ const bundle = buildSync({
       'spellAttacks',
       '../utils/attackContext',
       '../utils/checkPlan',
+      '../utils/sheetNumbers',
       '../utils/classicSpellReference',
       '../utils/spellCasting',
       '../utils/spellOrder',
@@ -48,6 +49,10 @@ const { build, newHero, classes, backgrounds, races, keys, methods, resetScores 
   for (const spell of rules.spellList) {
     const info = rules.guide(spell.name, '法术')
     assert.doesNotMatch(info.summary + '\n' + info.content, /5E|对照/, spell.name)
+    const cost = info.content.split('\n').find(line => line.startsWith('资源　'))
+    const rank = '零一二三四五六七八九'[spell.level]
+    const required = !spell.level ? '戏法不消耗法术位' : '1 个' + rank + '环' + (spell.level < 9 ? '或更高环' : '') + '法术位'
+    assert.ok(cost.includes(required), spell.name + ' ' + cost)
     for (const revised of [false, true]) {
       assert.doesNotMatch(rules.editionNote(spell.name, revised), /5[ER]|对照/, spell.name)
     }
@@ -325,6 +330,82 @@ function base(job) {
   throw Error(job)
 }
 {
+  const counter = { name: '法术反制', level: 3, note: '已准备' }
+  assert.match(rules.guide(counter.name, '法术').content, /资源　1 反应、1 个三环或更高环法术位/)
+  assert.match(rules.guide(counter.name, '法术').content, /目标保留该法术位.*法术反制的法术位照常消耗/)
+  assert.match(rules.expandSpellKeyword({key: counter.name, content:'3 环｜防护'}).content, /1 个三环或更高环法术位/)
+  for (const systemCode of ['dnd5r', 'dnd5e']) {
+    const card = { ...base('法师'), level: 7, systemCode }
+    card.sheet.spells = [counter]
+    card.sheet.equipment = []
+    const revised = systemCode === 'dnd5r'
+    const facts = revised ? undefined : { ...counter, castingTime: '1 次反应', duration: '立即' }
+    const rows = rules.payments(card, counter, facts)
+    assert.deepEqual(rows.map(p => p.rank), [3, 4])
+    for (const row of rows) {
+      const plan = rules.planCast(card, counter, facts, row, { combat: true, outside: true, maintain: false })
+      assert.equal(plan.error, '')
+      assert.deepEqual(plan.changes, { reaction: 0, [row.key]: row.current - 1 })
+      assert.match(plan.summary, /法术位.*反应/)
+    }
+    card.sheet.resourceValues = { [rows[0].key]: 0 }
+    const exhausted = rules.planCast(card, counter, facts, rows[0], { combat: true, outside: true, maintain: false })
+    assert.match(exhausted.error, /用尽/)
+    assert.deepEqual(exhausted.changes, {})
+  }
+}
+{
+  const mage = base('法师')
+  mage.level = 20
+  mage.sheet.equipment = []
+  const signature = { name: '法术反制', level: 3, note: '招牌法术' }
+  const ritual = { name: '侦测魔法', level: 1, note: '已准备' }
+  mage.sheet.spells = [signature, ritual]
+  const free = rules.payments(mage, signature).find(p => !p.slot)
+  assert.ok(free)
+  const cast = rules.planCast(mage, signature, undefined, free, { combat: true, outside: true, maintain: false })
+  assert.deepEqual(cast.changes, { reaction: 0, [free.key]: 0 })
+  const slow = rules.payments(mage, ritual).find(p => p.ritual)
+  assert.ok(slow)
+  const plan = rules.planCast(mage, ritual, undefined, slow, { combat: false, outside: false, maintain: false })
+  assert.equal(plan.error, '')
+  // Casting a ritual ends prior concentration but never spends a slot or turn action.
+  assert.deepEqual(plan.changes, { focus: 0, 'cast:dc': 0 })
+}
+{
+  const modern = base('游荡者')
+  const { sheet } = modern
+  sheet.skills = [{ name: '游说', note: '专精', value: 7 }]
+  sheet.attributes.find(a => a.key === 'CHA').value = 16
+  sheet.featureChoices.职业技能 = '游说'
+  sheet.backgroundFeatureName = '警觉'
+  sheet.combat.initiative = rules.abilityMod(sheet, 'DEX') + 2
+  const stat = (card, key) => rules.sheetNumbers(card).combat.find(n => n.key === key)
+  assert.deepEqual(rules.sheetNumbers(modern).skills[0].sources, ['魅力调整值 +3', '职业熟练 +2', '专精 +2'])
+  assert.deepEqual(stat(modern, 'initiative').sources, ['敏捷调整值 +2', '警觉（熟练） +2'])
+  sheet.combat.armorClass -= 1
+  assert.equal(stat(modern, 'ac').sources.at(-1), '未记录调整 -1')
+  const legacy = { ...modern, systemCode: 'dnd5e', level: 5, className: '吟游诗人' }
+  sheet.featureChoices = { 'bardExpertise:3': '说服|历史', 'feat:4': JSON.stringify({ id: 'alert', choices: {} }) }
+  sheet.skills = [{ name: '说服', note: '魅力熟练', value: 9 }]
+  sheet.combat.proficiencyBonus = 3
+  sheet.combat.initiative = 8
+  const display = rules.sheetNumbers(legacy)
+  assert.deepEqual(display.skills[0].sources, ['魅力调整值 +3', '熟练加值 +3', '专精 +3'])
+  assert.deepEqual(stat(legacy, 'initiative').sources, ['敏捷调整值 +2', '万事通 +1', '警觉 +5'])
+  assert.equal(display.otherSkills.length, 17)
+  assert.match(stat(legacy, 'hp').sources.at(-1), /未记录骰值/)
+  const cleric = base('牧师')
+  const attributes = cleric.sheet.attributes
+  Object.assign(attributes.find(a => a.key === 'WIS'), { value: 18, formula: '15 + 2 + 1' })
+  Object.assign(cleric.sheet.featureChoices, { '专长属性 · 4级': '感知', '专长 · 4级': '元素掌控',
+    圣职: '奇术使', 原初职能: '术师' })
+  cleric.sheet.skills = [{ name: '奥秘', value: rules.abilityMod(cleric.sheet,'INT') + 8, note: '职业加值 +8' }]
+  const sources = rules.sheetNumbers(cleric)
+  assert.deepEqual(sources.attributes.find(a => a.label === '感知').sources, ['初始 15', '农民背景 +2', '4级元素掌控 +1'])
+  assert.deepEqual(sources.skills[0].sources.slice(1), ['奇术使（感知） +4', '术师（感知） +4'])
+}
+{
   const combat = { combat: true, outside: false, maintain: true }
   const spell = { name: '灵体武器', level: 2, note: '已准备' }
   const old = { ...spell, castingTime: '1 个附赠动作', duration: '1 分钟', concentration: false }
@@ -579,6 +660,13 @@ for (const job of classes)
       if (level >= 3) assert.equal(next.subclassName, path)
       assert.equal(next.sheet.combat.proficiencyBonus, proficiency(level))
       assert.ok(next.sheet.combat.hitPoints > card.sheet.combat.hitPoints)
+      const stats = rules.sheetNumbers(next)
+      for (const row of [...stats.combat, ...stats.attributes, ...stats.skills, ...stats.otherSkills, ...stats.saves]) {
+        const context = [job.name, path, level, row.label, row.sources.join(' / ')].join(' ')
+        assert.ok(row.sources.length && row.sources.every(s => !s.includes('未记录')), context)
+        const sum = row.sources.reduce((n, line) => n + Number(line.split(' ').at(-1)), 0)
+        assert.equal(sum, Number(row.display), context)
+      }
       const all = pools(next)
       assert.equal(new Set(all.map((x) => x.key)).size, all.length)
       assert.ok(all.every((x) => Number.isInteger(x.max) && x.max > 0))

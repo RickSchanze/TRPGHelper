@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { openKeyword } from '../stores/keywords'
 import { investigatorTerm } from './terms'
-const props = defineProps<{ name: string }>()
+const props = defineProps<{ name: string; sources?: string[]; value?: number | string }>()
 function show() {
   const entry=investigatorTerm(props.name)
-  openKeyword(entry.key,entry)
+  if (props.value != null) entry.summary = '数值 ' + props.value
+  openKeyword(entry.key, entry, props.sources)
 }
 </script>
 <template>

@@ -171,7 +171,7 @@ export function build(h: Hero) {
     key,
     label: labels[key],
     value: h.scores[i] + h.bonuses[i],
-    formula: h.scores[i] + ' + ' + h.bonuses[i],
+    formula: h.method + ' ' + h.scores[i] + (h.bonuses[i] ? ' + ' + h.origin + '背景 +' + h.bonuses[i] : ''),
   }))
   if (!validScores) stepErrors.revisedScores = '请检查基础属性'
   else if (
