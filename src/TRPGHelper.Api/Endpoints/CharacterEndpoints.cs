@@ -33,6 +33,10 @@ public static class CharacterEndpoints
             .WithName("GetCharacter")
             .WithSummary("角色卡详情（含操作记录）");
 
+        group.MapPut("/{id:guid}/share", ShareAsync);
+        group.MapDelete("/{id:guid}/share", UnshareAsync);
+        group.MapGet("/shared/{shareId:guid}", GetSharedAsync).AllowAnonymous();
+
         group.MapPut("/{id:guid}", UpdateAsync)
             .WithName("UpdateCharacter")
             .WithSummary("更新角色卡资料 / 卡面（升级也走这里）");
@@ -54,6 +58,38 @@ public static class CharacterEndpoints
             .WithSummary("给角色卡加一条备注");
 
         return app;
+    }
+
+    private static async Task<IResult> ShareAsync(
+        Guid id, AppDbContext db, ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        var ownerId = principal.GetUserId();
+        var owned = db.CharacterCards.Where(c => c.Id == id && c.OwnerId == ownerId);
+        var shareId = Guid.NewGuid();
+        await owned.Where(c => c.ShareId == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ShareId, shareId), cancellationToken);
+        var current = await owned.Select(c => c.ShareId).SingleOrDefaultAsync(cancellationToken);
+        return current is null ? Results.NotFound() : Results.Ok(new { shareId = current });
+    }
+
+    private static async Task<IResult> UnshareAsync(
+        Guid id, AppDbContext db, ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        var ownerId = principal.GetUserId();
+        var count = await db.CharacterCards.Where(c => c.Id == id && c.OwnerId == ownerId)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.ShareId, (Guid?)null), cancellationToken);
+        return count == 0 ? Results.NotFound() : Results.NoContent();
+    }
+
+    private static async Task<IResult> GetSharedAsync(
+        Guid shareId, AppDbContext db, HttpResponse response, CancellationToken cancellationToken)
+    {
+        response.Headers.CacheControl = "no-store";
+        var card = await db.CharacterCards.AsNoTracking().Include(c => c.System)
+            .SingleOrDefaultAsync(c => c.ShareId == shareId, cancellationToken);
+        if (card is null) return Results.NotFound();
+
+        return Results.Ok(Mappings.ToDetail(card, []) with { IsFavorite = false });
     }
 
     private static async Task<IResult> ListAsync(

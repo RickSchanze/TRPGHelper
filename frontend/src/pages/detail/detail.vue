@@ -22,14 +22,27 @@
       <text v-else>{{ card.summary }}</text>
     </view>
 
+    <view v-if="shared" class="summary">公开角色卡 · 只读</view>
     <view class="actions">
-      <view v-if="card.systemCode !== 'coc7' && (card.systemCode !== 'dnd5r' || canTrack) && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
+      <template v-if="!shared">
+        <view v-if="!card.shareId" class="action" @tap="changeSharing(true)">公开分享</view>
+        <template v-else>
+          <!-- #ifdef H5 -->
+          <view class="action" @tap="copyLink">已公开 · 复制链接</view>
+          <!-- #endif -->
+          <!-- #ifdef MP-WEIXIN -->
+          <button class="action" open-type="share">已公开 · 发给好友</button>
+          <!-- #endif -->
+          <view class="action" @tap="changeSharing(false)">取消分享</view>
+        </template>
+      </template>
+      <view v-if="!shared && card.systemCode !== 'coc7' && (card.systemCode !== 'dnd5r' || canTrack) && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
       <view v-for="link in shortcuts" :key="link.id" class="action" @tap="jump(link.id)">{{ link.label }}</view>
-      <view class="action action-danger" @tap="remove">删除</view>
+      <view v-if="!shared" class="action action-danger" @tap="remove">删除</view>
     </view>
 
     <RuleLookup :system="card.systemCode" />
-    <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" @saved="updateBattle" />
+    <InvestigatorCard :read-only="shared" v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" @saved="updateBattle" />
     <template v-else>
     <view v-if="card.systemCode === 'dnd5r' && canTrack" class="combat-layout">
       <BattlePanel :key="card.id" :card="card" @saved="updateBattle" />
@@ -84,9 +97,9 @@
     </view>
 
     <view v-if="resources.length" id="resources" class="section">
-      <EffectTracker :card="card" @saved="updateBattle" />
+      <EffectTracker v-if="!shared" :card="card" @saved="updateBattle" />
       <view class="section-title">资源</view>
-      <CardResourcePanel :card-id="card.id" :resources="resources" @saved="updateResources" />
+      <CardResourcePanel :read-only="shared" :card-id="card.id" :resources="resources" @saved="updateResources" />
     </view>
 
     <view v-if="availableActions.length" class="section">
@@ -157,8 +170,8 @@
     </view>
 
     <view v-if="card.systemCode === 'dnd5e' || (!canTrack && numbers.equipment.length)" id="equipment" class="section">
-      <view v-if="card.systemCode !== 'dnd5e'" class="section-title">装备栏</view>
-      <EquipmentPanel v-if="card.systemCode === 'dnd5e'" :card="card" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" @saved="updateBattle" />
+      <view v-if="shared || card.systemCode !== 'dnd5e'" class="section-title">装备栏</view>
+      <EquipmentPanel v-if="!shared && card.systemCode === 'dnd5e'" :card="card" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" @saved="updateBattle" />
       <SheetNumbers v-else :numbers="numbers.equipment" @inspect="showNumberSource" />
     </view>
 
@@ -179,8 +192,8 @@
         <button class="spell-button" @tap="ritualOnly = !ritualOnly">{{ ritualOnly ? '显示全部法术' : '只看仪式法术（' + ritualCount + '）' }}</button>
         <view class="muted">已准备的仪式法术可多花 10 分钟施展，不消耗法术位，不能升环。法师也可阅读法术书施展未准备的仪式法术。</view>
       </view>
-      <WizardBook v-if="card.systemCode === 'dnd5e' && card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
-      <template v-if="card.systemCode === 'dnd5e' && (card.className === '术士' || card.className === '吟游诗人' || preparesFromList)">
+      <WizardBook v-if="!shared && card.systemCode === 'dnd5e' && card.className === '法师'" :key="card.id" :card="card" @saved="updateBook" />
+      <template v-if="!shared && card.systemCode === 'dnd5e' && (card.className === '术士' || card.className === '吟游诗人' || preparesFromList)">
         <button class="spell-button" @tap="toggleCatalog">{{ catalogOpen ? '收起' : '查看' }}{{ card.className }}法表</button>
         <view v-if="catalogOpen" class="create-wizard">
           <view v-if="catalogError" class="muted" @tap="loadCatalog">法表加载失败，点击重试</view>
@@ -313,7 +326,7 @@
 import IcpFooter from '../../components/IcpFooter.vue'
 // #endif
 import { computed, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { careers } from '../../dnd5r/combat'
 import { advancement } from '../../dnd5r/advancement'
 import { skillKeys } from '../../dnd5r/rules'
@@ -356,6 +369,64 @@ import WeaponAttackModal from '../../components/WeaponAttackModal/WeaponAttackMo
 
 const card = ref<CharacterDetail | null>(null)
 const cardId = ref('')
+const shared = ref(false)
+const changingShare = ref(false)
+
+// #ifdef MP-WEIXIN
+onShareAppMessage(() => {
+  const current = card.value
+  return current?.shareId
+    ? { title: current.name + ' · 角色卡', path: '/pages/detail/detail?share=' + current.shareId }
+    : { title: '跑团手记', path: '/pages/home/home' }
+})
+// #endif
+
+function copyLink() {
+  if (!card.value?.shareId) return
+  // #ifdef H5
+  const data = location.origin + location.pathname + '#/pages/detail/detail?share=' + card.value.shareId
+  uni.setClipboardData({
+    data,
+    fail: () => uni.showModal({ title: '请手动复制公开链接', content: data, showCancel: false }),
+  })
+  // #endif
+}
+
+function changeSharing(enable: boolean) {
+  if (changingShare.value || !card.value || shared.value) return
+  const id = card.value.id
+  uni.showModal({
+    title: enable ? '公开分享角色卡？' : '取消分享？',
+    content: enable
+      ? '任何拿到链接的人都可以免登录查看最新卡面，包括背景和资源。操作记录与备注不会公开。'
+      : '取消后旧链接立即失效，再次分享会生成新链接。',
+    confirmText: enable ? '公开分享' : '停止公开',
+    success: async ({ confirm }) => {
+      if (!confirm || changingShare.value) return
+      changingShare.value = true
+      try {
+        const result = await request<{ shareId: string } | undefined>({
+          url: '/api/characters/' + id + '/share',
+          method: enable ? 'PUT' : 'DELETE',
+        })
+        if (card.value?.id !== id) return
+        card.value.shareId = result?.shareId ?? null
+        if (enable) {
+          copyLink()
+          // #ifdef MP-WEIXIN
+          uni.showToast({ title: '已公开，请点击发给好友', icon: 'none' })
+          // #endif
+        } else {
+          uni.showToast({ title: '已取消分享', icon: 'none' })
+        }
+      } catch {
+        // 请求失败由 request 提示，保留原状态。
+      } finally {
+        changingShare.value = false
+      }
+    },
+  })
+}
 const equipmentCatalog = ref<EquipmentResponse>()
 const selectedWeapon = ref<{ item: SheetEquipmentItem; weapon: Weapon } | null>(null)
 
@@ -470,8 +541,8 @@ async function savePreparation(): Promise<void> {
 }
 
 const availableActions = computed(() => card.value ? cardActionGroups(card.value, actionSpells.value) : [])
-const preparedJobs=computed(()=>card.value?.systemCode==='dnd5r'?tracks(card.value).filter(t=>['法师','牧师','德鲁伊','游侠','圣武士','奇械师'].includes(t.name)):[])
-const canTrack=computed(()=>!!careers[card.value?.className||''] && (card.value?.sheet.combat.hitPoints||0)>0)
+const preparedJobs=computed(()=>!shared.value && card.value?.systemCode==='dnd5r'?tracks(card.value).filter(t=>['法师','牧师','德鲁伊','游侠','圣武士','奇械师'].includes(t.name)):[])
+const canTrack=computed(()=>!shared.value && !!careers[card.value?.className||''] && (card.value?.sheet.combat.hitPoints||0)>0)
 const resources = computed(() => card.value ? cardResources(card.value, availableActions.value.some(group => group.key === 'bonus')) : [])
 const otherItems = computed(() => {
   const counts = new Map<string, number>()
@@ -502,7 +573,7 @@ const selectedSpellDescription = computed(() => {
 })
 
 function openSpell(spell: SheetSpell): void {
-  if (card.value?.systemCode === 'dnd5e') {
+  if (!shared.value && card.value?.systemCode === 'dnd5e') {
     selectedSpell.value = spell
   } else {
     openKeyword(spell.name)
@@ -676,7 +747,7 @@ const shortcuts = computed(() => {
   return [
     { id: c.systemCode === 'dnd5r' && canTrack.value ? 'gear' : 'equipment', label: '装备与攻击' },
     ...(numbers.value.attributes.length ? [{ id: 'attributes', label: '数值检定' }] : []),
-    ...(resources.value.length ? [{ id: 'resources', label: '资源管理' }] : []),
+    ...(resources.value.length ? [{ id: 'resources', label: shared.value ? '资源' : '资源管理' }] : []),
     ...(c.sheet.spells?.length || preparesFromList.value || c.className === '法师' ? [{ id: 'spells', label: '法术列表' }] : []),
     ...(featureEntries.value.length ? [{ id: 'features', label: '特性记录' }] : []),
   ]
@@ -692,7 +763,11 @@ async function load(): Promise<void> {
   }
 
   try {
-    const detail = await request<CharacterDetail>({ url: `/api/characters/${cardId.value}` })
+    const detail = await request<CharacterDetail>({
+      url: '/api/characters/' + (shared.value ? 'shared/' : '') + encodeURIComponent(cardId.value),
+      auth: !shared.value,
+      silent: shared.value,
+    })
     editing.value = false
     card.value = detail
     actionSpells.value = []
@@ -703,7 +778,7 @@ async function load(): Promise<void> {
   } catch (error) {
     card.value = null
     loadError.value = (error as { status?: number }).status === 404
-      ? '找不到这张角色卡' : '角色卡读取失败，请重试。'
+      ? (shared.value ? '分享已取消或链接无效' : '找不到这张角色卡') : '角色卡读取失败，请重试。'
   }
 }
 
@@ -767,7 +842,8 @@ function remove(): void {
 }
 
 onLoad((options) => {
-  cardId.value = options?.id ?? ''
+  shared.value = options?.share != null
+  cardId.value = options?.share ?? options?.id ?? ''
   void load()
 })
 

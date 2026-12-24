@@ -91,7 +91,8 @@ public sealed record CharacterDetailDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     CharacterSheetDto Sheet,
-    IReadOnlyList<CardLogDto> Logs);
+    IReadOnlyList<CardLogDto> Logs,
+    Guid? ShareId);
 
 public sealed record CreateCharacterRequest(
     Guid? SystemId,

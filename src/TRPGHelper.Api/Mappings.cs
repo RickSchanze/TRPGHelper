@@ -192,7 +192,8 @@ internal static class Mappings
             AsOffset(card.CreatedAt),
             AsOffset(card.UpdatedAt),
             ToDto(card.Sheet),
-            logs.Select(ToLogDto).ToList());
+            logs.Select(ToLogDto).ToList(),
+            card.ShareId);
     }
 
     public static CardLogDto ToLogDto(CardLog log) => new(

@@ -142,6 +142,7 @@ export interface CardLog {
 }
 
 export interface CharacterDetail extends CharacterSummary {
+  shareId?: string | null
   sheet: CharacterSheet
   logs: CardLog[]
 }

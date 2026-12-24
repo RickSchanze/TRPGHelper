@@ -45,6 +45,8 @@ public class CharacterCard
     /// <summary>角色等级（1-20）。升级流程每次 +1。</summary>
     public int Level { get; set; } = 1;
 
+    public Guid? ShareId { get; set; }
+
     public bool IsFavorite { get; set; }
 
     /// <summary>卡面全量数据：属性、技能、物品、背景等。</summary>

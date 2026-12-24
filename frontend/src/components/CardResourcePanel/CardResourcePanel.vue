@@ -1,8 +1,8 @@
 <template>
   <view>
-    <view class="resource-hint">点资源填写当前值</view>
+    <view v-if="!readOnly" class="resource-hint">点资源填写当前值</view>
     <view class="resource-list">
-      <button v-for="resource in resources" :key="resource.key" class="resource-button" @tap="edit(resource)">
+      <button v-for="resource in resources" :key="resource.key" :disabled="readOnly" class="resource-button" @tap="edit(resource)">
         <QuantityLabel :label="resource.label" :quantity="quantity(resource)" :unit="resource.unit" />
       </button>
     </view>
@@ -45,7 +45,7 @@ interface SavedResources {
   updatedAt: string
 }
 
-const props = defineProps<{ cardId: string; resources: CardResource[]; enforceMaximum?: boolean }>()
+const props = defineProps<{ cardId: string; resources: CardResource[]; enforceMaximum?: boolean; readOnly?: boolean }>()
 const emit = defineEmits<{ saved: [value: SavedResources] }>()
 const selected = ref<CardResource>()
 const open = ref(false)

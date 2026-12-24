@@ -132,6 +132,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<CharacterCard>(builder =>
         {
             builder.ToTable("CharacterCards");
+            builder.HasIndex(x => x.ShareId).IsUnique();
             builder.HasKey(x => x.Id);
             builder.Property(x => x.Name).HasMaxLength(64).IsRequired();
             builder.Property(x => x.Occupation).HasMaxLength(64);

@@ -15,7 +15,7 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("TRPGHelper.Domain.Entities.CardLog", b =>
                 {
@@ -88,6 +88,9 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ShareId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Sheet")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -110,6 +113,9 @@ namespace TRPGHelper.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ShareId")
+                        .IsUnique();
 
                     b.HasIndex("SystemId");
 

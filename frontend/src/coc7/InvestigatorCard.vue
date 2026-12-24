@@ -7,7 +7,7 @@ import { check, modes as dice } from './checks'
 import CombatPanel from './CombatPanel.vue'
 import RuleLink from './RuleLink.vue'
 import { request } from '../api/http'
-const props = defineProps<{ card: CharacterDetail }>()
+const props = defineProps<{ card: CharacterDetail; readOnly?: boolean }>()
 const emit = defineEmits<{ saved: [card: CharacterDetail]; resources: [{ resourceValues: Record<string, number>; updatedAt: string }] }>()
 const c = computed(() => props.card.sheet.investigator)
 const v = computed(() =>
@@ -124,7 +124,7 @@ async function test(name: string, n: number) {
     <view v-if="v.POW" class="paper">
       <view class="title">调查员状态</view>
       <view v-if="c" class="hint">{{ c.method === 'buy' ? '购点 · ' + (c.pointBudget ?? 460) + ' 点' : '天命 · 标准掷骰' }}</view>
-      <CardResourcePanel enforce-maximum :card-id="card.id" :resources="resources" @saved="$emit('resources', $event)" />
+      <CardResourcePanel :read-only="readOnly" enforce-maximum :card-id="card.id" :resources="resources" @saved="$emit('resources', $event)" />
       <view class="stats"
         ><view>移动 MOV　{{ stats.MOV }}</view
         ><view>体格　{{ stats.体格 }}</view
@@ -160,7 +160,7 @@ async function test(name: string, n: number) {
         ><view class="title">调查技能</view
         ><button class="mini" @tap="all = !all">{{ all ? '仅本职与已投入' : '全部技能' }}</button></view
       >
-      <view v-if="c" class="phase">
+      <view v-if="c && !readOnly" class="phase">
         <view class="between">
           <text>成长标记 · {{ checks.length }}</text>
           <button class="mini" :disabled="saving || !checks.length" @tap="confirmPhase">结算成长</button>
@@ -179,8 +179,8 @@ async function test(name: string, n: number) {
         </picker>
       </view>
       <view v-if="result" class="outcome">{{ result }}</view>
-      <view class="checkline dim legend" :class="{ markable: c }">
-        <text>技能</text><text>常规</text><text>困难</text><text>极难</text><text v-if="c">成长</text>
+      <view class="checkline dim legend" :class="{ markable: c && !readOnly && !readOnly }">
+        <text>技能</text><text>常规</text><text>困难</text><text>极难</text><text v-if="c && !readOnly">成长</text>
       </view>
       <view v-if="!skills.length" class="hint">没有匹配的技能，请更换关键词。</view>
       <view v-for="x in skills" :key="x.name" class="checkline" :class="{ markable: c }" @tap="test(x.name, x.value)">
@@ -190,7 +190,7 @@ async function test(name: string, n: number) {
         >
         <text class="total">{{ x.value }}</text><text>{{ half(x.value) }}</text
         ><text>{{ fifth(x.value) }}</text>
-        <button v-if="c && x.name !== credit && x.name !== myth" class="mark" :class="{ chosen: checks.includes(x.name) }"
+        <button v-if="c && !readOnly && x.name !== credit && x.name !== myth" class="mark" :class="{ chosen: checks.includes(x.name) }"
           :disabled="saving" :aria-label="'成长标记 · ' + x.name" @tap.stop="develop(x.name)">{{ checks.includes(x.name) ? '✓' : '＋' }}</button>
       </view>
     </view>
