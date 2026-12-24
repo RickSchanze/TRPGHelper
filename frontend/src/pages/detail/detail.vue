@@ -385,7 +385,11 @@ onShareAppMessage(() => {
 function copyLink() {
   if (!card.value?.shareId) return
   // #ifdef H5
-  const data = location.origin + location.pathname + '#/pages/detail/detail?share=' + card.value.shareId
+  // 浏览器会将中文域名序列化为 Punycode，复制时还原为中文。
+  const origin = location.hostname === 'xn--s1ra59xba.cn'
+    ? location.origin.replace(location.hostname, '喜多喜多.cn')
+    : location.origin
+  const data = origin + location.pathname + '#/pages/detail/detail?share=' + card.value.shareId
   uni.setClipboardData({
     data,
     fail: () => uni.showModal({ title: '请手动复制公开链接', content: data, showCancel: false }),
