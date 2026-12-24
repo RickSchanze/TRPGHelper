@@ -13,16 +13,18 @@
           </view>
           <view class="equip-kit-line muted">{{ kit }}</view>
           <view v-if="kit.startsWith('金币')" class="equip-kit-line muted">只领取这笔钱，需另行购置这部分装备。</view>
-          <view v-if="kit.includes('链甲') && model.sheet.attributes[0].value < 13" class="equip-kit-line">力量不足 13，穿链甲会使速度降低 10 尺。</view>
+          <view v-if="kit.split('、').includes('链甲') && model.sheet.attributes[0].value < 13" class="equip-kit-line">力量不足 13，穿链甲会使速度降低 10 尺。</view>
         </view>
       </view>
     </view>
     <view class="equip-kit">
       <view class="equip-row"><text class="muted">{{ h.name }}</text><text>{{ h.species }} · {{ h.job }} · {{ h.origin }}</text></view>
       <view v-for="row in model.sheet.equipment" :key="row.name" class="equip-row">
-        <RuleText kind="装备" :text="row.name" /><text>× {{ row.quantity }}</text>
+        <RuleText kind="装备" :text="row.name" /><text>{{ worn[row.name] || '背包' }} · × {{ row.quantity }}</text>
       </view>
     </view>
+    <view class="muted option-hint">起始穿戴可在角色卡的「背包与换装」中更改。{{ overview.parts.join(' · ') }}</view>
+    <view v-for="message in overview.warnings" :key="message" class="muted option-hint">{{ message }}</view>
     <view class="equip-stats">
       <view class="equip-stat"><text class="equip-stat-value">{{ combat.hitPoints }}</text><text class="muted">生命上限</text></view>
       <view class="equip-stat"><text class="equip-stat-value">{{ combat.armorClass }}</text><text class="muted">AC</text></view>
@@ -36,6 +38,10 @@ import { computed } from 'vue'
 import RuleText from '../RuleText.vue'
 import { useCreation } from './useCreation'
 import { groupHints } from '../guidance'
+import { defense, loadout } from '../loadout'
 const { h, page, model, groups, pick } = useCreation()
 const combat = computed(() => model.value.sheet.combat)
+const worn = computed(() => Object.fromEntries(Object.entries(loadout(model.value.sheet, h.value.species))
+  .filter(([, name]) => name).map(([slot, name]) => [name, slot])))
+const overview = computed(() => defense(model.value.sheet, [{ name: h.value.job, level: 1, sub: '' }], h.value.species))
 </script>

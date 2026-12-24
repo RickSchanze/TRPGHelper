@@ -6,7 +6,7 @@
     </template>
     <BookSection v-for="section in sections" :key="section.id" :title="section.title"
       :count="section.items.length" :selected="section.selected">
-      <view :class="spells || group.title === '超魔法' ? 'spell-grid' : 'options'">
+      <view :class="spells || group.title === '超魔法' ? 'spell-grid' : 'r5-choice-grid'">
         <ChoiceCard
           v-for="option in section.items"
           :key="option.name"
@@ -52,11 +52,6 @@ const sections = computed(() => {
 </script>
 
 <style scoped>
-.options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12rpx;
-}
 .filter {
   border: 2rpx solid #dcccb5;
   border-radius: 14rpx;

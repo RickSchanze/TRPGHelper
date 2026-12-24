@@ -124,4 +124,12 @@ page {
     border-radius: 999px;
   }
 }
+.r5-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12rpx;
+}
+@media (min-width: 900px) {
+  .r5-choice-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 </style>

@@ -1,24 +1,26 @@
 <template>
   <view class="number-grid">
-    <view v-for="number in numbers" :key="number.key" class="number-cell">
+    <view v-for="number in numbers" :key="number.key" class="number-cell" :class="{ checkable: number.bonus != null }"
+      @tap="inspect(number)">
       <button
-        v-if="number.sources.length"
+        v-if="number.sources.length || number.bonus != null"
         class="number-value number-button"
-        :aria-label="`查看${number.label} ${number.display}的来源`"
-        @tap="$emit('inspect', number)"
+        :aria-label="number.label + ' ' + number.display + (number.bonus != null ? ' 检定与来源' : ' 查看来源')"
       >{{ number.display }}</button>
       <text v-else class="number-value">{{ number.display }}</text>
-      <view class="number-label muted"><KeywordText :text="number.label" /></view>
+      <view class="number-label muted">{{ number.label }}<text v-if="number.caption" class="caption"> {{ number.caption }}</text></view>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import KeywordText from '../KeywordText/KeywordText.vue'
 import type { SheetNumber } from '../../utils/sheetNumbers'
 
 defineProps<{ numbers: SheetNumber[] }>()
-defineEmits<{ inspect: [number: SheetNumber] }>()
+const emit = defineEmits<{ inspect: [number: SheetNumber] }>()
+function inspect(number: SheetNumber) {
+  if (number.sources.length || number.bonus != null) emit('inspect', number)
+}
 </script>
 
 <style lang="scss" scoped>
@@ -33,6 +35,13 @@ defineEmits<{ inspect: [number: SheetNumber] }>()
   text-align: center;
   min-width: 0;
 }
+.checkable {
+  cursor: pointer;
+  background: #f8f1e6;
+  border-radius: 12rpx;
+}
+.checkable:active { background: #f1dfc4; }
+.caption { font-weight: 650; color: #80411f; }
 
 .number-value {
   display: inline-block;

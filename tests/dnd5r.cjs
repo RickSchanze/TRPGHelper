@@ -7,6 +7,16 @@ const bundle = buildSync({
     contents: [
       'rules',
       'growth',
+      'advancement',
+      'loadout',
+      'attacks',
+      'spellAttacks',
+      '../utils/attackContext',
+      '../utils/checkPlan',
+      '../utils/classicSpellReference',
+      '../utils/spellCasting',
+      '../utils/classicLoadout',
+      '../utils/combatRoll',
       'combat',
       'guidance',
       'guide',
@@ -20,10 +30,11 @@ const bundle = buildSync({
       'featRules',
     ]
       .map((name) => "export * from './" + name + "'")
-      .join('\n'),
+      .join('\n') + "\nexport * as coc from '../coc7/checks'",
     resolveDir: require('node:path').resolve(__dirname, '../frontend/src/dnd5r'),
   },
   bundle: true,
+  define: { 'import.meta.env.MODE': '"test"', 'import.meta.env.VITE_API_BASE': '""' },
   format: 'cjs',
   write: false,
 })
@@ -169,6 +180,9 @@ function checkChoices(groups) {
   }
 }
 assert.equal(rules.masteryWeapons('战士').length, 38)
+assert.ok(rules.masteryWeapons('野蛮人').includes('标枪'))
+assert.ok(!rules.masteryWeapons('野蛮人').some(name => rules.weaponFor(name).ranged))
+assert.ok(!rules.masteryWeapons('游荡者').includes('巨剑'))
 for (const name of rules.masteryWeapons('战士')) assert.equal(rules.guide(name, '武器精通').key, '5R/武器/' + name)
 for (const item of require('../frontend/src/dnd5r/progression.json').options)
   assert(rules.guide(item.name)?.brief, item.name)
@@ -257,6 +271,164 @@ function base(job) {
     for (const g of model.groups) h.picks[g.title] = g.options.slice(0, g.count)
   }
   throw Error(job)
+}
+{
+  assert.match(rules.guide('巫咒战士', '特性/咒剑宗主').summary, /珊娜萨/)
+  const ceremony = { name: '典礼术', source: 'XGE', level: 1 }
+  assert.match(rules.classicSpellReference(ceremony).content, /译者/)
+  assert.equal(rules.classicSpellReference({ ...ceremony, source: 'XPHB' }), undefined)
+  assert.equal(rules.classicSpellReference({ ...ceremony, level: 2 }), undefined)
+  assert.equal(rules.classicSpellReference({ name: '冰刃', level: 1, source: 'XGE' }), undefined)
+  assert.match(descriptions.特性['勇士/精通重击'], /徒手打击/)
+  for (const [key, text] of Object.entries(descriptions.特性)) {
+    assert.doesNotMatch(text, /等级 ｜ [^\n]+\n\d+(?:环|th|nd|rd|st) ｜ /, key)
+  }
+  for (const [name, formula] of Object.entries(rules.spellAttacks)) {
+    assert.equal(rules.spellList.find(s => s.name === name)?.level, formula.rank, name)
+  }
+  const card = base('术士')
+  card.level = 5
+  card.sheet.spells = [{ name: '火焰箭', level: 0, note: '职业' }]
+  const attack = rules.attackPlan(card, '术士', { spellName: '火焰箭', innate: true })
+  assert.equal(attack.mode, 'advantage')
+  assert.equal(attack.dc, rules.attackPlan(card, '术士').dc + 1)
+  assert.equal(attack.damage(true), '4d10')
+  assert.equal(rules.spellStrike('灼热射线', 5, 3).beams, 4)
+  assert.equal(rules.spellStrike('冰刃', 5, 3).expression, '1d10')
+  assert.match(rules.spellStrike('冰刃', 5, 3).note, /4d6/)
+  assert.equal(rules.spellStrike('魔能爆', 17).beams, 4)
+  assert.equal(rules.targetAC('13', 2), '18')
+  assert.equal(rules.targetAC('13', 2, true), '13')
+  assert.deepEqual([0, 1, 2, 3, 4].map(def => rules.finalDamage(7, def)), [7, 3, 14, 0, 6])
+  assert.equal(rules.classicDamage('4d6+3', 17, '半兽人', '野蛮人', true, true, false), '8d6+3')
+  assert.equal(rules.classicDamage('2d6+3', 5, '人类', '游荡者', true, true, true), '2d6+3+6d6')
+  const wizard = base('法师')
+  wizard.level = 5
+  wizard.systemCode = 'dnd5e'
+  const whip = rules.spellCasting(wizard, { name: '塔莎心灵鞭', level: 2, note: '已准备' }, undefined, 3)
+  assert.equal(whip.dice.expression, '3d6')
+  assert.match(whip.dice.per, /2 名/)
+  wizard.level = 17
+  const acid = rules.spellCasting(wizard, { name: '浓酸球', level: 4 }, undefined, 6)
+  assert.equal(acid.dice.expression, '14d4')
+  const blade = rules.spellCasting(wizard, { name: '灾厄之刃', level: 9 })
+  assert.equal(blade.rule.criticalFrom, 18)
+  assert.equal(blade.rule.criticalDice, 12)
+  const undead = rules.spellCasting(wizard, { name: '负能量洪流', level: 5 }, undefined, 5, false, false, true)
+  assert.equal(undead.rule.save, undefined)
+  assert.equal(undead.dice.type, '临时生命值')
+  const rogue = base('游荡者')
+  const row = { key: 'skill-欺瞒', label: '欺瞒', bonus: 4, sources: ['专精'] }
+  const dice = { total: 7, detail: '3+4', terms: [{ keptRolls: [3] }] }
+  const check = () => rules.checkPlan(rogue, row, 'normal', ['floor']).apply(dice).total
+  rogue.level = 7
+  assert.equal(check(), 14)
+  row.sources = ['未熟练']
+  assert.equal(check(), 7)
+  row.sources = ['魅力熟练']
+  rogue.systemCode = 'dnd5e'
+  assert.equal(check(), 7)
+  rogue.level = 11
+  assert.equal(check(), 14)
+  const paladin = base('圣武士')
+  paladin.level = 6
+  paladin.sheet.attributes.find(a => a.key === 'CHA').value = 16
+  const save = { key: 'save-CON', label: '体质豁免', bonus: 2, sources: [] }
+  const aura = rules.checkPlan(paladin, save, 'normal', ['aura', 'die'])
+  assert.equal(aura.expression, '1d20+1d4+5')
+  assert.equal(rules.checkPlan(paladin, save, 'normal', []).bonus, 2)
+  const barbarian = base('野蛮人')
+  barbarian.level = 18
+  barbarian.sheet.equipment = []
+  barbarian.sheet.attributes.find(a => a.key === 'STR').value = 20
+  const might = rules.checkPlan(barbarian, { ...row, label: '察觉', key: 'skill-察觉' }, 'disadvantage', ['rage', 'might'])
+  assert.equal(might.rollMode.key, 'normal')
+  assert.equal(might.apply(dice).total, 20)
+}
+{
+  const { percentile, success, meleeHit, weaponDamage, shooting } = rules.coc
+  assert.equal(percentile(100, [1, 9], 2).total, 10)
+  assert.equal(percentile(10, [10], -1).total, 100)
+  assert.equal(success(49, 96), 0)
+  assert.equal(success(50, 96), 1)
+  assert.equal(success(50, 10), 4)
+  assert.equal(success(50, 1), 5)
+  assert.equal(meleeHit(3, 1, 3), false)
+  assert.equal(meleeHit(3, 2, 3), true)
+  assert.equal(meleeHit(3, 3, 3), false)
+  assert.equal(weaponDamage(3, '+1D4', true, false), '8+1d4')
+  assert.equal(weaponDamage(4, '+1D4', false, false), '1d10')
+  assert.equal(weaponDamage(6, '0', false, true), '4d6')
+  const shot = shooting(55, 11, true, true, false, 0)
+  assert.equal(shot.mode, 0)
+  assert.equal(shot.order, 105)
+}
+{
+  const card = base('战士')
+  assert.ok(!Object.keys(card.sheet.featureChoices).some(k => k.startsWith('5r:')))
+  card.raceName = '人类'
+  const s = card.sheet
+  const set = (k, n) => { s.attributes.find(a => a.key === k).value = n }
+  set('STR', 12)
+  set('DEX', 16)
+  s.equipment = rules.gearNames.map(name => ({ name, quantity: 1 }))
+  s.featureChoices = { 战斗风格: '防御', 武器精通: '巨剑、长弓' }
+  let gear = { 主手: '长剑', 副手: '盾牌', 护甲: '链甲' }
+  const wear = () => rules.recordGear(s, gear)
+  wear()
+  const def = () => rules.defense(s, rules.tracks(card))
+  assert.equal(def().ac, 19)
+  assert.equal(def().speed, -10)
+  assert.equal(rules.attackPlan(card, '主手').methods.includes('双手近战'), false)
+  gear = rules.equip(gear, '主手', '巨剑')
+  assert.equal(gear.副手, '')
+  gear = rules.equip(gear, '护甲', '')
+  wear()
+  assert.equal(def().ac, 13)
+  assert.equal(def().speed, 0)
+  const sword = rules.attackPlan(card, '主手')
+  assert.equal(sword.attackBonus, 3)
+  assert.equal(sword.mode, 'disadvantage')
+  assert.equal(sword.mastery, '擦掠')
+  assert.equal(sword.damage(true), '4d6+1')
+  assert.equal(rules.attackPlan(card, '主手', { mode: 'advantage' }).mode, 'normal')
+  gear = rules.equip(gear, '主手', '长弓')
+  wear()
+  s.featureChoices.战斗风格 = '箭术'
+  assert.equal(rules.attackPlan(card, '主手').attackBonus, 7)
+  assert.equal(rules.attackPlan(card, '主手', { distance: 160 }).mode, 'disadvantage')
+  assert.ok(rules.attackPlan(card, '主手', { distance: 601 }).blocked)
+  s.resourceValues = { exhaustion: 1 }
+  assert.equal(rules.attackPlan(card, '主手').attackBonus, 5)
+  s.resourceValues = {}
+  gear = rules.equip(gear, '副手', '匕首')
+  assert.equal(gear.主手, '')
+  gear = rules.equip(gear, '主手', '短剑')
+  wear()
+  assert.equal(rules.attackPlan(card, '副手', { extra: true }).damage(false), '1d4')
+  s.featureChoices.战斗风格 = '双武器战斗'
+  assert.equal(rules.attackPlan(card, '副手', { extra: true }).damage(false), '1d4+3')
+  s.featureChoices.战斗风格 = '投掷武器战斗'
+  assert.equal(rules.attackPlan(card, '副手', { method: '投掷' }).damage(false), '1d4+5')
+  const wizard = base('法师')
+  assert.ok(rules.attackPlan(wizard, '法师').dc >= 8)
+  assert.equal(rules.trainedWith(wizard.sheet.proficiencies.weapons, rules.weaponFor('长剑')), false)
+  assert.equal(rules.trainedWith(['灵巧或轻型军用'], rules.weaponFor('刺剑')), true)
+  assert.equal(rules.defense(s, [{ name: '术士', level: 3, sub: '龙族术法' }]).ac, 13 + Math.max(0, rules.abilityMod(s, 'CHA')))
+  const monk = base('武僧')
+  const monkDefense = shield => rules.defense(monk.sheet, [{ name: '武僧', level: 6 }], '人类', { 主手: '', 副手: shield, 护甲: '' })
+  assert.equal(monkDefense('').speed, 15)
+  assert.equal(monkDefense('盾牌').speed, 0)
+  assert.equal(monkDefense('盾牌').ac, 10 + rules.abilityMod(monk.sheet, 'DEX'))
+  assert.ok(monkDefense('盾牌').warnings.some(w => w.includes('训练')))
+  assert.equal(rules.loadout({ ...s, featureChoices: { '5r:gear': '1' } }).副手, '')
+  for (const name of rules.masteryWeapons('战士')) assert.ok(rules.weaponFor(name)?.damage, name)
+  const items = [{ name: '链甲', quantity: 1, note: '重甲' }, { name: '盾', quantity: 1, note: '木盾 · AC +2' }]
+  assert.equal(rules.classicDefense(card, items).ac, 18)
+  const removed = rules.changeSlot(items, 0, '')
+  assert.equal(rules.classicDefense(card, removed).ac, 15)
+  assert.equal(rules.classicDefense(card, rules.changeSlot(removed, 0, '护甲')).ac, 18)
+  assert.equal(rules.attackOutcome({ terms: [{ keptRolls: [19] }], total: 19 }, '25', 19).critical, true)
 }
 function levelUp(card, path, picks = {}, job = card.className) {
   if (rules.classLevel(card, job) === 2) picks.子职 = [path]
@@ -395,6 +567,28 @@ const pact = levelUp(levelUp(base('魔契师')), '天界宗主')
 assert.equal(pools(pact).find((x) => x.key === 'pact').label, '二环契约位')
 assert.ok(pact.sheet.spells.some((s) => s.name === '光导箭' && s.note === '子职'))
 const sorcerer = levelUp(base('术士'))
+{
+  const third = levelUp(sorcerer, '龙族术法')
+  const picks = { 专长: ['元素掌控'] }
+  const pending = advance(third, picks)
+  assert.deepEqual(pending.missing.find(g => g.title === '专长属性').options, ['智力', '感知', '魅力'])
+  assert.deepEqual(pending.missing.find(g => g.title === '能量掌控').options, ['强酸', '寒冷', '火焰', '闪电', '雷鸣'])
+  const fourth = levelUp(third, undefined, { ...picks, 专长属性: ['感知'], 能量掌控: ['雷鸣'] })
+  const wisdom = card => card.sheet.attributes.find(a => a.key === 'WIS').value
+  assert.equal(wisdom(fourth), wisdom(third) + 1)
+  const sheet = rules.advancement(fourth)
+  assert.deepEqual(sheet.feats[0].details, ['感知 +1', '能量掌控 · 雷鸣'])
+  assert.equal(sheet.paths[0].sub, '龙族术法')
+  assert.deepEqual(sheet.paths[0].features, careers.术士.paths.龙族术法.levels[3])
+  const capped = structuredClone(third)
+  capped.sheet.attributes.find(a => a.key === 'WIS').value = 20
+  const atLimit = levelUp(capped, undefined, { ...picks, 专长属性: ['感知'], 能量掌控: ['火焰'] })
+  assert.equal(wisdom(atLimit), 20)
+  assert.deepEqual(rules.advancement(atLimit).feats[0].details, ['感知（已达上限）', '能量掌控 · 火焰'])
+  const seventh = levelUp(levelUp(levelUp(fourth)))
+  const repeated = advance(seventh, { ...picks, 能量掌控: ['雷鸣'] })
+  assert.deepEqual(repeated.missing.find(g => g.title === '能量掌控').options, ['强酸', '寒冷', '火焰', '闪电'])
+}
 {
   const start = base('术士')
   const picks = { 替换旧法术: ['燃烧之手'], 替换旧戏法: ['酸液飞溅'] }

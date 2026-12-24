@@ -75,7 +75,10 @@ export interface SheetPersonality {
 }
 
 export interface CharacterSheet {
-  investigator?: Omit<import('../coc7/rules').Investigator, 'name' | 'gender' | 'gear'>
+  investigator?: Omit<import('../coc7/rules').Investigator, 'name' | 'gender' | 'gear'> & {
+    checks?: string[]
+    improvements?: Record<string, number>
+  }
   attributes: SheetAttribute[]
   skills: SheetSkill[]
   items: string[]

@@ -4,7 +4,47 @@ namespace TRPGHelper.Tests;
 
 public sealed class InvestigatorTests
 {
-    private static Investigator Journalist(int age = 25, string method = "roll", int budget = 460) => new()
+    private sealed class Dice(params int[] values) : Random
+    {
+        private readonly Queue<int> _values = new(values);
+        public override int Next(int minValue, int maxValue)
+        {
+            var value = _values.Dequeue();
+            Assert.InRange(value, minValue, maxValue - 1);
+            return value;
+        }
+    }
+
+    [Fact]
+    public void DevelopmentClearsChecksPreservesPointsAndAwardsSanityOnce()
+    {
+        var investigator = Journalist();
+        var sheet = new CharacterSheet();
+        Assert.Null(investigator.Apply(sheet));
+        SheetSkill Skill() => sheet.Skills.Single(s => s.Name == "侦查");
+        var initial = Skill().Value;
+        investigator.Checks.Add("侦查");
+        investigator.Develop(sheet, new Dice(initial));
+        Assert.Empty(investigator.Checks);
+        Assert.Equal(initial, Skill().Value);
+        investigator.Improvements["侦查"] = 89 - initial;
+        Assert.Null(investigator.Apply(sheet));
+        sheet.ResourceValues["san"] = 98;
+        investigator.Checks.Add("侦查");
+        investigator.Develop(sheet, new Dice(90, 10, 4, 5));
+        Assert.Equal(99, sheet.ResourceValues["san"]);
+        Assert.Equal(99, Skill().Value);
+        investigator.Checks.Add("侦查");
+        investigator.Develop(sheet, new Dice(96, 3));
+        Assert.Null(investigator.Apply(sheet));
+        Assert.Equal(102, Skill().Value);
+        Assert.Equal(30, investigator.Profession["侦查"]);
+        Assert.False(Investigator.CanCheck("信用评级"));
+        Assert.False(Investigator.CanCheck("克苏鲁神话"));
+    }
+
+    private static Investigator Journalist(int age = 25, string method = "roll", int budget = 460,
+        string job = "记者", string[]? choices = null) => new()
     {
         Age = age, Method = method, PointBudget = budget,
         BaseScores = new()
@@ -14,14 +54,27 @@ public sealed class InvestigatorTests
         },
         Education = [76, 10, 85, 2, 100, 10, 96, 6],
         SecondLuck = 70,
-        Job = "记者", Basis = "EDU",
-        Choices = ["艺术与手艺（摄影）", "历史", "图书馆使用", "其他语言（西班牙语）", "说服", "心理学", "侦查", "聆听"],
+        Job = job, Basis = "EDU",
+        Choices = choices ?? ["艺术与手艺（摄影）", "历史", "图书馆使用", "其他语言（西班牙语）", "说服", "心理学", "侦查", "聆听"],
         Extra = ["其他语言（西班牙语）"],
         Profession = new() { ["信用评级"] = 15, ["侦查"] = 30 },
         Interest = new() { ["侦查"] = 5 },
         Story = new() { ["形象描述"] = "圆框眼镜", ["思想与信念"] = "凡事求证", ["重要之人"] = "妹妹" },
         Key = "重要之人"
     };
+
+    [Fact]
+    public void MissionaryIncludesFirstAidAndLegacySheetsCanStillBeLoaded()
+    {
+        string[] skills = ["艺术与手艺（摄影）", "急救", "机械维修", "医学", "博物学", "说服", "侦查", "聆听"];
+        var current = Journalist(job: "传教士", choices: skills);
+        current.Profession["急救"] = 10;
+        Assert.Null(current.Apply(new CharacterSheet()));
+        var legacy = Journalist(job: "传教士", choices: skills.Where(s => s != "急救").ToArray());
+        Assert.Null(legacy.Apply(new CharacterSheet()));
+        current.Choices[1] = "游泳";
+        Assert.Contains("本职技能", current.Apply(new CharacterSheet()));
+    }
 
     [Fact]
     public void SkillCapsUseTheOccupationAndIncludeBaseAndBothPools()

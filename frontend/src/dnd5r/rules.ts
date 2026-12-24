@@ -1,5 +1,6 @@
 // 2024 PHB 一级选项。catalog.json 仅取 https://5e.kiwee.top/ 的 XPHB 数据。
 import { featSpells, expandedList, campaignFor } from './featRules'
+import { defense, weaponFor } from './loadout'
 import { books, spellList, jobs, allBackgrounds, allRaces, bookOf, bookTitle, firstLevelRituals } from './books'
 import type { CharacterSheet, CreationStep, SheetSpell } from '../api/types'
 
@@ -54,7 +55,7 @@ export function masteryWeapons(job: string) {
     job === '游荡者'
       ? '刺剑 弯刀 短剑 鞭子 手弩'
       : '战斧 链枷 长柄刀 巨斧 巨剑 长戟 骑枪 长剑 巨锤 钉头锤 长矛 刺剑 弯刀 短剑 三叉戟 战镐 战锤 鞭子 吹箭筒 手弩 重弩 长弓 火铳 手枪'
-  return [...simple, ...words(martial)]
+  return [...simple, ...words(martial)].filter((name) => job !== '野蛮人' || !weaponFor(name)?.ranged)
 }
 export const languages = words('通用手语 龙语 矮人语 精灵语 巨人语 侏儒语 地精语 半身人语 兽人语')
 const lineages: Record<string, string[]> = {
@@ -440,17 +441,6 @@ export function build(h: Hero) {
   if (job) gear('职业装备', job.kits)
   if (bg) gear('背景装备', bg.kits)
   const dex = mod('DEX')
-  const unarmored = h.job === '野蛮人' ? mod('CON') : h.job === '武僧' ? mod('WIS') : 0
-  let ac = items.has('链甲')
-    ? 16
-    : items.has('链甲衫')
-      ? 13 + Math.min(2, dex)
-      : dex + (items.has('皮甲') ? 11 : items.has('镶钉皮甲') ? 12 : 10 + Math.max(0, unarmored))
-  if (h.species === '战俑') ac++
-  if (h.species === '龟人') ac = Math.max(17, 10 + dex + unarmored)
-  if (h.species === '蜥蜴人') ac = Math.max(ac, 13 + dex)
-  if (items.has('盾牌')) ac += 2
-  if (choices.战斗风格 === '防御' && armor.length && [...items.keys()].some((x) => /甲衫?$/.test(x))) ac++
   const bonusSkills = choices.圣职 === '奇术使' ? ['奥秘', '宗教'] : choices.原初职能 === '术师' ? ['奥秘', '自然'] : []
   const skills = [...new Set([...trained, ...bonusSkills])].map((name) => {
     const proficiency = expert.includes(name) ? 4 : trained.includes(name) ? 2 : 0
@@ -462,14 +452,13 @@ export function build(h: Hero) {
   })
   const combat = {
     hitPoints: (job?.hd || 0) + mod('CON') + (feats.includes('健壮') ? 2 : 0) + (h.species === '矮人' ? 1 : 0),
-    armorClass: ac,
+    armorClass: 10,
     initiative: dex + (feats.includes('警觉') || h.species === '兔人' ? 2 : 0),
     proficiencyBonus: 2,
     speed:
       (race?.speed || 30) +
       ((feats.includes('万化本质') ? 5 : 0) + (feats.includes('通行龙纹') ? 5 : 0)) +
-      (lineage === '木精灵' ? 5 : 0) -
-      (items.has('链甲') && attributes[0].value < 13 ? 10 : 0),
+      (lineage === '木精灵' ? 5 : 0),
     passivePerception: 10 + (skills.find((x) => x.name === '察觉')?.value ?? mod('WIS')),
     savingThrows: Object.fromEntries((job?.saves || []).map((key) => [labels[key], mod(key) + 2])),
   }
@@ -488,6 +477,9 @@ export function build(h: Hero) {
     featureChoices: choices,
     spells,
   }
+  const equipped = defense(sheet, [{ name: h.job, level: 1, sub: '' }], h.species)
+  combat.armorClass = equipped.ac
+  combat.speed += equipped.speed
   for (const group of groups) stepErrors[group.step] ||= missingChoice(group)
   return {
     stepErrors,

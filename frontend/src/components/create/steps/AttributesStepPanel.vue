@@ -147,7 +147,7 @@
                     type="number"
                     :value="hpDieInput"
                     :placeholder="'1–' + hitDieSides"
-                    @input="setHpDieInput($event.detail.value)"
+                    @input="setHpDieInput(inputValue($event))"
                   />
                   <view class="attr-chip" @tap="rollHitDie">投掷 d{{ hitDieSides }}</view>
                 </view>
@@ -180,7 +180,7 @@
                     :value="row.base > 0 ? String(row.base) : ''"
                     placeholder="—"
                     placeholder-style="color:#c9bca8"
-                    @input="setAttributeValue(row.key, $event.detail.value)"
+                    @input="setAttributeValue(row.key, inputValue($event))"
                   />
                 </view>
                 <text v-if="row.limitError" class="attr-limit-error" role="alert">{{ row.limitError }}</text>
@@ -286,6 +286,7 @@
 </template>
 
 <script setup lang="ts">
+import { inputValue } from '../../../utils/inputValue'
 import { inject } from 'vue'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 

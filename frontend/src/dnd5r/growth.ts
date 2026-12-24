@@ -16,6 +16,7 @@ import { sharedSlots, careers, hitDie, modifier, pools, proficiency, ranks, reba
 import { classLevel, tracks, jobOptions, hasPath, partition, describe } from './multiclass'
 import { books, spellList, bookOf, bookTitle, firstLevelRituals } from './books'
 import data from './progression.json'
+import { defense, trainedWith, weaponFor } from './loadout'
 
 export interface Selection {
   title: string
@@ -112,12 +113,15 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
   const locked: { name: string; disabled: boolean; hint: string }[] = []
   let feat = '',
     featKey = ''
+  let featCapped = false
   if (features.includes('属性值提升') || features.includes('传奇恩惠')) {
+    const mastered = Object.entries(choices).filter(([k]) => k.startsWith('能量掌控 · ')).map(([, v]) => v)
+    const elements = list('强酸 寒冷 火焰 闪电 雷鸣').filter((type) => !mastered.includes(type))
     const caster = tracks(next).some((t) => careers[t.name].type || careers[t.name].paths[t.sub]?.type)
     const options: { name: string; stats: string[]; epic: boolean }[] = data.feats.filter(
       (f) =>
         (!f.epic || total >= 19) &&
-        !feats.includes(f.name) &&
+        (f.name === '元素掌控' ? elements.length > 0 : !feats.includes(f.name)) &&
         (!f.magic || caster) &&
         (!f.armor || prof.armor.includes(armorNames[f.armor])) &&
         (!f.needs.length || f.needs.some((k) => stat(k) >= 13))
@@ -162,15 +166,21 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
       if (f) {
         feat = f.name
         const allowed = f.stats.filter((k) => feat !== '强健身心' || !(labels[k] in combat.savingThrows))
+        const limit = f.epic ? 30 : 20
         if (allowed.length)
           featKey = statName(
             one(
               '专长属性',
               allowed.map((k) => labels[k]),
-              '提升 1 点，最高 ' + (f.epic ? 30 : 20) + '。'
+              '提升 1 点，最高 ' + limit + '。'
             )
           )
-        if (featKey) addStat(featKey, 1, f.epic ? 30 : 20)
+        if (featKey) {
+          featCapped = stat(featKey) >= limit
+          if (featCapped) save('专长属性上限', ['已达上限'])
+          else addStat(featKey, 1, limit)
+        }
+        if (feat === '元素掌控') one('能量掌控', elements, '选择一种法术伤害类型，每次必须不同。')
       }
     }
   }
@@ -407,46 +417,17 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     (feat === '超凡强韧之恩惠' ? 40 : 0)
   combat.hitPoints += hpGain
   save('生命骰', [(roll ? '掷骰 ' : '固定值 ') + hpRoll])
-  if ((l === 5 && job === '野蛮人') || (l === 6 && job === '游侠')) combat.speed += 10
   if (feat === '飙速跑者') combat.speed += 10
   if (l === 7 && sub === '荣耀之誓') combat.speed += 10
   if (feat === '神行无拘之恩惠') combat.speed += 30
-  if (
-    job === '武僧' &&
-    !sheet.equipment.some((x) => ['链甲', '链甲衫', '皮甲', '镶钉皮甲', '盾牌'].includes(x.name)) &&
-    [2, 6, 10, 14, 18].includes(l)
-  )
-    combat.speed += l === 2 ? 10 : 5
-  const equipped = (name: string) => sheet.equipment.some((x) => x.name === name)
-  if (equipped('链甲') && stat('STR') >= 13 && old.sheet.attributes.find((a) => a.key === 'STR')!.value < 13)
-    combat.speed += 10
   if ((l === 1 && job === '战士') || (l === 2 && ['圣武士', '游侠'].includes(job)) || (l === 7 && sub === '勇士')) {
     const options = styles.filter((x) => !values(old, '战斗风格').includes(x))
     if (job !== '战士') options.push(job === '圣武士' ? '受祝福的勇士' : '德鲁伊教战士')
     one('战斗风格', options)
   }
-  const armored = ['皮甲', '镶钉皮甲', '链甲衫', '链甲'].some(equipped)
-  const dex = mod('DEX')
-  const natural = Math.max(
-    classLevel(next, '野蛮人') ? mod('CON') : 0,
-    classLevel(next, '武僧') && !equipped('盾牌') ? mod('WIS') : 0,
-    hasPath(next, '龙族术法') ? 3 + mod('CHA') : 0,
-    hasPath(next, '舞蹈学院') && !equipped('盾牌') ? mod('CHA') : 0
-  )
-  const ac = equipped('链甲')
-    ? 16
-    : equipped('链甲衫')
-      ? 13 + Math.min(dex, feat === '中甲大师' || feats.includes('中甲大师') ? 3 : 2)
-      : dex + (equipped('镶钉皮甲') ? 12 : equipped('皮甲') ? 11 : 10 + Math.max(0, natural))
-  combat.armorClass =
-    (old.raceName === '龟人'
-      ? Math.max(17, 10 + dex + natural)
-      : old.raceName === '蜥蜴人'
-        ? Math.max(ac, 13 + dex)
-        : ac) +
-    (old.raceName === '战俑' ? 1 : 0) +
-    (equipped('盾牌') ? 2 : 0) +
-    (armored && values(next, '战斗风格').includes('防御') ? 1 : 0)
+  const equipped = defense(sheet, tracks(next), next.raceName)
+  combat.armorClass = equipped.ac
+  combat.speed += equipped.speed - defense(old.sheet, tracks(old), old.raceName).speed
   const previousMastery = Math.max(
     0,
     ...Object.entries(career.masteries || {})
@@ -454,15 +435,12 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
       .map(([, n]) => n)
   )
   const mastery = (career.masteries?.[l] ?? previousMastery) - previousMastery
-  select(
-    '武器精通',
-    masteryWeapons(job).filter((x) => !values(old, '武器精通').map(weaponName).includes(x)),
-    mastery
-  )
+  const mastered = [...values(old, '武器精通'), ...values(old, '专长武器精通')].map(weaponName)
+  const newMastery = select('武器精通', masteryWeapons(job).filter((x) => !mastered.includes(x)), mastery)
   if (feat === '武器大师')
     one(
       '专长武器精通',
-      weapons.filter((x) => !values(next, '武器精通').map(weaponName).includes(x))
+      weapons.filter((x) => !mastered.includes(x) && !newMastery.includes(x) && trainedWith(prof.weapons, weaponFor(x)!))
     )
   function options(title: string, type: string, count: number) {
     const taken = values(old, title)
@@ -763,6 +741,7 @@ export function advance(old: CharacterDetail, picks: Picks = {}, roll = 0, job =
     rank,
     resourceChanges,
     locked,
+    featCapped,
     ready: !missing.length && (l < 3 || !!path),
   }
 }

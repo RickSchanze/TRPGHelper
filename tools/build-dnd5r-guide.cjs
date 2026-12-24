@@ -136,6 +136,7 @@ for (const f of read('feats.json').feat.filter((f) => f.source === 'XPHB')) {
   if (tags.length) benefits[f.name] = tags.join('、')
 }
 fs.writeFileSync(path.join(dir, 'guideData.json'), JSON.stringify({ details, benefits, weapons }) + '\n')
-fs.writeFileSync(path.join(dir, 'spellDescriptions.json'), JSON.stringify(descriptions, null, 2) + '\n')
 const rules = require('./dnd5r-descriptions.cjs')({ read, render, dir })
+require('./proofread-dnd5r.cjs')(rules, descriptions, require(dir + '/books.json'))
+fs.writeFileSync(path.join(dir, 'spellDescriptions.json'), JSON.stringify(descriptions, null, 2) + '\n')
 fs.writeFileSync(path.join(dir, 'ruleDescriptions.json'), JSON.stringify(rules, null, 2) + '\n')

@@ -17,7 +17,7 @@
         <text class="upgrade-badge">升级模式</text>
         <text class="upgrade-level">Lv.{{ upgradeCard.level }} → Lv.{{ upgradeCard.level + 1 }}</text>
       </view>
-      <view v-if="upgradeFeatureTitles.length" class="upgrade-banner-text">本级特性 · {{ upgradeFeatureTitles.join('、') }}</view>
+      <view v-if="upgradeFeatureTitles.length" class="upgrade-banner-text">本级特性 · <KeywordText :text="upgradeFeatureTitles.map(keywordLabel).join('、')" /></view>
       <button v-for="gain in upgradeResourceGains" :key="gain.key" class="upgrade-resource-link"
         @tap="openKeyword('升级资源 · ' + gain.key, { key: gain.key, title: gain.label, summary: gain.text, content: gain.description })">
         {{ gain.text }}
@@ -156,6 +156,16 @@
           </view>
           <text class="muted">当前版本不支持此步骤，请检查规则书配置。</text>
           <text class="placeholder-kind muted">步骤类型：{{ currentStep?.kind }}</text>
+        </view>
+        <view v-if="stepHelp" class="step-help" role="status">{{ stepHelp }}</view>
+        <view v-if="isLastStep && !isCoc && canNext && reviewRows.length" class="panel final-review">
+          <view class="panel-title">{{ isUpgrade ? '升级核对' : '角色核对' }}</view>
+          <view class="muted">点选条目可返回对应步骤调整。</view>
+          <view v-for="row in reviewRows" :key="row.label" class="review-item" @tap="jumpToStep(row.index)">
+            <view class="review-label">{{ row.label }} ›</view>
+            <RuleText v-if="isRevised" :text="row.text" />
+            <KeywordText v-else :text="row.text" stop />
+          </view>
         </view>
       </template>
     </template>
@@ -387,6 +397,7 @@ import { onLoad, onPageScroll, onUnload } from '@dcloudio/uni-app'
 import { getToken, request } from '../../api/http'
 import WizardProgress from '../../components/create/WizardProgress.vue'
 import LevelUp from '../../dnd5r/LevelUp.vue'
+import RuleText from '../../dnd5r/RuleText.vue'
 import RevisedClassStepPanel from '../../dnd5r/create/ClassStepPanel.vue'
 import RevisedRaceStepPanel from '../../dnd5r/create/RaceStepPanel.vue'
 import RevisedSubraceStepPanel from '../../dnd5r/create/SubraceStepPanel.vue'
@@ -420,10 +431,11 @@ import type {
 import subclassSpells from '../../utils/subclassSpells.json'
 import {
   abilityNames, featCasters, featElements, featManeuvers, featTools, featWeapons, feats, instruments,
-  isAttackCantrip, isFeatSpell, readFeats, type FeatSelection,
+  isAttackCantrip, isFeatSpell, readFeats, featTitle, type FeatSelection,
 } from '../../utils/feats'
 import { careerChoices, splitCareerPicks, type ChoiceOption } from '../../utils/careerChoices'
-import { druidMeleeOptions, equipmentWeapon, simpleWeaponNames, simpleWeaponOptions } from '../../utils/dndEquipment'
+import { druidMeleeOptions, equipmentArmor, equipmentWeapon, simpleWeaponNames, simpleWeaponOptions } from '../../utils/dndEquipment'
+import { classicDefense } from '../../utils/classicLoadout'
 import { attributeSourceLines } from '../../utils/format'
 import { usePopupMotion } from '../../utils/popupMotion'
 import { isPreparedPick, oathDisplayName, grantedSpells, preparationHint } from '../../utils/preparedSpells'
@@ -2442,7 +2454,7 @@ const gainedLanguages = computed(() => [...currentCareerPicks('knowledgeLanguage
   ...currentCareerPicks('enemyLanguage').filter(name => name !== noEnemyLanguage)])
 const bonusCareerSkills = computed(() => new Set([
   ...currentCareerPicks('loreSkills'), ...currentCareerPicks('natureSkill'), ...currentCareerPicks('knowledgeSkills'),
-  ...(currentCareerPicks('invocations').includes('诱导话术') || careerSwapTo.value === '诱导话术' ? ['欺瞒', '游说'] : []),
+  ...(currentCareerPicks('invocations').includes('诱导话术') || careerSwapTo.value === '诱导话术' ? ['欺瞒', '说服'] : []),
 ]))
 const careerGrants = computed(() => {
   const spells = [
@@ -2718,11 +2730,14 @@ const combatSummary = computed(() => {
     }
   }
 
+  const strength = armor && (armor.strengthReq || equipmentArmor(armor.name)?.strengthReq)
+  const speedPenalty = strength && draft.value.raceCode !== 'dwarf' && attributeFinal.value.STR < strength ? 10 : 0
   return {
+    speedPenalty,
     hitPoints: Math.max(1, sides + con) + hpTraitBonus.value,
     armorClass,
     initiative: dex,
-    speed: draft.value.subraceCode === 'wood-elf' ? 35 : (raceOption.value?.speed ?? 30),
+    speed: (draft.value.subraceCode === 'wood-elf' ? 35 : (raceOption.value?.speed ?? 30)) - speedPenalty,
     proficiencyBonus: 2,
     passivePerception: 10 + wis + (proficientSkillNames.value.has('察觉') ? (allExpertise.value.includes('察觉') ? 4 : 2) : 0),
     savingThrows,
@@ -3404,15 +3419,8 @@ const upgradeChoiceLabels = computed(() => [
   ...(spellAward.value ? [`${spellAward.value.name}（选 ${spellAward.value.count} 项）`] : []),
 ])
 
-/** 升级模式的提交：保留原卡数据，只把等级 +1 和这次改动的数值写回去。 */
-async function finishUpgrade(): Promise<void> {
-  const card = upgradeCard.value
-  if (!card) {
-    return
-  }
-
-  finishing.value = true
-  try {
+// 预览与提交共用同一份计算，切换专长或装备不会把旧值带进最终卡面。
+function buildUpgrade(card: CharacterDetail) {
     const level = Math.min(20, card.level + 1)
     const proficiency = 2 + Math.floor((level - 1) / 4)
     const rows = attributeRows.value.filter((row) => row.base > 0)
@@ -3459,7 +3467,7 @@ async function finishUpgrade(): Promise<void> {
       if (skills.some(skill => skill.name === name)) continue
       const skill = skillCatalog.value.find(item => item.name === name)
       if (skill) {
-        const fromInfluence = ['欺瞒', '游说'].includes(name) && !featSkills.includes(name) &&
+        const fromInfluence = ['欺瞒', '说服'].includes(name) && !featSkills.includes(name) &&
           (currentCareerPicks('invocations').includes('诱导话术') || careerSwapTo.value === '诱导话术')
         skills.push({ name, value: mod(ABILITY_LABELS[skill.ability]) + proficiency * (allExpertise.value.includes(name) ? 2 : 1),
           note: `${skill.ability}熟练${fromInfluence ? ' · 诱导话术' : ''}` })
@@ -3472,6 +3480,11 @@ async function finishUpgrade(): Promise<void> {
       savingThrows[name] = baseCombat.savingThrows[name] + (key ? mod(key) - oldMod(key) + proficiency - baseCombat.proficiencyBonus : 0)
     }
 
+    if (card.className === '武僧' && level >= 14) {
+      for (const [key, name] of Object.entries(abilityNames)) savingThrows[name] ??= mod(key) + proficiency
+    }
+    if (card.className === '游荡者' && level >= 15) savingThrows.感知 ??= mod('WIS') + proficiency
+
     if (feat?.id === 'resilient') {
       const key = featChoices.ability[0]
       const name = abilityNames[key]
@@ -3479,28 +3492,6 @@ async function finishUpgrade(): Promise<void> {
     }
 
     const equipment = card.sheet.equipment ?? []
-    const worn = equipment.find(item => ['轻甲','中甲','重甲'].includes(item.note ?? ''))
-    const shield = equipment.some(item => item.name === '盾')
-    const hadMediumArmorMaster = previousFeats.value.some(item => item.id === 'medium-armor-master')
-    const acModifier = (get: (key: string) => number, mediumArmorMaster: boolean) => {
-      if (worn?.note === '重甲') return 0
-      if (worn?.note === '中甲') return Math.min(mediumArmorMaster ? 3 : 2, get('DEX'))
-      let defense = get('DEX')
-      if (!worn && draft.value.classCode === 'monk' && !shield) defense += Math.max(0, get('WIS'))
-      if (!worn && draft.value.classCode === 'barbarian') defense += Math.max(0, get('CON'))
-      return defense
-    }
-    const unarmored = !worn && !shield
-    const speedBonus = (characterLevel: number) => {
-      if (draft.value.classCode === 'monk' && unarmored && characterLevel >= 2) return 10 + 5 * Math.floor((characterLevel - 2) / 4)
-      if (draft.value.classCode === 'barbarian' && worn?.note !== '重甲' && characterLevel >= 5) return 10
-      return 0
-    }
-    const gainedDefense = Boolean(worn) && featureGroups.value.some(group =>
-      ['fightingStyle', 'additionalFightingStyle'].includes(group.type) && draft.value.featureChoices[group.type] === '防御')
-    const armorClass = baseCombat.armorClass +
-      acModifier(mod, hadMediumArmorMaster || feat?.id === 'medium-armor-master') -
-      acModifier(oldMod, hadMediumArmorMaster) + Number(gainedDefense)
 
     // 法术保留卡上全部（含 2 环以上），把这次在「选择法术」里新选的补进来
     const automatic = new Map(automaticSpells.value.map(spell => [spell.name, spell] as const))
@@ -3592,8 +3583,7 @@ async function finishUpgrade(): Promise<void> {
       combat: {
         ...baseCombat,
         hitPoints: baseCombat.hitPoints + hpGain.value,
-        armorClass,
-        speed: baseCombat.speed + speedBonus(level) - speedBonus(card.level) + (feat?.id === 'mobile' ? 10 : 0),
+        speed: baseCombat.speed + (feat?.id === 'mobile' ? 10 : 0),
         initiative: baseCombat.initiative + jack - oldJack + mod('DEX') - oldMod('DEX') + (feat?.id === 'alert' ? 5 : 0),
         proficiencyBonus: proficiency,
         passivePerception: baseCombat.passivePerception + mod('WIS') - oldMod('WIS') +
@@ -3604,6 +3594,89 @@ async function finishUpgrade(): Promise<void> {
       },
     }
 
+    const before = classicDefense(card, equipment)
+    const after = classicDefense({ ...card, level, sheet, subclassName: draft.value.subclassName || card.subclassName }, equipment)
+    sheet.combat.armorClass += after.ac - before.ac
+    sheet.combat.speed += after.speed - before.speed
+    return { level, sheet }
+}
+const upgradePreview = computed(() => upgradeCard.value && isLastStep.value && !isRevised.value && completed.value.every(Boolean)
+  ? buildUpgrade(upgradeCard.value) : null)
+const keywordLabel = (name: string) => findKeyword(name) && !name.includes('[') ? '[' + name + ']' : name
+const stepHelp = computed(() => {
+  if (isRevised.value || isCoc.value || canNext.value || finishing.value || !started.value) return ''
+  switch (currentStep.value?.kind) {
+    case 'attributes':
+      if (isUpgrade.value) return hpPending.value ? '请填写本级生命骰点数。' : '请完成本级属性提升或专长选择。'
+      if (attributeRows.value.some(a => !a.base || a.limitError)) return '请核对六项基础属性和上限。'
+      return '请完成种族属性加值选择。'
+    case 'skills': {
+      const pending: string[] = []
+      function count(label: string, used: number, limit: number) {
+        if (used !== limit) pending.push(label + (used < limit ? '还需选 ' : '多选了 ') + Math.abs(limit - used) + ' 项')
+      }
+      if (!isUpgrade.value) count('技能', draft.value.selectedSkills.length, skillPickCount.value)
+      for (const g of featureGroups.value) count(g.label, g.selected.length, g.count)
+      count('戏法', draft.value.selectedCantrips.length, cantripLimit.value)
+      count('法术', draft.value.selectedSpells.length, spellLimit.value)
+      if (wizardLimit.value) count('准备法术', draft.value.wizardPrepared.length, wizardLimit.value)
+      if (spellAward.value) count(spellAward.value.name, bonusPicks.value.length, spellAward.value.count)
+      if (!spellReplacementReady.value) pending.push('请选择换入法术或取消替换')
+      return pending.join(' · ')
+    }
+    case 'background':
+      if (!draft.value.backgroundName) return '请选择背景。'
+      if (!draft.value.alignmentCode && alignments.value.length) return '请选择阵营。'
+      return '请核对背景、姓名和年龄。'
+    default: return ''
+  }
+})
+const reviewRows = computed(() => {
+  const rows: { label: string; text: string; index: number }[] = []
+  function add(kind: string, label: string, text?: string) {
+    const index = visibleSteps.value.findIndex((item) => item.kind === kind)
+    if (text && index >= 0) rows.push({ label, text, index })
+  }
+  const d = draft.value
+  if (isRevised.value && revised.value && d.hero) {
+    const s = revised.value.sheet
+    add('revisedClass', '职业', d.hero.job)
+    add('revisedSpecies', '物种', d.hero.species)
+    add('revisedOrigin', '背景与专长', [d.hero.origin, s.backgroundFeatureName, s.featureChoices.人类起源专长].filter(Boolean).join(' · '))
+    add('revisedScores', '最终属性', s.attributes.map(a => a.label + ' ' + a.value).join(' · '))
+    add('revisedDetails', '技能', s.skills.map(x => x.name).join('、'))
+    add('revisedDetails', '精通武器', s.featureChoices.武器精通)
+    add('revisedDetails', '法术', s.spells?.map(x => x.name).join('、'))
+  } else if (isUpgrade.value && upgradeCard.value && upgradePreview.value) {
+    const old = upgradeCard.value.sheet
+    const next = upgradePreview.value.sheet
+    const stats = [['生命上限', 'hitPoints'], ['护甲等级', 'armorClass'], ['先攻', 'initiative'],
+      ['熟练加值', 'proficiencyBonus'], ['速度', 'speed'], ['被动察觉', 'passivePerception']] as const
+    add('attributes', '数值变化', stats.filter(([,k]) => old.combat[k] !== next.combat[k])
+      .map(([label,k]) => label + ' ' + old.combat[k] + ' → ' + next.combat[k]).join(' · '))
+    add('attributes', '属性', asiSummary.value)
+    if (selectedFeat.value) add('attributes', '专长', featTitle(featSelection.value))
+    add('subclass', '子职', d.subclassName)
+    add('skills', '本级选择', featureGroups.value.flatMap(g => g.selected).map(keywordLabel).join('、'))
+    add('skills', '替换', replacementFrom.value && replacementFrom.value + ' → ' + replacementTo.value)
+    add('skills', '新增法术', next.spells.filter(x => !old.spells?.some(o => o.name === x.name)).map(x => keywordLabel(x.name)).join('、'))
+  } else if (!isUpgrade.value && !isCoc.value) {
+    add('class', '职业', d.className)
+    add('subclass', '子职', d.subclassName)
+    add('race', '种族', [d.raceName, d.subraceName].filter(Boolean).join(' · '))
+    add('background', '身份', [d.characterName.trim() || '未命名冒险者', d.backgroundName, d.alignmentName].filter(Boolean).join(' · '))
+    add('attributes', '最终属性', attributeRows.value.map(a => a.label + ' ' + a.final).join(' · '))
+    add('skills', '技能', sheetSkills.value.map(x => keywordLabel(x.name)).join('、'))
+    add('skills', '法术', [...d.selectedCantrips, ...d.selectedSpells].map(keywordLabel).join('、'))
+  }
+  return rows
+})
+async function finishUpgrade(): Promise<void> {
+  const card = upgradeCard.value
+  if (!card || !upgradePreview.value) return
+  const { level, sheet } = upgradePreview.value
+  finishing.value = true
+  try {
     await request<CharacterDetail>({
       url: `/api/characters/${card.id}`,
       method: 'PUT',

@@ -23,6 +23,7 @@ import os
 import sys
 
 import openpyxl
+from proofread_classic import reviewed_text
 from openpyxl.styles import Alignment, Font
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -125,6 +126,8 @@ def write_spells_workbook(data: list[dict], check: bool) -> int:
                 "是" if spell["concentration"] else "否", spell["source"],
             ])
 
+    for row, description in zip(rows, reviewed_text(rows)):
+        row[9] = description
     if check:
         return len(rows)
 

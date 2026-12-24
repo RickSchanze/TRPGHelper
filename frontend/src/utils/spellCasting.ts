@@ -1,5 +1,5 @@
 import type { CharacterDetail, SheetSpell, SpellOption } from '../api/types'
-import { abilityNames } from './feats'
+import { abilityNames, readFeats } from './feats'
 import { spellProgression } from './spellProgression'
 
 type Attack = '近战法术攻击' | '远程法术攻击'
@@ -20,6 +20,8 @@ interface EffectDice {
 
 interface CastingRule {
   attack?: Attack
+  criticalFrom?: number
+  criticalDice?: number
   save?: Save
   saveSuccess?: 'none' | 'half'
   noCheck?: boolean
@@ -70,6 +72,30 @@ const rules: Record<string, CastingRule> = {
   魔石术: { attack: ranged, dice: { count: 1, sides: 6, type: '钝击', modifier: 'ability' }, range: '投掷 60 尺' },
   治愈之魂: { noCheck: true, dice: { count: 1, sides: 6, type: '治疗', healing: true, upcastDice: 1, per: '每次治疗' } },
   亡者丧钟: cantripSave('感知', 8, '暗蚀'),
+  剑刃爆发: { ...cantripSave('敏捷', 6, '力场'), area: '自身周围 5 尺的其他生物' },
+  心灵之楔: { ...cantripSave('智力', 6, '心灵'), condition: '豁免失败时，目标在你下回合结束前的下一次豁免还要减 1d4。' },
+  闪电牵引: { ...cantripSave('力量', 8, '闪电'), condition: '豁免失败时拉近至多 10 尺。仅在目标被拉到你 5 尺内时结算伤害。' },
+  弹射术: slotSave('敏捷', 3, 8, '钝击', 'none'),
+  地颤: { ...slotSave('敏捷', 1, 6, '钝击', 'none'), condition: '豁免失败还会倒地。' },
+  史尼洛雪球群: { ...slotSave('敏捷', 3, 6, '寒冷'), area:'5 尺半径球形' },
+  阿迦纳萨喷火术: { ...slotSave('敏捷', 3, 8, '火焰'), area:'长 30 尺、宽 5 尺的线形区域' },
+  心灵尖刺: slotSave('感知',3,8,'心灵'),
+  靡叶生华: { ...slotSave('体质', 2, 6, '暗蚀'), area: '半径 10 尺内指定生物', condition: '治疗另选区域内一人，花费未用的生命骰，掷值合计加你的施法属性调整值。' },
+  龙息术: { ...slotSave('敏捷', 3, 6, '吐息'), area: '15 尺锥形', condition: '每次喷吐消耗受术生物的动作。伤害类型在施法时指定。' },
+  浓酸球: { save: '敏捷', saveSuccess: 'half', dice: { count: 10, sides: 4, type: '强酸', upcastDice: 2 }, area: '半径 20 尺', condition: '豁免失败的生物在其下回合结束时还受 5d4 强酸伤害。' },
+  钢风斩: { attack: melee, dice: { count: 6, sides: 10, type: '力场', per: '每名目标 · 至多 5 名' }, condition: '逐个目标掷命中。攻击全部结束后可传送到其中一名目标附近。' },
+  负能量洪流: { save: '体质', saveSuccess: 'half', dice: { count: 5, sides: 12, type: '暗蚀' } },
+  突触静止: { save: '智力', saveSuccess: 'half', dice: { count: 8, sides: 6, type: '心灵' }, area: '半径 20 尺', condition: '智力低于 3 不受影响。失败时攻击、属性检定及维持专注的体质豁免减 1d6。' },
+  汲能术: { save: '敏捷', dice: { count: 4, sides: 8, type: '暗蚀', upcastDice: 1, per: '每次汲取' }, condition: '首次豁免成功则少掷 2d8 并结束。失败后再次汲取要用动作，无需再做豁免。' },
+  幻影巨龙: { save: '智力', saveSuccess: 'half', dice: { count: 7, sides: 6, type: '吐息' }, area: '60 尺锥形', condition: '此处结算吐息。初现时对恐慌的感知豁免单独处理。识破幻象者对吐息的豁免有优势。' },
+  灾厄之刃: { attack: melee, criticalFrom: 18, criticalDice: 12, dice: { count: 4, sides: 12, type: '力场', per: '每击 · 每次至多两击' } },
+  塔莎心灵鞭: { save: '智力', saveSuccess:'half', dice:{count:3,sides:6,type:'心灵'}, condition:'升环增加目标数。豁免失败还会限制反应及下一回合的行动。' },
+  冰刃: { ...slotAttack(ranged,1,10,'穿刺',0), condition:'无论命中与否都须另结算范围爆炸，重击不影响爆炸伤害。' },
+  火焰刀: { ...slotAttack(melee,3,6,'火焰'), dice:{count:3,sides:6,type:'火焰',upcastEvery:2,upcastDice:1} },
+  脆弱诅咒: { noCheck:true, dice:{count:1,sides:6,type:'暗蚀',per:'每次攻击命中'}, condition:'选择一项属性，目标的该属性检定具有劣势，不影响豁免。' },
+  警戒箭阵: {save:'敏捷',saveSuccess:'none',dice:{count:1,sides:6,type:'穿刺',per:'每次触发'}},
+  箭如雨下: {save:'敏捷',saveSuccess:'half',dice:{count:3,sides:8,type:'与武器或弹药相同'},area:'60 尺锥形'},
+  万箭齐发: {save:'敏捷',saveSuccess:'half',dice:{count:8,sides:8,type:'与武器或弹药相同'},area:'半径 40 尺、高 20 尺的柱形区域'},
   光耀祷词: cantripSave('体质', 6, '光耀'),
   圣火术: { ...cantripSave('敏捷', 8, '光耀'), condition: '目标的这次豁免不受掩护增益。' },
   毒气喷涌: cantripSave('体质', 12, '毒素'),
@@ -187,8 +213,10 @@ export function signedSpellValue(value: number): string {
   return value >= 0 ? `+${value}` : String(value)
 }
 
-export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: SpellOption | undefined, selectedSlot?: number, wounded = false) {
-  const rule = rules[spell?.name ?? known.name]
+export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: SpellOption | undefined, selectedSlot?: number, wounded = false, storm = false, undead = false) {
+  const rule: CastingRule = undead && known.name === '负能量洪流'
+    ? { noCheck: true, dice: { count: 5, sides: 12, type: '临时生命值' }, condition: '亡灵无需豁免，获得掷值一半的临时生命值。' }
+    : rules[spell?.name ?? known.name]
   const origin = spellOrigin(card, known)
   const abilityLabel = origin.ability ? abilityNames[origin.ability] : undefined
   const ability = origin.ability ? card.sheet.attributes.find(item => item.key === origin.ability || item.label === abilityLabel) : undefined
@@ -216,7 +244,8 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
     const tier = 1 + Number(card.level >= 5) + Number(card.level >= 11) + Number(card.level >= 17)
     const scale = effect.characterScaling === 'dice' ? tier - 1 : 0
     const upcast = Math.floor(Math.max(0, slot - known.level) / (effect.upcastEvery ?? 1))
-    const count = Math.min(effect.maxDice ?? Infinity, effect.count + scale + upcast * (effect.upcastDice ?? 0))
+    const count = Math.min(effect.maxDice ?? Infinity, effect.count + scale + upcast * (effect.upcastDice ?? 0) +
+      Number(storm && known.name === '召雷术'))
     const bonuses: { label: string; value: number }[] = []
     if (effect.modifier === 'ability' && modifier !== undefined) bonuses.push({ label: '施法属性调整值', value: modifier })
     if (typeof effect.modifier === 'number') bonuses.push({ label: '法术固定加值', value: effect.modifier })
@@ -245,14 +274,20 @@ export function spellCasting(card: CharacterDetail, known: SheetSpell, spell: Sp
     const flat = bonuses.reduce((total, bonus) => total + bonus.value, 0)
     const expression = `${count}d${effect.sides}${flat ? signedSpellValue(flat) : ''}`
     let per = effect.per
+    if (known.name === '治愈之魂' && modifier != null) per = '每次治疗 · 至多 ' + Math.max(2, modifier + 1) + ' 次'
+    if (known.name === '警戒箭阵') per = '每次触发 · 共 ' + (4 + 2 * upcast) + ' 支弹药'
+    if (known.name === '塔莎心灵鞭') per = '每名目标 · 至多 ' + (1 + upcast) + ' 名'
+    if (known.name === '靡叶生华') per = '可花费至多 ' + (1 + upcast) + ' 颗生命骰'
     if (effect.characterScaling === 'beams') per = `每束；本次 ${tier} 束`
     if (known.name === '魔法飞弹') per = `每枚；本次 ${3 + upcast} 枚`
     if (known.name === '灼热射线') per = `每束；本次 ${3 + upcast} 束`
     dice = { ...effect, count, flat, expression, per, bonuses, min: Math.max(0, (maximize ? count * effect.sides : count) + flat), max: Math.max(0, count * effect.sides + flat) }
   }
 
+  const sniper = rule?.attack && readFeats(card.sheet.featureChoices ?? {}).some(f=>f.id==='spell-sniper')
+  const range = rule?.range || spell?.range
   return {
     maximize, selfHealing, rule, origin, ability, abilityLabel, modifier, proficiency, attackBonus, dc, dice, slot, slots, pact,
-    range: rule?.range || spell?.range,
+    range: sniper && range && /^\d+\s*尺$/.test(range) && known.name !== '魔石术' ? (parseInt(range) * 2) + ' 尺（法术射手）' : range,
   }
 }

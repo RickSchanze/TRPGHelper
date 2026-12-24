@@ -31,13 +31,17 @@
           </view>
         </view>
 
-        <view v-if="unprepared" class="cast-condition">{{ castingCost }}</view>
+        <view v-if="cannotCast" class="cast-condition">穿着未熟练的护甲或盾牌时无法施法，请先调整装备。</view>
+        <view v-else-if="unprepared" class="cast-condition">{{ castingCost }}</view>
         <template v-else>
         <view v-if="casting.rule?.attack" class="cast-block">
           <view class="cast-block-title">{{ casting.rule.attack + (casting.attackBonus === undefined ? '' : ' ' + signedSpellValue(casting.attackBonus)) }}</view>
           <view v-if="casting.attackBonus !== undefined" class="cast-calculation">{{ bonusLine }} · 对抗目标 AC</view>
           <view v-else class="cast-calculation">卡面上的施法属性值不足以计算命中加值。</view>
-          <view v-if="!casting.rule.save" class="cast-calculation">目标无需豁免。</view>
+          <view v-if="!casting.rule.save && known.name !== '冰刃'" class="cast-calculation">目标无需豁免。</view>
+          <AttackContext :context="context" :busy="busy" :ac="targetAc" :ranged="ranged"
+            :spell="true" :ignore-cover="ignoreCover" :type="casting.dice?.type" @change="context = $event" />
+          <view v-if="blocked || nearEnemy" class="cast-condition">{{ blocked ? '全身掩护，无法直接指定目标。' : '近身敌人使远程攻击具有劣势，有优势时抵消。' }}</view>
           <view v-if="casting.attackBonus !== undefined" class="cast-controls">
             <view class="cast-pills">
               <button v-for="option in rollModes" :key="option.key" class="cast-pill" :class="{ 'cast-pill-on': attackMode === option.key }"
@@ -45,7 +49,7 @@
             </view>
             <view class="cast-roll-row">
               <input v-model="targetAc" type="number" maxlength="2" class="cast-input" aria-label="目标 AC" placeholder="目标 AC（可留空）" />
-              <button class="cast-roll" :disabled="busy" @tap="rollAttack">掷命中</button>
+              <button class="cast-roll" :disabled="busy || blocked" @tap="rollAttack">掷命中</button>
             </view>
           </view>
           <view v-if="attackResult" class="cast-roll-result">
@@ -54,6 +58,8 @@
           </view>
         </view>
 
+        <button v-if="known.name === '负能量洪流'" class="cast-pill" :class="{ 'cast-pill-on': undead }"
+          :disabled="busy" @tap="undead = !undead">目标为亡灵 · 改为授予临时生命值</button>
         <view v-if="casting.rule?.save" class="cast-block">
           <view class="cast-block-title">{{ '目标进行' + casting.rule.save + '豁免' + (casting.dc === undefined ? '' : ' · DC ' + casting.dc) }}</view>
           <view v-if="casting.dc !== undefined" class="cast-calculation">基础值 8 · {{ bonusLine }}</view>
@@ -69,6 +75,8 @@
           </view>
         </view>
         <view v-if="casting.dice" class="cast-block">
+          <button v-if="known.name === '召雷术'" class="cast-pill" :class="{ 'cast-pill-on': storm }"
+            :disabled="busy" @tap="storm = !storm">利用户外已有风暴 · 加 1d10</button>
           <button v-if="known.name === '亡者丧钟'" class="cast-pill" :class="{ 'cast-pill-on': wounded }"
             :disabled="busy" @tap="wounded = !wounded">目标已损失生命值 · 改用 d12</button>
           <view v-if="casting.selfHealing" class="cast-meta">神佑医者 · 施法恢复他人生命时，自己也恢复 {{ casting.selfHealing }} 点生命</view>
@@ -80,12 +88,19 @@
                 {{ bonus.label }} {{ signedSpellValue(bonus.value) }}
               </view>
             </view>
-            <button class="cast-roll" :disabled="busy || attackMissed" @tap="rollEffect">{{ effectButtonLabel }}</button>
+            <button class="cast-roll" :disabled="busy || blocked || attackMissed" @tap="rollEffect">{{ effectButtonLabel }}</button>
           </view>
           <view v-if="effectResult" class="cast-roll-result">
             <text>{{ resolvedEffect }} · {{ casting.dice.type }}{{ reductionLabel }}</text>
+            <view v-if="known.name === '汲能术'">按此伤害恢复 {{ Math.floor(resolvedEffect / 2) }} 点生命</view>
             <text class="cast-meta">{{ effectResult.detail }}</text>
           </view>
+        </view>
+        <view v-if="known.name === '冰刃' && !blocked" class="cast-block">
+          <view class="cast-block-title">碎片爆炸 · {{ casting.slot + 1 }}d6 寒冷</view>
+          <view class="cast-meta">目标和目标 5 尺内的每个生物分别做敏捷豁免，DC {{ casting.dc }}。失败受伤，成功无伤。命中与否均触发。</view>
+          <button class="cast-roll" :disabled="busy" @tap="rollBurst">掷爆炸伤害</button>
+          <view v-if="burst" class="cast-roll-result">{{ burst.total }} · 寒冷伤害 <text class="cast-meta">{{ burst.detail }}</text></view>
         </view>
         </template>
         <view v-if="error" class="cast-error" role="alert">{{ error }}</view>
@@ -110,6 +125,9 @@
         <view v-if="casting.rule?.condition" class="cast-condition">{{ casting.rule.condition }}</view>
 
         <view v-if="description" class="cast-description"><KeywordText :text="spellDescription(description)" /></view>
+        <button v-if="reference" class="cast-pill cast-reference" @tap="openKeyword(reference.key, reference)">
+          查看扩展原条目 · {{ reference.summary }}
+        </button>
       </view>
     </view>
   </view>
@@ -123,11 +141,18 @@ import type { CharacterDetail, SheetSpell, SpellOption } from '../../api/types'
 import { attackOutcome, rollCombatDice, rollModes, type CombatRoll, type RollMode } from '../../utils/combatRoll'
 import { formatRuleCopy, ritualForClass, spellDescription } from '../../utils/format'
 import { signedSpellValue, spellCasting } from '../../utils/spellCasting'
+import AttackContext from '../AttackContext.vue'
+import { finalDamage, newContext, targetAC, resolveMode } from '../../utils/attackContext'
+import { readFeats } from '../../utils/feats'
+import { classicDefense } from '../../utils/classicLoadout'
 import { spellLevelLabel, spellRankLabel } from '../../utils/spellProgression'
 import { usePopupMotion } from '../../utils/popupMotion'
 import KeywordText from '../KeywordText/KeywordText.vue'
+import { openKeyword } from '../../stores/keywords'
+import { classicSpellReference } from '../../utils/classicSpellReference'
 
 const props = defineProps<{ card: CharacterDetail; known: SheetSpell; spell?: SpellOption; description?: string }>()
+const reference = computed(() => classicSpellReference(props.spell))
 const emit = defineEmits<{ close: [] }>()
 
 const open = ref(true)
@@ -147,8 +172,19 @@ const attackResult = ref<CombatRoll>()
 const saveResult = ref<CombatRoll>()
 const effectResult = ref<CombatRoll>()
 const wounded = ref(false)
-watch(wounded, () => { effectResult.value = undefined })
-const casting = computed(() => spellCasting(props.card, props.known, props.spell, slot.value, wounded.value))
+const storm = ref(false)
+const undead = ref(false)
+const burst = ref<CombatRoll>()
+const context = ref(newContext())
+const cannotCast = computed(() => classicDefense(props.card, props.card.sheet.equipment).untrained)
+const feats = computed(() => readFeats(props.card.sheet.featureChoices).map(f=>f.id))
+const ranged = computed(() => casting.value.rule?.attack === '远程法术攻击')
+const ignoreCover = computed(() => ranged.value && feats.value.includes('spell-sniper'))
+const nearEnemy = computed(() => context.value.enemy && ranged.value && !feats.value.includes('crossbow-expert'))
+const blocked = computed(() => context.value.cover === 3)
+watch([slot, attackResult], () => { burst.value = undefined })
+watch([wounded, storm], () => { effectResult.value = undefined })
+const casting = computed(() => spellCasting(props.card, props.known, props.spell, slot.value, wounded.value, storm.value, undead.value))
 const abilityLine = computed(() => {
   const { abilityLabel, ability, modifier, origin } = casting.value
   return [abilityLabel, ability?.value, modifier === undefined ? '' : `（调整值 ${signedSpellValue(modifier)}）`, origin.source]
@@ -203,14 +239,15 @@ const saveEffect = computed(() => {
   return ''
 })
 
-const outcome = computed(() => attackOutcome(attackResult.value, targetAc.value))
+const outcome = computed(() => attackOutcome(attackResult.value, targetAC(targetAc.value, context.value.cover, ignoreCover.value), casting.value.rule?.criticalFrom))
 const critical = computed(() => outcome.value.critical)
 const attackMissed = computed(() => outcome.value.miss)
 const attackVerdict = computed(() => outcome.value.label)
 const parsedSave = computed(() => /^[+-]?\d+$/.test(targetSave.value.trim()) ? Number(targetSave.value) : undefined)
 const saveSucceeded = computed(() => saveResult.value !== undefined && casting.value.dc !== undefined && saveResult.value.total >= casting.value.dc)
 const resolvedEffect = computed(() => {
-  const total = Math.max(0, effectResult.value?.total ?? 0)
+  const total = finalDamage(effectResult.value?.total ?? 0, context.value.defense)
+  if (undead.value) return Math.floor(total / 2)
   if (!saveSucceeded.value) return total
   if (casting.value.rule?.saveSuccess === 'half') return Math.floor(total / 2)
   if (casting.value.rule?.saveSuccess === 'none') return 0
@@ -225,13 +262,18 @@ const reductionLabel = computed(() => {
 const effectExpression = computed(() => {
   const dice = casting.value.dice
   if (!dice) return ''
+  if (props.known.name === '汲能术' && saveSucceeded.value) return (dice.count - 2) + 'd8'
   if (!critical.value) return dice.expression
-  return `${2 * dice.count}d${dice.sides}${dice.flat ? signedSpellValue(dice.flat) : ''}`
+  return `${casting.value.rule?.criticalDice ?? 2 * dice.count}d${dice.sides}${dice.flat ? signedSpellValue(dice.flat) : ''}`
+})
+watch(undead, () => {
+  saveResult.value = undefined
+  effectResult.value = undefined
 })
 const effectButtonLabel = computed(() => casting.value.maximize ? '极效治疗' : casting.value.dice?.healing ? '掷治疗'
   : ['可影响的生命值', '临时生命值'].includes(casting.value.dice?.type ?? '') ? '掷效果' : '掷伤害')
 
-watch(attackMode, () => {
+watch([attackMode, nearEnemy, () => context.value.cover, () => context.value.blessed], () => {
   attackResult.value = undefined
   saveResult.value = undefined
   effectResult.value = undefined
@@ -265,9 +307,9 @@ async function roll(expression: string): Promise<CombatRoll | undefined> {
 
 async function rollAttack(): Promise<void> {
   const bonus = casting.value.attackBonus
-  const mode = rollModes.find(option => option.key === attackMode.value)
-  if (bonus === undefined || !mode) return
-  const result = await roll(mode.dice + signedSpellValue(bonus))
+  const mode = rollModes.find(option => option.key === resolveMode(attackMode.value, false,nearEnemy.value))
+  if (bonus === undefined || !mode || blocked.value) return
+  const result = await roll(mode.dice + (context.value.blessed ? '+1d4' : '') + signedSpellValue(bonus))
   if (result) {
     attackResult.value = result
     saveResult.value = undefined
@@ -285,6 +327,9 @@ async function rollSave(): Promise<void> {
   }
 }
 
+async function rollBurst() {
+  if (!busy.value && !blocked.value) burst.value = await roll((casting.value.slot+1) + 'd6')
+}
 async function rollEffect(): Promise<void> {
   if (attackMissed.value) return
   if (casting.value.maximize && casting.value.dice) {

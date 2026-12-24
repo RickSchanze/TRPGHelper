@@ -51,7 +51,7 @@ const invocations: ChoiceOption[] = [
   { name: '幽影护甲', description: '可随意对自身施展法师护甲。' },
   { name: '星移步法', description: '可随意对自身施展浮空术。', minLevel: 9 },
   { name: '野兽之语', description: '可随意施展动物交谈。' },
-  { name: '诱导话术', description: '获得欺瞒和游说熟练。' },
+  { name: '诱导话术', description: '获得欺瞒和说服熟练。' },
   { name: '惑人低语', description: '用契约法术位施展强迫术，每次长休限一次。', minLevel: 7 },
   { name: '远古奥秘之书', description: '影之书可记载并施展仪式，习得时收录两个一环仪式。', pact: '书之魔契' },
   { name: '卡瑟利之链', description: '可对天族、邪魔或元素生物施展定身怪物，同一目标长休前只能选一次。', minLevel: 15, pact: '链之魔契' },

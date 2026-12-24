@@ -33,6 +33,46 @@ public sealed class Investigator
     public string Key { get; init; } = "";
     public string Assets { get; init; } = "";
     public string Companions { get; init; } = "";
+    // Independent of creation points and their caps. Only the development action changes these.
+    public HashSet<string> Checks { get; set; } = [];
+    public Dictionary<string, int> Improvements { get; set; } = [];
+
+    public static bool CanCheck(string name) => name is not ("信用评级" or "克苏鲁神话");
+
+    public List<string> Develop(CharacterSheet sheet, Random random)
+    {
+        var notes = new List<string>();
+        foreach (var skill in sheet.Skills.Where(s => CanCheck(s.Name) && Checks.Contains(s.Name)))
+        {
+            var old = skill.Value;
+            var roll = random.Next(1, 101);
+            var note = $"{skill.Name} · D100 掷出 {roll}（当前 {old}）";
+            if (roll > old || roll > 95)
+            {
+                var gain = random.Next(1, 11);
+                Improvements[skill.Name] = Improvements.GetValueOrDefault(skill.Name) + gain;
+                skill.Value += gain;
+                skill.Note = WithGrowth(skill.Note, Improvements[skill.Name]);
+                note += $" · 成长 +{gain} → {skill.Value}";
+                if (old < 90 && skill.Value >= 90)
+                {
+                    var current = sheet.ResourceValues.GetValueOrDefault("san", sheet.Attributes.First(a => a.Key == "POW").Value);
+                    var max = 99 - sheet.Skills.First(s => s.Name == "克苏鲁神话").Value;
+                    var reward = random.Next(1, 7) + random.Next(1, 7);
+                    var next = Math.Min(max, current + reward);
+                    sheet.ResourceValues["san"] = next;
+                    note += $" · 理智奖励 2D6 掷出 {reward}，实际恢复 {next - current}";
+                }
+            }
+            else note += " · 未成长";
+            notes.Add(note);
+        }
+        Checks.Clear();
+        return notes;
+    }
+
+    private static string WithGrowth(string? note, int gain) =>
+        (note ?? "").Split(" · 成长 ")[0] + (gain > 0 ? $" · 成长 {gain}" : "");
 
     [JsonIgnore]
     public string? Occupation => Job == "自定义" ? CustomName?.Trim() : Job;
@@ -121,8 +161,10 @@ public sealed class Investigator
                 !Rules.Specialties.TryGetValue(name.Split('（')[0], out var value) || !bases.TryAdd(name, value))
                 return "专攻名称无效或重复。";
         }
-        if (Choices.Length != job.Slots.Length || Choices.Distinct().Count() != Choices.Length ||
-            Choices.Where((name, i) => name is null || !bases.ContainsKey(name) || !Matches(job.Slots[i], name)).Any())
+        // Seven-slot legacy missionary cards predate the missing First Aid correction.
+        var slots = Job == "传教士" && Choices.Length == 7 ? job.Slots.Where(s => s != "急救").ToArray() : job.Slots;
+        if (Choices.Length != slots.Length || Choices.Distinct().Count() != Choices.Length ||
+            Choices.Where((name, i) => name is null || !bases.ContainsKey(name) || !Matches(slots[i], name)).Any())
             return "本职技能选择不符合职业要求。";
         if (ProfessionCap is < 1 or > 99 || InterestCap is < 1 or > 99)
             return "技能上限请填写 1–99 的整数。";
@@ -149,8 +191,11 @@ public sealed class Investigator
                 var cap = Choices.Contains(name) ? ProfessionCap : InterestCap;
                 if (total > Math.Max(start, cap)) return $"{name} 超出技能上限 {cap}%。";
             }
-            skills.Add(new() { Name = name, Value = total, Note = $"基础 {start} · 本职 {work} · 兴趣 {hobby}" });
+            var gain = Improvements.GetValueOrDefault(name);
+            skills.Add(new() { Name = name, Value = total + gain, Note = WithGrowth($"基础 {start} · 本职 {work} · 兴趣 {hobby}", gain) });
         }
+        if (Checks.Concat(Improvements.Keys).Any(name => !bases.ContainsKey(name) || !CanCheck(name)))
+            return "请保留已标记或已成长的技能。";
         string[] fields = ["形象描述", "思想与信念", "重要之人", "意义非凡之地", "宝贵之物", "特质"];
         if (Story is null || !fields.Contains(Key) || string.IsNullOrWhiteSpace(Story.GetValueOrDefault(Key))
             || fields.Count(k => !string.IsNullOrWhiteSpace(Story.GetValueOrDefault(k))) < 3)

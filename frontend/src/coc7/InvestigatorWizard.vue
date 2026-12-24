@@ -24,11 +24,18 @@ import {
   type Job,
 } from './rules'
 import NumberBox from './NumberBox.vue'
+import RuleLink from './RuleLink.vue'
 
 const props = defineProps<{ c: Investigator; step: number }>()
 const emit = defineEmits<{ select: [index: number] }>()
 const c = computed(() => props.c)
+watch(() => c.value.job, job => {
+  if (job !== '传教士' || c.value.choices.length !== 7) return
+  c.value.choices = c.value.choices.map(n => n === '急救' ? '' : n)
+  c.value.choices.splice(1, 0, '急救')
+}, { immediate: true })
 const s = computed(() => sheet(c.value))
+const summarySkills = computed(() => s.value.skills.filter((x) => x.name !== credit && (x.work || x.h || x.p)))
 const titles = ['属性与年龄', '决定职业', '分配技能', '创造背景', '资产与装备']
 const prompts: Record<string, string> = {
   形象描述: '陌生人第一眼会注意到什么？',
@@ -290,7 +297,7 @@ watch(
       </view>
       <view class="paper" v-if="rolled">
         <view class="between"
-          ><text class="title">年龄修正</text
+          ><text class="title"><RuleLink name="年龄修正" /></text
           ><view class="row age"><NumberBox v-model="c.age" hint="年龄" /> 岁</view></view
         >
         <view class="hint">年龄表覆盖 15–89 岁。改年龄会沿用同一组检定骰，不会叠加修正。</view>
@@ -374,15 +381,17 @@ watch(
           <text>本职</text><NumberBox v-model="c.professionCap" /><text>%</text>
           <text>非本职</text><NumberBox v-model="c.interestCap" /><text>%</text>
         </view>
-        <view class="hint">上限含基础值，可填 1–99。基础值已达上限时保留原值，不能再加点。</view>
+        <view class="hint">本团建卡上限，可由守秘人调整。含基础值，可填 1–99。基础值已达上限时保留原值，不能再加点。</view>
       </view>
     </template>
     <view v-if="(step === 2 || step === 3) && s.job" class="paper credit">
       <view class="between">
-        <text class="title">信用评级</text>
+        <text class="title"><RuleLink name="信用评级" /></text>
         <text class="total">{{ s.cr }}% · {{ s.wealth.生活水平 }}</text>
       </view>
-      <view class="hint">职业范围 {{ s.range.join('–') }} · 基础值 0，投入从相应技能点中扣除。</view>
+      <view class="hint">职业范围 {{ s.range.join('–') }} · 基础值 0，优先使用本职点。兴趣点补信用须由守秘人允许。</view>
+      <button v-if="s.cr < s.range[0] && s.left >= s.range[0] - s.cr" class="mini"
+        @tap="c.profession[credit] = (c.profession[credit] || 0) + s.range[0] - s.cr">用本职点补至 {{ s.range[0] }}</button>
       <view class="row">
         <view class="flex">本职点<NumberBox v-model="c.profession[credit]" /></view>
         <view class="flex">兴趣点<NumberBox v-model="c.interest[credit]" /></view>
@@ -516,6 +525,29 @@ watch(
     </template>
     <template v-if="step === 5">
       <view class="paper">
+        <view class="between">
+          <view class="title">调查员核对</view>
+          <button class="mini" @tap="emit('select', 0)">调整属性</button>
+        </view>
+        <view class="stats">
+          <view v-for="(label, key) in labels" :key="key">{{ label }}<view class="total">{{ s.v[key] }}</view></view>
+        </view>
+        <view class="between row">
+          <text>本职与已投入技能</text>
+          <button class="mini" @tap="emit('select', 2)">调整技能</button>
+        </view>
+        <view class="review-skills">
+          <view v-for="x in summarySkills" :key="x.name" class="between">
+            <text>{{ x.name }}</text><text class="total">{{ x.total }}%</text>
+          </view>
+        </view>
+        <view class="between row">
+          <text>关键连接 · {{ c.key }}</text>
+          <button class="mini" @tap="emit('select', 3)">修改背景</button>
+        </view>
+        <view class="prose">{{ c.story[c.key] }}</view>
+      </view>
+      <view class="paper">
         <view class="title">{{ c.name }} · {{ c.job === custom ? c.customName : c.job }}</view>
         <view>{{ c.age }} 岁　·　信用评级 {{ s.cr }}　·　{{ s.wealth.生活水平 }}</view>
         <view class="between slot" v-for="(value, key) in s.wealth" :key="key"
@@ -559,6 +591,12 @@ watch(
 @use './sheet' as *;
 
 .coc {
+  .review-skills {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+    gap: 6px 20px;
+    .between { border-bottom: 1px solid #e6e2d6; padding: 5px 0; }
+  }
   .occupation-link { margin-top: 16px; font-size: 13px; }
   .credit .title { margin: 0; }
   .credit .row { margin-bottom: 0; }

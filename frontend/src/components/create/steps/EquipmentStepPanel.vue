@@ -139,6 +139,7 @@
                   <text class="equip-weapon-detail" @tap.stop="showWeapon(weapon)">详情</text>
                 </view>
               </view>
+              <view v-if="combatSummary.speedPenalty" class="muted">力量不足，穿戴这套护甲时速度降低 10 尺。</view>
               <view class="equip-stats">
                 <view class="equip-stat">
                   <text class="equip-stat-value">{{ combatSummary.hitPoints }}</text>
@@ -159,6 +160,10 @@
                 <view v-if="combatSummary.damage" class="equip-stat">
                   <text class="equip-stat-value">{{ combatSummary.damage }}</text>
                   <text class="muted">主手伤害</text>
+                </view>
+                <view class="equip-stat">
+                  <text class="equip-stat-value">{{ combatSummary.speed }}</text>
+                  <text class="muted">速度（尺）</text>
                 </view>
               </view>
             </template>

@@ -172,7 +172,7 @@ export function equipmentSlot(item: SheetEquipmentItem, armor?: ArmorRule): stri
   const note = item.note?.trim()
   const recorded = note?.replace(/^已装备\s*[·：:]\s*/, '').split(/[·：:]/, 1)[0].trim()
   return equipmentSlots.find(slot => slot === recorded)
-    ?? (armor?.type === '盾牌' && /^AC\s*\+\s*\d/i.test(note ?? '') ? '副手' : undefined)
+    ?? (armor?.type === '盾牌' && /^(?:木盾\s*·\s*)?AC\s*\+\s*\d/i.test(note ?? '') ? '副手' : undefined)
     ?? (armor && note === armor.type ? '护甲' : undefined)
 }
 

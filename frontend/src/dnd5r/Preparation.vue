@@ -10,7 +10,7 @@
       <view v-if="book" class="info">法术书中的仪式法术无需准备。阅读法术书并多花 10 分钟即可施展，不消耗法术位。</view>
       <input v-model="search" placeholder="按名称、环阶或仪式筛选" />
       <view class="info">已准备 {{ selected.length }} / {{ count }}</view>
-      <view class="wrap">
+      <view class="wrap r5-choice-grid">
         <ChoiceCard
           v-for="s in core"
           :key="s.name"
@@ -129,9 +129,6 @@ input {
   line-height: 1.5;
 }
 .wrap {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10rpx;
   margin-bottom: 14rpx;
 }
 

@@ -32,15 +32,24 @@
     <view class="title">本级成长 · {{ job }} {{ classLevel(card, job) + 1 }} 级</view>
     <view class="summary">
       <view>生命上限　{{ card.sheet.combat.hitPoints }} → {{ combat.hitPoints }}　(+{{ result.hpGain }})</view>
-      <view
-        ><RuleText text="熟练加值" />　+{{ combat.proficiencyBonus }}　　<RuleText text="护甲等级" />　{{
-          combat.armorClass
-        }}</view
-      >
+      <view class="stat-changes">
+        <view v-for="row in changes" :key="row.label">
+          <view class="hint"><RuleText :text="row.label" /></view>
+          <text v-if="row.before !== row.after">{{ row.before }} → </text>{{ row.after }}
+        </view>
+      </view>
       <view v-if="result.gains.length"><RuleText :text="result.gains.join('、')" :owners="featureOwners" /></view>
       <view v-if="gains" class="hint">更新后的上限　<RuleText :text="gains" /></view>
     </view>
-    <view v-if="swaps.length" class="summary swaps">
+    <view v-if="result.missing.length" class="todo">
+      <view class="hint">待完成 · 点选可跳转</view>
+      <view class="options">
+        <button v-for="g in result.missing" :key="g.title" class="pick" @tap="jump(g)">
+          {{ g.title }} · 还需 {{ g.count - g.selected.length }} 项
+        </button>
+      </view>
+    </view>
+    <view v-if="swaps.length" id="swaps" class="summary swaps">
       <view class="swap-title">升级替换 · 可选</view>
       <view class="hint">点选要换出的法术或戏法。每类限换一道，不占新增名额。</view>
       <view v-for="g in swaps" :key="g.title" class="swap">
@@ -72,11 +81,20 @@
       >
     </view>
     <view class="hint">体质调整值变化时，前几级的生命也会重算。</view>
-    <view v-for="g in visible" :key="g.title" class="block">
+    <view v-for="(g, i) in visible" :id="'choice-' + i" :key="g.title" class="block">
       <view class="heading"
         >{{ g.title }}　<text class="hint">{{ g.selected.length }} / {{ g.count }}</text></view
       >
-      <view v-if="g.title === '专长' && featHint" class="summary"><RuleText :text="featHint" /></view>
+      <view v-if="g.title === '专长' && g.selected.length" class="summary">
+        <RuleText kind="专长" :text="g.selected[0]" />
+        <view v-for="item in featDetails" :key="item.title">
+          {{ item.title }} · {{ item.selected[0] }}{{ item.title === '能量掌控' ? '' : result.featCapped ? '（已达上限）' : ' +1' }}
+        </view>
+        <view class="options">
+          <button v-if="featDetails.length" class="pick" @tap="editFeat(g.selected[0])">修改选择</button>
+          <button class="pick" @tap="showFeats = !showFeats">{{ showFeats ? '收起列表' : '更换专长' }}</button>
+        </view>
+      </view>
       <view v-if="g.hint" class="hint"><RuleText :text="g.hint" /></view>
       <view v-if="g.title === '子职'">
         <ChoiceCard
@@ -90,10 +108,14 @@
         />
         <BookOptions kind="子职" :options="extraPaths" :selected="g.selected" @pick="pick(g, $event)" />
       </view>
-      <LevelUpOptions v-else :key="job + g.title" :group="g" :locked="g.title === '专长' ? result.locked : []"
+      <LevelUpOptions v-else-if="g.title !== '专长' || !g.selected.length || showFeats" :key="job + g.title" :group="g" :locked="g.title === '专长' ? result.locked : []"
         @pick="pick" />
     </view>
     <view class="summary">
+      <view v-for="line in decisions" :key="line.title" class="review-line">
+        <text class="hint">{{ line.title }}</text>
+        <RuleText :text="line.selected.join('、')" />
+      </view>
       <view v-if="result.missing.length">还需完成　{{ pending }}</view>
       <view v-else>已完成本级选择，保存后进入 {{ result.next.level }} 级。</view>
       <view class="hint">升级保留已消耗的资源。保存后不能在这里撤回。</view>
@@ -101,6 +123,24 @@
     <button class="btn submit" :disabled="saving || !result.ready" @tap="save">
       {{ saving ? '保存中…' : '保存升级' }}
     </button>
+    <view v-if="draft" class="feat-mask" @tap.self="draft = null">
+      <view class="feat-dialog" role="dialog" aria-modal="true">
+        <view class="title">{{ draft.专长[0] }}</view>
+        <view v-for="item in draftDetails" :key="item.title">
+          <view class="heading">{{ item.title }}</view>
+          <view class="hint">{{ item.hint }}</view>
+          <view v-if="item.title === '专长属性' && preview?.featCapped" class="hint">该属性已达上限，确认后不会增加属性值。</view>
+          <view class="feat-buttons">
+            <button v-for="name in item.options" :key="name" class="pick"
+              :class="{ active: item.selected.includes(name) }" @tap="draft[item.title] = [name]">{{ name }}</button>
+          </view>
+        </view>
+        <view class="feat-actions">
+          <button class="pick" @tap="draft = null">取消</button>
+          <button class="pick submit" :disabled="!complete" @tap="confirmFeat">确认选择</button>
+        </view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -112,11 +152,9 @@ import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import { request } from '../api/http'
 import { advance, spellLabel, type Picks, type Selection } from './growth'
-import data from './progression.json'
-import { labels } from './rules'
 
 import { describe, classLevel, jobOptions, tracks } from './multiclass'
-import { books, bookOf } from './books'
+import { bookOf } from './books'
 import BookOptions from './BookOptions.vue'
 import { careers, hitDie } from './combat'
 const props = defineProps<{ card: CharacterDetail }>()
@@ -142,13 +180,37 @@ const sides = computed(() => hitDie(job.value))
 const result = computed(() => advance(props.card, picks.value, roll.value, job.value))
 const featureOwners = computed(() => [job.value, tracks(result.value.next).find((t) => t.name === job.value)?.sub || ''])
 const combat = computed(() => result.value.next.sheet.combat)
-const featHint = computed(() => {
-  const feat = [...data.feats, ...books.feats].find((x) => x.name === picks.value.专长?.[0])
-  if (feat?.name === '强效龙纹') return '龙纹施法属性 +1。获得龙纹专用法术位，短休或长休恢复。'
-  return feat?.stats.length
-    ? (feat.epic ? '传奇恩惠' : '通用专长') + '　' + feat.stats.map((k) => labels[k]).join('、') + '中一项 +1'
-    : ''
-})
+const changes = computed(() => [
+  { label: '熟练加值', before: '+' + props.card.sheet.combat.proficiencyBonus, after: '+' + combat.value.proficiencyBonus },
+  { label: '护甲等级', before: props.card.sheet.combat.armorClass, after: combat.value.armorClass },
+  { label: '速度（尺）', before: props.card.sheet.combat.speed, after: combat.value.speed },
+  ...result.value.next.sheet.attributes.flatMap((row) => {
+    const before = props.card.sheet.attributes.find((a) => a.key === row.key)?.value
+    return before === row.value ? [] : [{ label: row.label, before, after: row.value }]
+  }),
+])
+const detailTitles = ['专长属性', '能量掌控', '第一点', '第二点']
+const isFeatDetail = (g: Selection) => detailTitles.includes(g.title)
+const featDetails = computed(() => result.value.groups.filter(isFeatDetail))
+const draft = ref<Picks | null>(null)
+const showFeats = ref(false)
+const preview = computed(() => draft.value ? advance(props.card, draft.value, roll.value, job.value) : null)
+const draftDetails = computed(() => preview.value?.groups.filter(isFeatDetail) || [])
+const complete = computed(() => draftDetails.value.every((g) => g.selected.length === g.count))
+function editFeat(name: string) {
+  const next = { ...picks.value, 专长: [name] } as Picks
+  if (name !== picks.value.专长?.[0]) {
+    for (const title of detailTitles) delete next[title]
+  }
+  draft.value = next
+  if (!draftDetails.value.length) confirmFeat()
+}
+function confirmFeat() {
+  if (!draft.value || !complete.value) return
+  picks.value = draft.value
+  draft.value = null
+  showFeats.value = false
+}
 const pending = computed(() => result.value.missing.map((x) => x.title).join('、'))
 const gains = computed(() =>
   result.value.increases
@@ -169,13 +231,19 @@ const swaps = computed(() => {
     incoming: groups.find((x) => x.title === incomingTitle(g)),
   }))
 })
-const visible = computed(() => result.value.groups.filter((g) => !isSwap(g.title)))
+const visible = computed(() => result.value.groups.filter((g) => !isSwap(g.title) && !isFeatDetail(g)))
+const decisions = computed(() => result.value.groups.filter(g => g.selected.length && !g.selected.includes('保留全部')))
+function jump(group: Selection) {
+  const index = visible.value.findIndex((g) => g.title === group.title)
+  uni.pageScrollTo({ selector: index < 0 ? '#swaps' : '#choice-' + index, offsetTop: -96, duration: 220 })
+}
 function clearIncoming(g: Selection) {
   if (saving.value) return
   delete picks.value[incomingTitle(g)]
 }
 function pick(g: Selection, name: string) {
   if (saving.value) return
+  if (g.title === '专长') return editFeat(name)
   if (g.title.startsWith('替换旧') && !g.selected.includes(name)) clearIncoming(g)
   if (g.title === '子职' && !g.selected.includes(name)) {
     picks.value = Object.fromEntries(Object.entries(picks.value).filter(([key]) => isSwap(key)))
@@ -208,9 +276,36 @@ async function save() {
 }
 </script>
 <style scoped>
-.locked {
-  opacity: 0.65;
+.feat-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(35, 22, 14, .55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+.feat-dialog {
+  width: 90%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 32rpx;
+  border-radius: 24rpx;
+  background: #fffaf1;
+}
+.feat-buttons, .feat-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12rpx;
+}
+.feat-actions { grid-template-columns: 1fr 1fr; margin-top: 36rpx; }
+.level-up button.pick { margin: 0; font-size: 28rpx; line-height: 1.5; }
+.level-up button.pick::after { border: 0; }
+.feat-actions button.submit.pick { background: #773519; color: white; }
+.feat-actions button[disabled] { opacity: .5; }
 .level-up {
   color: #35241b;
   font-size: 28rpx;
@@ -236,6 +331,12 @@ async function save() {
   border-radius: 14rpx;
 }
 .swap-title { font-weight: 700; color: #693419; }
+.stat-changes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 8rpx 0 18rpx; gap: 12rpx; }
+.stat-changes .hint { margin: 0; }
+.review-line { display: grid; grid-template-columns: 32% minmax(0,1fr); gap: 16rpx; padding: 10rpx 0; border-bottom: 1px solid #ddcdb6; }
+.review-line .hint { margin: 0; }
+.review-line:last-of-type { margin-bottom: 14rpx; }
+.level-up .todo button.pick { font-size: 24rpx; padding: 10rpx 16rpx; }
 .swap { margin-top: 18rpx; }
 .swap .spell-grid { margin-top: 10rpx; }
 .swap .pick {

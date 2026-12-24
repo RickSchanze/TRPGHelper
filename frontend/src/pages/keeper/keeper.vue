@@ -60,7 +60,7 @@
             <view class="actor labels"><text>角色</text><text>先攻</text><text>HP</text><text>SAN</text></view>
             <view v-for="person in order" :key="person.id" class="actor" :class="{ active: room.currentId === person.id }">
               <text>{{ person.name }}</text>
-              <input :key="person.id + '-' + (resets[person.id] || 0)" :value="person.initiative" type="text" maxlength="4" placeholder="0" @blur="setInitiative(person, $event.detail.value)" />
+              <input :key="person.id + '-' + (resets[person.id] || 0)" :value="person.initiative" type="text" maxlength="4" placeholder="0" @blur="setInitiative(person, inputValue($event))" />
               <input v-model="person.hp" maxlength="8" placeholder="—" />
               <input v-model="person.san" maxlength="8" placeholder="—" />
               <button class="remove" aria-label="移除角色" @tap="confirmRemove('actor', person.id)">×</button>
@@ -84,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { inputValue } from '../../utils/inputValue'
 // #ifdef H5
 import IcpFooter from '../../components/IcpFooter.vue'
 // #endif

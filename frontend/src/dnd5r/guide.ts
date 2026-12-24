@@ -68,7 +68,7 @@ const skills: Record<string, string> = {
   游说: '以诚恳交涉争取合作',
 }
 const styles: Record<string, string> = {
-  箭术: '远程武器攻击检定 +2。',
+  箭术: '使用远程武器时攻击检定 +2。投掷近战武器不享受此加值。',
   盲斗: '获得 10 尺盲视。',
   防御: '穿着轻甲、中甲或重甲时，护甲等级 +1。',
   对决: '单手持近战武器且未持其他武器时，该武器伤害 +2。',
@@ -97,11 +97,16 @@ const levels = (list: Record<number, string[]>) =>
     .map(([level, names]) => level + ' 级　' + names.join('、'))
     .join('\n')
 function entry(kind: string, name: string, brief: string, meta = '', body = '', imageUrl = '') {
-  const source = ['职业', '子职', '物种', '背景', '专长', '法术', '新增方案'].includes(kind) ? bookOf(kind, name) : ''
+  const [category, owner] = kind.split('/')
+  const source = category === '特性' && owner ? bookOf('子职',owner) || bookOf('职业',owner)
+    : category === '物种特性' && owner ? bookOf('物种',owner)
+    : ['职业', '子职', '物种', '背景', '专长', '法术', '新增方案'].includes(kind) ? bookOf(kind, name) : ''
+  const adapted = source && ['XGE','TCE','SCAG','EGW','FTD','GGR','VRGR','DSotDQ','BGG','SCC'].includes(source)
+    && (category === '子职' || (owner && category === '特性'))
   return {
     key: '5R/' + kind + '/' + name,
     title: name,
-    summary: ['5R', ...kind.split('/'), source && bookTitle(source)].filter(Boolean).join(' · '),
+    summary: ['5R', ...kind.split('/'), source && bookTitle(source), adapted && '旧版子职按 5R 成长表获得'].filter(Boolean).join(' · '),
     content: kind === '法术' ? body : lines(brief, kind === '职业' ? '' : meta, body),
     brief,
     meta,
@@ -228,8 +233,22 @@ for (const [name, hint] of Object.entries(skills))
     reference.技能[name === '体操' ? '特技' : name === '生存' ? '求生' : name],
     '通常掷 d20 加' + labels[skillKeys[name]] + '调整值。具有该技能熟练时加上熟练加值，具有专精时改为加上两倍熟练加值。'
   )))
+function expansionRequirements(f: (typeof books.feats)[number]) {
+  const paths = f.conditions.map(c => [
+    c.level > 1 && c.level + ' 级',
+    c.campaign.length && c.campaign.join('或') + '战役',
+    ...c.feats.map(n => '已获得' + n),
+    c.martial && '军用武器熟练',
+    c.caster && '施法或契约魔法',
+    c.features.length && c.features.join('或'),
+    c.category.some(k => k === 'D') && '已有龙纹专长',
+    c.exclusive.some(k => k === 'D') && '未获得其他龙纹专长',
+  ].filter(Boolean).join('、'))
+  if (!paths.length || paths.some(p => !p)) return ''
+  return paths.length === 1 ? '先决条件　' + paths[0] : '满足以下任一组条件\n' + paths.map(p => '• ' + p).join('\n')
+}
 for (const f of [...core.feats, ...books.feats]) {
-  const bonus = f.stats.length ? stats(f.stats) + ' 任选一项 +1' : ''
+  const bonus = f.stats.length ? stats(f.stats) + (f.stats.length > 1 ? ' 任选一项' : '') + ' +1，最高 ' + (f.epic ? 30 : 20) : ''
   const effect = 'benefits' in f ? f.benefits.join('、') : data.benefits[f.name as keyof typeof data.benefits]
   const req = 'level' in f ? f.level : f.epic ? 19 : 4
   add(
@@ -240,9 +259,9 @@ for (const f of [...core.feats, ...books.feats]) {
       req + ' 级起',
       lines(
         f.needs.length ? '属性要求　' + stats(f.needs) + ' 中一项达到 13' : '',
-        f.magic ? '施法要求　施法或契约魔法特性' : '',
+        'conditions' in f ? expansionRequirements(f) : f.magic ? '施法要求　施法或契约魔法特性' : '',
         'armor' in f && f.armor ? '受训要求　' + ({ light: '轻甲', medium: '中甲', heavy: '重甲', shield: '盾牌' } as Record<string, string>)[f.armor] : '',
-        'requires' in f && f.requires.length ? '先决条件　' + f.requires.join('、') : '',
+        bonus ? '属性提升　' + bonus : '',
         '【效果】',
         reference.专长[f.name]
       )

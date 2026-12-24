@@ -1,6 +1,28 @@
 // 车卡向导的样式：挂在 .create-wizard 根类下，只对本页（含拆出去的步骤组件）生效。
 .create-wizard {
 
+.step-help {
+  padding: 18rpx 24rpx;
+  background: #f7eada;
+  color: #803c1b;
+  font-size: 26rpx;
+  line-height: 1.65;
+  border-radius: 16rpx;
+}
+.final-review .review-item {
+  display: grid;
+  grid-template-columns: minmax(92px, 22%) minmax(0, 1fr);
+  gap: 12rpx;
+  border-bottom: 1px solid $trpg-line;
+  padding: 20rpx 0;
+  font-size: 27rpx;
+  line-height: 1.65;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+  &:last-child { border: 0; }
+}
+.review-label { color: $trpg-accent-deep; font-weight: 600; }
+
 .hero {
   padding: 8rpx 0 32rpx;
   text-align: center;

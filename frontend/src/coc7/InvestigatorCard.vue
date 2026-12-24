@@ -3,9 +3,12 @@ import { computed, ref } from 'vue'
 import type { CharacterDetail } from '../api/types'
 import CardResourcePanel from '../components/CardResourcePanel/CardResourcePanel.vue'
 import { derived, half, fifth, fields, finances, credit, myth, type Points } from './rules'
-import { rollCombatDice } from '../utils/combatRoll'
+import { check, modes as dice } from './checks'
+import CombatPanel from './CombatPanel.vue'
+import RuleLink from './RuleLink.vue'
+import { request } from '../api/http'
 const props = defineProps<{ card: CharacterDetail }>()
-defineEmits<{ resources: [{ resourceValues: Record<string, number>; updatedAt: string }] }>()
+const emit = defineEmits<{ saved: [card: CharacterDetail]; resources: [{ resourceValues: Record<string, number>; updatedAt: string }] }>()
 const c = computed(() => props.card.sheet.investigator)
 const v = computed(() =>
   props.card.sheet.attributes.reduce<Points>((p, a) => {
@@ -58,6 +61,36 @@ const query = ref(''),
   all = ref(false),
   result = ref(''),
   busy = ref(false)
+const checks = computed(() => c.value?.checks || [])
+const development = ref<string[]>([])
+const saving = ref(false)
+const mode = ref(0)
+const difficulty = ref(0)
+const levels = ['常规','困难','极难']
+async function develop(skill?: string) {
+  if (saving.value || !c.value) return
+  saving.value = true
+  try {
+    const response = await request<{ card: CharacterDetail; results: string[] }>({
+      url: '/api/characters/' + props.card.id + '/development',
+      method: 'POST',
+      data: { skill, resolve: !skill, expectedUpdatedAt: props.card.updatedAt },
+    })
+    emit('saved', response.card)
+    if (!skill) development.value = response.results
+  } catch {
+    uni.showToast({ title: '请刷新核对成长记录', icon: 'none' })
+  } finally { saving.value = false }
+}
+function confirmPhase() {
+  if (!checks.value.length || saving.value) return
+  uni.showModal({
+    title: '结算调查员成长',
+    content: '请确认守秘人已宣布成长阶段。以下技能将分别检定并清除标记，结算后无法撤销。\n' + checks.value.join('、'),
+    confirmText: '结算成长',
+    success: (r) => { if (r.confirm) void develop() },
+  })
+}
 const skills = computed(() =>
   props.card.sheet.skills.filter((x) =>
     query.value
@@ -65,6 +98,8 @@ const skills = computed(() =>
       : all.value ||
         !c.value ||
         x.name === credit ||
+        checks.value.includes(x.name) ||
+        c.value.improvements?.[x.name] ||
         c.value.choices.includes(x.name) ||
         c.value.interest[x.name],
   ),
@@ -73,20 +108,9 @@ async function test(name: string, n: number) {
   if (busy.value) return
   busy.value = true
   try {
-    const { total } = await rollCombatDice('1d100')
-    const outcome =
-      total === 1
-        ? '大成功'
-        : total === 100 || (n < 50 && total >= 96)
-          ? '大失败'
-          : total <= fifth(n)
-            ? '极难成功'
-            : total <= half(n)
-              ? '困难成功'
-              : total <= n
-                ? '常规成功'
-                : '失败'
-    result.value = name + '　' + total + ' / ' + n + '　' + outcome
+    const rolled = await check(n,mode.value)
+    result.value = name + '　' + rolled.text + ' · ' + levels[difficulty.value] +
+      (rolled.rank >= difficulty.value + 2 ? '通过' : '未通过')
     uni.showToast({ title: result.value, icon: 'none' })
   } catch {
     uni.showToast({ title: '检定失败，请重试', icon: 'none' })
@@ -107,10 +131,23 @@ async function test(name: string, n: number) {
         ><view>DB　{{ stats.DB }}</view></view
       >
     </view>
-    <view class="paper">
-      <view class="title">属性检定</view
-      ><view class="hint">点击属性或技能投掷 D100。数值依次为常规、困难、极难。</view>
+    <CombatPanel v-if="v.DEX" :card="card" :dex="v.DEX" :db="stats.DB" />
+    <view id="investigator-stats" class="paper">
+      <view class="between">
+        <view class="title">属性检定</view>
+        <picker :range="dice" :value="mode + 2" :disabled="busy" @change="mode = Number($event.detail.value) - 2">
+          <view class="roll-mode">{{ dice[mode + 2] }} ▾</view>
+        </picker>
+      </view>
+      <view class="between">
+        <RuleLink name="检定难度" />
+        <picker :range="levels" :value="difficulty" :disabled="busy" @change="difficulty=Number($event.detail.value)">
+          <view class="roll-mode">{{ levels[difficulty] }} ▾</view>
+        </picker>
+      </view>
+      <view class="hint">点属性或技能掷 D100。奖励骰和惩罚骰共用个位，分别取最低和最高结果。</view>
       <view class="inset" v-if="result">{{ result }}</view>
+      <view class="checkline dim legend"><text>属性</text><text>常规</text><text>困难</text><text>极难</text></view>
       <view class="checkline" v-for="a in attributes" :key="a.key" @tap="test(a.label, a.value)">
         <text>{{ a.label }} · {{ a.key }}</text
         ><text class="total">{{ a.value }}</text
@@ -118,19 +155,43 @@ async function test(name: string, n: number) {
         ><text>{{ fifth(a.value) }}</text>
       </view>
     </view>
-    <view class="paper">
+    <view id="investigator-skills" class="paper">
       <view class="between"
         ><view class="title">调查技能</view
         ><button class="mini" @tap="all = !all">{{ all ? '仅本职与已投入' : '全部技能' }}</button></view
       >
-      <input v-model="query" placeholder="搜索全部技能" />
-      <view v-for="x in skills" :key="x.name" class="checkline" @tap="test(x.name, x.value)">
+      <view v-if="c" class="phase">
+        <view class="between">
+          <text>成长标记 · {{ checks.length }}</text>
+          <button class="mini" :disabled="saving || !checks.length" @tap="confirmPhase">结算成长</button>
+        </view>
+        <view class="hint"><RuleLink name="技能成长" /> · 成功使用后按守秘人裁定标记。D100 超过当前技能值或大于 95 时增加 1D10。</view>
+        <view v-if="checks.length">{{ checks.join('、') }}</view>
+        <view v-for="line in development" :key="line" class="outcome">{{ line }}</view>
+      </view>
+      <view class="between search">
+        <input v-model="query" class="flex" placeholder="搜索全部技能" />
+        <picker :range="levels" :value="difficulty" :disabled="busy" @change="difficulty=Number($event.detail.value)">
+          <view class="roll-mode">{{ levels[difficulty] }} ▾</view>
+        </picker>
+        <picker :range="dice" :value="mode + 2" :disabled="busy" @change="mode = Number($event.detail.value) - 2">
+          <view class="roll-mode">{{ dice[mode + 2] }} ▾</view>
+        </picker>
+      </view>
+      <view v-if="result" class="outcome">{{ result }}</view>
+      <view class="checkline dim legend" :class="{ markable: c }">
+        <text>技能</text><text>常规</text><text>困难</text><text>极难</text><text v-if="c">成长</text>
+      </view>
+      <view v-if="!skills.length" class="hint">没有匹配的技能，请更换关键词。</view>
+      <view v-for="x in skills" :key="x.name" class="checkline" :class="{ markable: c }" @tap="test(x.name, x.value)">
         <view
           >{{ x.name }}<text v-if="x.name === '母语' && c?.motherTongue"> · {{ c.motherTongue }}</text
           ><view class="small">{{ x.note }}</view></view
         >
         <text class="total">{{ x.value }}</text><text>{{ half(x.value) }}</text
         ><text>{{ fifth(x.value) }}</text>
+        <button v-if="c && x.name !== credit && x.name !== myth" class="mark" :class="{ chosen: checks.includes(x.name) }"
+          :disabled="saving" :aria-label="'成长标记 · ' + x.name" @tap.stop="develop(x.name)">{{ checks.includes(x.name) ? '✓' : '＋' }}</button>
       </view>
     </view>
     <view class="paper" v-if="c">
@@ -146,7 +207,7 @@ async function test(name: string, n: number) {
         >调查员同伴<view class="prose">{{ c.companions }}</view></view
       >
     </view>
-    <view class="paper">
+    <view id="investigator-assets" class="paper">
       <view class="title">资产与装备</view>
       <view class="between slot"><text>信用评级</text><text class="total">{{ cr }}%</text></view>
       <template v-if="c">
@@ -164,4 +225,24 @@ async function test(name: string, n: number) {
 </template>
 <style scoped lang="scss">
 @use './sheet' as *;
+.coc {
+  .phase { background: #edf2e9; padding: 12px; border-radius: 12px; margin-bottom: 12px; font-size: 14px; }
+  .legend { display: grid; font-size: 12px; cursor: default; font-weight: 600; }
+  .markable { grid-template-columns: minmax(0, 1fr) repeat(3, minmax(28px, .24fr)) 38px; }
+  .mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+    line-height: 1;
+    padding: 0;
+    margin: 0;
+  }
+  .roll-mode { font-size: 13px; color: #225347; padding: 9px 10px; border-radius: 8px; background: #e5eee6; }
+  .outcome { margin: 8px 0; color: #195846; font-size: 14px; }
+  .search input { min-width: 0; width: auto; }
+  .markable .small { font-size: 11px; }
+}
 </style>

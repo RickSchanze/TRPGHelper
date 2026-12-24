@@ -37,6 +37,10 @@ public static class CharacterEndpoints
             .WithName("UpdateCharacter")
             .WithSummary("更新角色卡资料 / 卡面（升级也走这里）");
 
+        group.MapPost("/{id:guid}/development", DevelopAsync)
+            .WithName("DevelopInvestigator")
+            .WithSummary("标记调查员技能或结算成长阶段");
+
         group.MapPut("/{id:guid}/resources", UpdateResourceAsync)
             .WithName("UpdateCharacterResource")
             .WithSummary("手动记录角色卡的一项当前资源");
@@ -218,6 +222,10 @@ public static class CharacterEndpoints
             return Validation("level", "5R 从初始职业 1 级开始，请通过升级选择兼职和子职。");
         if (system.Code == "coc7" && sheet.Investigator is { } investigator)
         {
+            investigator.Checks = [];
+            investigator.Improvements = [];
+            if (investigator.Job == "传教士" && investigator.Choices?.Length == 7)
+                return Validation("investigator", "传教士的本职技能包括急救，请补全八项技能。");
             if (level != 1 || investigator.Age != request.Age || investigator.Occupation != request.Occupation?.Trim())
                 return Validation("investigator", "调查员年龄或职业与卡面不一致。");
             if (investigator.Apply(sheet) is { } error) return Validation("investigator", error);
@@ -493,8 +501,14 @@ public static class CharacterEndpoints
             if (card.Sheet.Investigator is not null && request.Sheet.Investigator is null)
                 return Validation("sheet", "请保留调查员资料。");
             var resourceValues = card.Sheet.ResourceValues;
+            var previousInvestigator = card.Sheet.Investigator;
             card.Sheet = Mappings.FromDto(request.Sheet);
             card.Sheet.ResourceValues = resourceValues;
+            if (card.Sheet.Investigator is { } edited)
+            {
+                edited.Checks = previousInvestigator?.Checks ?? [];
+                edited.Improvements = previousInvestigator?.Improvements ?? [];
+            }
             changed = true;
         }
 
@@ -559,6 +573,44 @@ public static class CharacterEndpoints
         if (transaction is not null) await transaction.CommitAsync(cancellationToken);
         var logs = await LoadLogsAsync(db, card.Id, cancellationToken);
         return Results.Ok(Mappings.ToDetail(card, logs));
+    }
+
+    public sealed record DevelopmentRequest(DateTimeOffset ExpectedUpdatedAt, string? Skill, bool Resolve = false);
+
+    private static async Task<IResult> DevelopAsync(Guid id, DevelopmentRequest request, AppDbContext db,
+        ClaimsPrincipal principal, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var card = await LoadOwnedAsync(db, id, principal.GetUserId(), cancellationToken);
+        if (card is null) return Results.NotFound();
+        if (card.System.Code != "coc7" || card.Sheet.Investigator is not { } investigator)
+            return Validation("investigator", "此卡没有可成长的调查员资料。");
+        if (request.ExpectedUpdatedAt.UtcDateTime != card.UpdatedAt)
+            return Results.Conflict(new { message = "角色卡已更新，请刷新后重试。" });
+        var now = DateTime.UtcNow;
+        List<string> results = [];
+        if (request.Resolve)
+        {
+            if (request.Skill is not null || investigator.Checks.Count == 0)
+                return Validation("skill", "请先标记本次需要成长检定的技能。");
+            results = investigator.Develop(card.Sheet, Random.Shared);
+            foreach (var note in results)
+                db.CardLogs.Add(new CardLog
+                {
+                    CharacterCardId = id, Action = CardAction.Updated, Note = note, CreatedAt = now,
+                });
+        }
+        else
+        {
+            if (request.Skill is not { } skill || !Investigator.CanCheck(skill) ||
+                !card.Sheet.Skills.Any(s => s.Name == skill))
+                return Validation("skill", "此技能不可标记成长。");
+            if (!investigator.Checks.Add(skill)) investigator.Checks.Remove(skill);
+        }
+        card.UpdatedAt = now;
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return Results.Ok(new { card = Mappings.ToDetail(card, await LoadLogsAsync(db, id, cancellationToken)), results });
     }
 
     private static async Task<IResult> UpdateResourceAsync(

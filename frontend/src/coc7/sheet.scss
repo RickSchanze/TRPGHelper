@@ -1,3 +1,4 @@
+@use './controls' as *;
 .coc {
   color: #283d38;
   font-size: 15px;
@@ -51,85 +52,7 @@
       padding: 5px 0;
     }
   }
-  .title {
-    font-weight: 650;
-    font-size: 17px;
-    margin: 18px 0 10px;
-  }
-  .title:first-child {
-    margin-top: 0;
-  }
-  .row,
-  .between {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .between {
-    justify-content: space-between;
-  }
-  .row {
-    margin: 10px 0;
-  }
-  .flex {
-    flex: 1;
-    min-width: 0;
-  }
-  .wrap {
-    flex-wrap: wrap;
-  }
-  button,
-  .pick {
-    border-radius: 9px;
-    background: #f5f1e7;
-    color: #2a5046;
-    font-size: 14px;
-    line-height: 1.5;
-    padding: 10px 9px;
-    text-align: center;
-    margin: 0;
-    border: 1px solid #ded6c6;
-  }
-  button {
-    flex: 1;
-  }
-  button:after {
-    border: 0;
-  }
-  .options {
-    max-height: 240px;
-  }
-  button[disabled] {
-    opacity: 0.45;
-  }
-  .chosen {
-    color: #fffaf0;
-    background: #1e5246;
-    border-color: #1e5246;
-  }
-  .mini {
-    padding: 6px 10px;
-    font-size: 13px;
-    flex: none;
-  }
-  input,
-  textarea {
-    box-sizing: border-box;
-    background: #faf8f2;
-    border: 1px solid #d4cdbc;
-    padding: 9px;
-    border-radius: 8px;
-    width: 100%;
-    color: #183f37;
-    font-size: 15px;
-    min-width: 0;
-    height: 41px;
-  }
-  textarea {
-    min-height: 78px;
-    margin-top: 8px;
-    line-height: 1.7;
-  }
+  @include controls;
   .statline,
   .skill,
   .checkline {

@@ -22,20 +22,50 @@
 
     <view class="actions">
       <view v-if="card.systemCode !== 'coc7' && (card.systemCode !== 'dnd5r' || canTrack) && card.level < 20" class="action action-primary" @tap="goUpgrade">升级</view>
+      <view v-for="link in shortcuts" :key="link.id" class="action" @tap="jump(link.id)">{{ link.label }}</view>
       <view class="action action-danger" @tap="remove">删除</view>
     </view>
 
-    <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" />
+    <InvestigatorCard v-if="card.systemCode === 'coc7'" :card="card" @resources="updateResources" @saved="updateBattle" />
     <template v-else>
-    <BattlePanel v-if="card.systemCode === 'dnd5r' && canTrack" :key="card.id" :card="card" @saved="updateBattle" />
-    <view v-if="numbers.attributes.length" class="section">
+    <view v-if="card.systemCode === 'dnd5r' && canTrack" class="combat-layout">
+      <BattlePanel :key="card.id" :card="card" @saved="updateBattle" />
+      <view class="section" id="gear"><RevisedEquipment :key="card.id" :card="card" @saved="updateBattle" /></view>
+    </view>
+    <view v-if="numbers.attributes.length" id="attributes" class="section">
       <view class="section-title">属性</view>
+      <view class="muted check-help">点属性、技能或豁免查看来源并掷 D20。属性名旁为调整值。</view>
       <SheetNumbers :numbers="numbers.attributes" @inspect="showNumberSource" />
     </view>
 
-    <view v-if="numbers.skills.length" class="section">
-      <view class="section-title">技能</view>
-      <SheetNumbers :numbers="numbers.skills" @inspect="showNumberSource" />
+    <view v-if="growth?.paths.length" class="section sheet-paths">
+      <view class="section-title">子职与已获特性</view>
+      <view class="growth-grid">
+        <view v-for="path in growth.paths" :key="path.name" class="growth-entry">
+          <view class="muted">{{ path.name }} {{ path.level }}级</view>
+          <RuleText kind="子职" :text="path.sub" />
+          <view><RuleText :text="path.features.join('、')" :owners="[path.sub]" /></view>
+        </view>
+      </view>
+    </view>
+    <view v-if="growth?.feats.length" class="section sheet-feats">
+      <view class="section-title">升级专长</view>
+      <view class="growth-grid">
+        <view v-for="entry in growth.feats" :key="entry.level" class="growth-entry">
+          <view class="muted">{{ entry.level }}</view>
+          <RuleText kind="专长" :text="entry.name" />
+          <view><RuleText :text="entry.details.join('、')" /></view>
+        </view>
+      </view>
+    </view>
+    <view v-if="numbers.skills.length || numbers.otherSkills.length" id="skills" class="section">
+      <view class="section-title skill-heading">
+        <text>技能</text>
+        <button v-if="numbers.skills.length && numbers.otherSkills.length" class="spell-button" @tap="allSkills = !allSkills">
+          {{ allSkills ? '收起未熟练技能' : '全部技能' }}
+        </button>
+      </view>
+      <SheetNumbers :numbers="visibleSkills" @inspect="showNumberSource" />
       <view v-if="card.systemCode === 'dnd5e' && card.className === '吟游诗人' && card.level >= 2" class="muted">
         万事通 · 未计入熟练加值的属性检定额外 +{{ Math.floor((card.sheet.combat?.proficiencyBonus ?? 2) / 2) }}
       </view>
@@ -50,7 +80,7 @@
       </template>
     </view>
 
-    <view v-if="resources.length" class="section">
+    <view v-if="resources.length" id="resources" class="section">
       <view class="section-title">资源</view>
       <CardResourcePanel :card-id="card.id" :resources="resources" @saved="updateResources" />
     </view>
@@ -117,9 +147,9 @@
       </view>
     </view>
 
-    <view v-if="card.systemCode === 'dnd5e' || numbers.equipment.length" class="section">
-      <view class="section-title">装备栏</view>
-      <EquipmentPanel v-if="card.systemCode === 'dnd5e'" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" />
+    <view v-if="card.systemCode === 'dnd5e' || (!canTrack && numbers.equipment.length)" id="equipment" class="section">
+      <view v-if="card.systemCode !== 'dnd5e'" class="section-title">装备栏</view>
+      <EquipmentPanel v-if="card.systemCode === 'dnd5e'" :card="card" :items="card.sheet.equipment" :catalog="equipmentCatalog" @attack="openWeapon" @saved="updateBattle" />
       <SheetNumbers v-else :numbers="numbers.equipment" @inspect="showNumberSource" />
     </view>
 
@@ -131,7 +161,7 @@
       </view>
     </view>
 
-    <view v-if="spellGroups.length || preparesFromList || card.className === '法师'" class="section">
+    <view v-if="card.sheet.spells?.length || preparesFromList || card.className === '法师'" id="spells" class="section">
       <view class="section-title">{{ card.className === '法师' ? '法术书' : card.className === '术士' || card.className === '吟游诗人' ? '已学法术' : '法术' }}</view>
       <Preparation v-for="track in preparedJobs" :job="track.name" :key="card.id+track.name" :card="card" @saved="updateBattle" />
       <view v-if="ritualCount" class="ritual-info">
@@ -166,7 +196,7 @@
                 :class="{ active: rank === catalogRank }" @tap="catalogRank = rank">{{ rankLabel(rank) }}</button>
             </view>
             <view class="muted">{{ editing ? '点击卡片选择或取消，赠予法术已单列' : '仅供查阅 · 高亮为角色已有法术' }}，扩展按团规选用</view>
-            <SpellList :key="catalogRank" :spells="catalogRows" :caster="card.className" :browse="!editing"
+            <SpellList :key="catalogRank" :spells="catalogRows" :caster="card.className || ''" :browse="!editing"
               @pick="togglePreparation($event.name)" />
           </template>
         </view>
@@ -196,7 +226,7 @@
       </view>
     </view>
 
-    <view v-if="featureEntries.length" class="section">
+    <view v-if="featureEntries.length" id="features" class="section">
       <view class="section-title">特性选择</view>
       <view v-for="entry in featureEntries" :key="entry.label" class="detail-row">
         <text class="muted">{{ entry.label }}</text><RuleText v-if="card.systemCode === 'dnd5r'" :text="entry.value" :owners="entry.owners" /><text v-else>{{ entry.value }}</text>
@@ -217,6 +247,7 @@
       </view>
     </view>
 
+    <CheckDialog v-if="selectedCheck" :card="card" :row="selectedCheck" @close="selectedCheck = null" />
     <SpellCastModal
       v-if="selectedSpell"
       :key="selectedSpell.name + '-' + selectedSpell.note"
@@ -259,10 +290,13 @@ import IcpFooter from '../../components/IcpFooter.vue'
 import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import { careers } from '../../dnd5r/combat'
+import { advancement } from '../../dnd5r/advancement'
+import { skillKeys } from '../../dnd5r/rules'
 import { isRitual } from '../../dnd5r/books'
 import {tracks,describe} from '../../dnd5r/multiclass'
 import Preparation from '../../dnd5r/Preparation.vue'
 import BattlePanel from '../../dnd5r/BattlePanel.vue'
+import RevisedEquipment from '../../dnd5r/Equipment.vue'
 import InvestigatorCard from '../../coc7/InvestigatorCard.vue'
 import { request } from '../../api/http'
 import type { CharacterDetail, EquipmentResponse, SheetEquipmentItem, SheetSpell, SpellOption } from '../../api/types'
@@ -285,6 +319,7 @@ import RuleDetail from '../../dnd5r/RuleDetail.vue'
 import KeywordModal from '../../components/KeywordModal/KeywordModal.vue'
 import QuantityLabel from '../../components/QuantityLabel/QuantityLabel.vue'
 import SheetNumbers from '../../components/SheetNumbers/SheetNumbers.vue'
+import CheckDialog from '../../components/SheetNumbers/CheckDialog.vue'
 import WizardBook from '../../components/WizardBook/WizardBook.vue'
 import { isBookSpell, isSignature } from '../../utils/wizardSpells'
 import SpellList from '../../components/create/steps/SpellList.vue'
@@ -461,10 +496,26 @@ function showAction(action: CardAction): void {
   }
 }
 
-const numbers = computed(() => card.value ? sheetNumbers(card.value.sheet)
-  : { attributes: [], skills: [], combat: [], saves: [], equipment: [] })
+const allSkills = ref(false)
+const numbers = computed(() => {
+  const c = card.value
+  if (!c) return { attributes: [], skills: [], otherSkills: [], combat: [], saves: [], equipment: [] }
+  const classic = c.systemCode === 'dnd5e'
+  const jack = classic && c.className === '吟游诗人' && c.level >= 2
+    ? Math.floor((c.sheet.combat?.proficiencyBonus ?? 2) / 2) : 0
+  return sheetNumbers(c.sheet, jack, classic || c.systemCode === 'dnd5r' ? skillKeys : {}, classic)
+})
+const visibleSkills = computed(() => {
+  const { skills, otherSkills } = numbers.value
+  return allSkills.value || !skills.length ? [...skills, ...otherSkills] : skills
+})
 
+const selectedCheck = ref<SheetNumber | null>(null)
 function showNumberSource(number: SheetNumber): void {
+  if (number.bonus != null) {
+    selectedCheck.value = number
+    return
+  }
   const key = `数值来源 · ${number.key}`
   openKeyword(key, {
     key,
@@ -530,8 +581,12 @@ function featureOwners(key: string) {
   const track = tracks(detail).find((t) => t.name === job)
   return track ? [track.name, track.sub] : []
 }
+const growth = computed(() => card.value?.systemCode === 'dnd5r' ? advancement(card.value) : null)
 const featureEntries = computed(() =>
-  Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) => !key.startsWith('feat:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key!=='职业等级' && (card.value?.systemCode!=='dnd5r'||!separateEntries.has(key)) && value?.trim()).map(([key, value]) => ({
+  Object.entries(card.value?.sheet.featureChoices ?? {}).filter(([key, value]) =>
+    !key.startsWith('feat:') && !key.startsWith('pool:') && !key.startsWith('5r:') && key !== '职业等级' &&
+    (!growth.value || (!separateEntries.has(key) && !growth.value.grouped.has(key))) && value?.trim()
+  ).map(([key, value]) => ({
     label: FEATURE_LABELS[key] ?? careerChoiceLabel(key) ?? key,
     owners: featureOwners(key),
     value: splitCareerPicks(value).join('、'),
@@ -581,6 +636,25 @@ function metaText(detail: CharacterDetail): string {
 }
 
 const loadError = ref('')
+const shortcuts = computed(() => {
+  const c = card.value
+  if (!c) return []
+  if (c.systemCode === 'coc7') return [
+    { id: 'investigator-combat', label: '战斗检定' },
+    { id: 'investigator-stats', label: '属性检定' }, { id: 'investigator-skills', label: '技能与成长' },
+    { id: 'investigator-assets', label: '资产' },
+  ]
+  return [
+    { id: c.systemCode === 'dnd5r' && canTrack.value ? 'gear' : 'equipment', label: '装备与攻击' },
+    ...(numbers.value.attributes.length ? [{ id: 'attributes', label: '数值检定' }] : []),
+    ...(resources.value.length ? [{ id: 'resources', label: '资源管理' }] : []),
+    ...(c.sheet.spells?.length || preparesFromList.value || c.className === '法师' ? [{ id: 'spells', label: '法术列表' }] : []),
+    ...(featureEntries.value.length ? [{ id: 'features', label: '特性记录' }] : []),
+  ]
+})
+function jump(id: string) {
+  uni.pageScrollTo({ selector: '#' + id, offsetTop: -88, duration: 240 })
+}
 async function load(): Promise<void> {
   loadError.value = ''
   if (!cardId.value) {
@@ -731,6 +805,7 @@ onShow(() => {
 }
 
 .action-danger {
+  margin-left: auto;
   border-color: #c9a49d;
   color: #b4473c;
 }
@@ -742,7 +817,13 @@ onShow(() => {
   padding: 28rpx;
   margin-bottom: 24rpx;
 }
+.check-help { font-size: 24rpx; line-height: 1.55; margin-bottom: 14rpx; }
+.skill-heading { display: flex; justify-content: space-between; align-items: center; }
+.skill-heading .spell-button { font-size: 14px; }
 
+@media (min-width: 960px) {
+  .combat-layout { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+}
 .section-title {
   font-size: 30rpx;
   font-weight: 600;
@@ -888,14 +969,29 @@ onShow(() => {
   border-color: $trpg-accent;
 }
 
+.growth-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 14rpx;
+}
+.growth-entry {
+  background: #f8f0e3;
+  padding: 18rpx 22rpx;
+  border-radius: 14rpx;
+  line-height: 1.65;
+  font-size: 26rpx;
+}
+.growth-entry > .rule-copy { font-size: 30rpx; font-weight: 700; }
 .detail-row {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(86px, 27%) minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 16rpx;
   padding: 12rpx 0;
   border-bottom: 2rpx solid $trpg-line;
   font-size: 24rpx;
 }
+.detail-row > :only-child { grid-column: 1 / -1; }
 
 .detail-row:last-child {
   border-bottom: none;
@@ -932,7 +1028,7 @@ onShow(() => {
 
 @media (min-width: 900px) {
   .page {
-    max-width: 900px;
+    max-width: 1100px;
   }
 
   .head {

@@ -95,7 +95,7 @@
                   class="desc-input"
                   :value="draft.customBackground.name"
                   placeholder="例如：走私船船长"
-                  @input="setCustomBackgroundText('name', $event.detail.value)"
+                  @input="setCustomBackgroundText('name', inputValue($event))"
                 />
               </view>
               <view class="desc-field">
@@ -104,7 +104,7 @@
                   class="desc-input"
                   :value="draft.customBackground.description"
                   placeholder="一句话说明"
-                  @input="setCustomBackgroundText('description', $event.detail.value)"
+                  @input="setCustomBackgroundText('description', inputValue($event))"
                 />
               </view>
               <view class="desc-field custom-skills">
@@ -127,7 +127,7 @@
                   class="desc-input"
                   :value="draft.customBackground.tools"
                   placeholder="例如：盗贼工具、航海工具"
-                  @input="setCustomBackgroundText('tools', $event.detail.value)"
+                  @input="setCustomBackgroundText('tools', inputValue($event))"
                 />
               </view>
               <view class="desc-field">
@@ -137,7 +137,7 @@
                   type="number"
                   :value="String(draft.customBackground.languageCount)"
                   placeholder="0"
-                  @input="setCustomLanguageCount($event.detail.value)"
+                  @input="setCustomLanguageCount(inputValue($event))"
                 />
               </view>
               <view class="desc-field">
@@ -146,7 +146,7 @@
                   class="desc-input"
                   :value="draft.customBackground.equipment"
                   placeholder="例如：匕首、绳索、15 gp"
-                  @input="setCustomBackgroundText('equipment', $event.detail.value)"
+                  @input="setCustomBackgroundText('equipment', inputValue($event))"
                 />
               </view>
               <view class="desc-field">
@@ -155,7 +155,7 @@
                   class="desc-input"
                   :value="draft.customBackground.featureName"
                   placeholder="例如：船运人脉"
-                  @input="setCustomBackgroundText('featureName', $event.detail.value)"
+                  @input="setCustomBackgroundText('featureName', inputValue($event))"
                 />
               </view>
               <view class="desc-field">
@@ -164,7 +164,7 @@
                   class="desc-input"
                   :value="draft.customBackground.featureText"
                   placeholder="这个特性做什么"
-                  @input="setCustomBackgroundText('featureText', $event.detail.value)"
+                  @input="setCustomBackgroundText('featureText', inputValue($event))"
                 />
               </view>
             </view>
@@ -206,7 +206,7 @@
                   maxlength="40"
                   :value="draft.characterName"
                   placeholder="留空则提交时随机"
-                  @input="setDraftText('characterName', $event.detail.value)"
+                  @input="setDraftText('characterName', inputValue($event))"
                 />
                 <view class="desc-random" @tap="randomCharacterName">随机</view>
               </view>
@@ -217,7 +217,7 @@
                 class="desc-input"
                 :value="draft.gender"
                 placeholder="男 / 女 / 其他"
-                @input="setDraftText('gender', $event.detail.value)"
+                @input="setDraftText('gender', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -229,7 +229,7 @@
                 maxlength="4"
                 :value="draft.age != null ? String(draft.age) : ''"
                 placeholder="例如 25"
-                @input="setDraftAge($event.detail.value)"
+                @input="setDraftAge(inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -238,7 +238,7 @@
                 class="desc-input"
                 :value="draft.height"
                 placeholder="例如 5 尺 8 寸"
-                @input="setDraftText('height', $event.detail.value)"
+                @input="setDraftText('height', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -247,7 +247,7 @@
                 class="desc-input"
                 :value="draft.weight"
                 placeholder="例如 150 磅"
-                @input="setDraftText('weight', $event.detail.value)"
+                @input="setDraftText('weight', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -256,7 +256,7 @@
                 class="desc-textarea"
                 :value="draft.appearance"
                 placeholder="发色、眼睛、衣着、习惯动作…（可以留空）"
-                @input="setDraftText('appearance', $event.detail.value)"
+                @input="setDraftText('appearance', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -265,7 +265,7 @@
                 class="desc-input"
                 :value="draft.trait"
                 placeholder="一句话性格（可以留空）"
-                @input="setDraftText('trait', $event.detail.value)"
+                @input="setDraftText('trait', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -274,7 +274,7 @@
                 class="desc-input"
                 :value="draft.ideal"
                 placeholder="角色相信什么（可以留空）"
-                @input="setDraftText('ideal', $event.detail.value)"
+                @input="setDraftText('ideal', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -283,7 +283,7 @@
                 class="desc-input"
                 :value="draft.bond"
                 placeholder="放不下的人或事（可以留空）"
-                @input="setDraftText('bond', $event.detail.value)"
+                @input="setDraftText('bond', inputValue($event))"
               />
             </view>
             <view class="desc-field">
@@ -292,7 +292,7 @@
                 class="desc-input"
                 :value="draft.flaw"
                 placeholder="弱点或秘密（可以留空）"
-                @input="setDraftText('flaw', $event.detail.value)"
+                @input="setDraftText('flaw', inputValue($event))"
               />
             </view>
           </view>
@@ -302,6 +302,7 @@
 </template>
 
 <script setup lang="ts">
+import { inputValue } from '../../../utils/inputValue'
 import { inject } from 'vue'
 import KeywordText from '../../KeywordText/KeywordText.vue'
 

@@ -54,7 +54,7 @@
       </view>
       <view class="attr-final-grid">
         <view v-for="row in model.sheet.attributes" :key="row.key" class="attr-final-cell"
-          @tap="showSource(row.label, row.formula, row.value)">
+          @tap="showSource(row.label, row.formula || String(row.value), row.value)">
           <view class="attr-final-value">{{ row.value }}</view>
           <view class="attr-final-label muted">{{ row.label }}</view>
         </view>

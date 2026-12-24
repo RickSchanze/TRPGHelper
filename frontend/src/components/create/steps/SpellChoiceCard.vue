@@ -17,6 +17,7 @@ import type { SpellOption } from '../../../api/types'
 import { findKeyword, openKeyword } from '../../../stores/keywords'
 import { formatRuleCopy, ritualForClass, spellDescription } from '../../../utils/format'
 import { spellLevelLabel } from '../../../utils/spellProgression'
+import { classicSpellReference } from '../../../utils/classicSpellReference'
 
 const props = defineProps<{ spell: SpellOption; chosen?: boolean; caster?: string; browse?: boolean }>()
 const emit = defineEmits<{ pick: [] }>()
@@ -38,14 +39,15 @@ function showDetails(): void {
   const spell = props.spell
   // 同名通用词条可能缺少职业的仪式施法限制。
   const title = spell.ritual && props.caster ? props.caster + '法术 · ' + spell.name : spell.name
-  openKeyword(title, {
+  const ref = classicSpellReference(spell)
+  openKeyword(ref?.key || title, {
     title,
-    key: spell.name,
-    summary: metadata.value,
+    key: ref?.key || spell.name,
+    summary: [ref?.summary, metadata.value].filter(Boolean).join(' · '),
     content: [
-      spell.components ? `成分 ${spell.components}` : '',
+      !ref && spell.components ? `成分 ${spell.components}` : '',
       spell.duration ? `持续时间 ${spell.duration}` : '',
-      spellDescription(spell.description || findKeyword(spell.name)?.content),
+      ref?.content || spellDescription(spell.description || findKeyword(spell.name)?.content),
     ].filter(Boolean).join('\n'),
   })
 }

@@ -43,3 +43,4 @@ Thumbs.db
 
 # ---- 本地临时目录 ----
 .tmp/
+__pycache__/

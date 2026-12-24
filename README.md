@@ -174,6 +174,7 @@ systemctl disable --now trpghelper-update.timer # 停止后续自动部署
 | DELETE | `/api/characters/{id}` | 删除卡 |
 | POST | `/api/characters/{id}/status` | 状态流转：待用 / 使用中 / 留卡 / 归档 |
 | POST | `/api/characters/{id}/notes` | 加一条备注 |
+| POST | `/api/characters/{id}/development` | COC7 标记或取消标记一项技能，或由服务端结算本次成长。需传入卡片的 `expectedUpdatedAt` |
 | POST | `/api/generator/roll` | 掷骰（`d20`、`4d6kh3`、`3d6*5`、`2d6*5+30`） |
 | POST | `/api/generator/attributes` | 按规则生成属性（掷骰 / 标准数组） |
 | GET | `/api/generator/classes` | 职业卡列表（数据来自素材库，含 `imageUrl`） |
@@ -262,6 +263,14 @@ systemctl disable --now trpghelper-update.timer # 停止后续自动部署
 
 译名与内容取材以 [5E 不全书](https://5echm.kagangtuya.top) 为准（当前按《玩家手册》2014 译名），约定和易错词表见 [docs/translation.md](docs/translation.md)。
 
+### DND 卡面与升级
+
+建卡提交前可回到对应步骤修改，升级前可核对本级数值变动。点属性、技能或豁免可以直接掷骰，填写 DC 后显示结果。5E 卡上点武器发起攻击，在「调整装备」里更换主手、副手和护甲，核对 AC 和速度后保存。穿脱耗时与攻击条件参见 [2014 装备规则](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/equipment)及[战斗规则](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/combat)。
+
+5R 的职业成长、兼职、专长选择和战斗操作见 [5R 角色卡](docs/dnd5r.md)。两版的专长、武器属性和职业特性分别计算。
+
+点先攻也可以掷骰。检定弹窗会列出熟练、护甲、力竭等修正。请按现场情况开关守护灵光、危机感应、战地施法者、神导术等选项。点带下划线的名称查看说明。武器和法术攻击的「战场条件」可指定掩护、近身干扰和祝福术。输入的是目标未计掩护时的 AC。扩展书的版本处理、自动结算范围和复查方法见[规则校对记录](docs/rules-review.md)。
+
 ### 规则书图标替换
 
 开发期用的是临时素材，正式版可以随时替换：
@@ -282,6 +291,10 @@ systemctl disable --now trpghelper-update.timer # 停止后续自动部署
    - 母语以教育为基础，闪避以敏捷的一半为基础。基础值已达到或超过上限时保留原值，不能继续加点。信用评级单独遵循职业范围，克苏鲁神话在建卡时固定为 0。
 4. 填写姓名和至少三项背景，从已填写的背景中指定一项关键连接。
 5. 核对资产、衍生数值，记录物品与同伴。保存后可在调查员卡上投百分骰、更新生命、魔法、理智和幸运。
+
+技能上限与购点预算可按团规修改。战斗检定采用 [Chaosium 快速入门示例](https://cthulhuwiki.chaosium.com/rules/combat.html)。选武器后，近战可选择闪避或反击并填写对方成功等级。射击按英尺填写距离，勾选枪械是否已就绪、是否多发及目标是否成功扑向掩体。精确武器规格、射程难度和故障由守秘人裁定。
+
+检定时可选一到两颗奖励骰或惩罚骰。技能使用成功后，按守秘人裁定点技能右侧的「＋」标记，点「✓」可取消。信用评级和克苏鲁神话不参与这项成长。守秘人宣布成长阶段时点「结算成长」，再次确认后服务端逐项掷 D100，超过技能值或超过 95 时增加 1D10。结算会清除本轮标记，成长点数独立于建卡时投入的点数。参见 [Chaosium 快速入门中的技能成长](https://www.chaosium.com/content/FreePDFs/CoC/CHA23131%20Call%20of%20Cthulhu%207th%20Edition%20Quick-Start%20Rules.pdf#page=11)。
 
 职业和技能表位于 `frontend/src/coc7/catalog.json`。前端与服务端共用该表，更改后需重新构建两端。规则测试见 `InvestigatorTests.cs`，可对独立的本地测试服务运行 `node tests/h5/coc7.cjs http://127.0.0.1:5293`。
 

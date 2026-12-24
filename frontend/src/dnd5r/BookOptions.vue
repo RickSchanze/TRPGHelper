@@ -7,7 +7,7 @@
       :count="group.items.length"
       :selected="group.selected"
     >
-      <view class="entries" :class="{ grid: ['职业', '背景', '物种'].includes(kind) }"
+      <view class="entries" :class="{ grid: ['职业', '背景', '物种'].includes(kind), 'r5-choice-grid': kind !== '子职' }"
         ><ChoiceCard
           v-for="item in group.items"
           :key="item.name"
@@ -31,8 +31,6 @@ const groups = computed(() => grouped(props.kind, props.options, props.selected)
 </script>
 <style scoped>
 .entries {
-  display: flex;
-  flex-wrap: wrap;
   gap: 12rpx;
   margin-top: 12rpx;
 }

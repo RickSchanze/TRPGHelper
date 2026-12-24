@@ -67,7 +67,7 @@
             maxlength="40"
             :value="h.name"
             placeholder="为冒险者起个名字"
-            @input="h.name = $event.detail.value"
+            @input="h.name = inputValue($event)"
           />
           <view class="desc-random" @tap="randomCharacterName">随机</view>
         </view>
@@ -78,7 +78,7 @@
           class="desc-input"
           :value="draft.gender"
           placeholder="男 / 女 / 其他"
-          @input="setDraftText('gender', $event.detail.value)"
+          @input="setDraftText('gender', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -90,7 +90,7 @@
           maxlength="4"
           :value="draft.age != null ? String(draft.age) : ''"
           placeholder="例如 25"
-          @input="setDraftAge($event.detail.value)"
+          @input="setDraftAge(inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -99,7 +99,7 @@
           class="desc-input"
           :value="draft.height"
           placeholder="例如 5 尺 8 寸"
-          @input="setDraftText('height', $event.detail.value)"
+          @input="setDraftText('height', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -108,7 +108,7 @@
           class="desc-input"
           :value="draft.weight"
           placeholder="例如 150 磅"
-          @input="setDraftText('weight', $event.detail.value)"
+          @input="setDraftText('weight', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -117,7 +117,7 @@
           class="desc-textarea"
           :value="draft.appearance"
           placeholder="发色、眼睛、衣着、习惯动作…（可以留空）"
-          @input="setDraftText('appearance', $event.detail.value)"
+          @input="setDraftText('appearance', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -127,7 +127,7 @@
           maxlength="500"
           :value="h.story"
           placeholder="一句话性格（可以留空）"
-          @input="h.story = $event.detail.value"
+          @input="h.story = inputValue($event)"
         />
       </view>
       <view class="desc-field">
@@ -136,7 +136,7 @@
           class="desc-input"
           :value="draft.ideal"
           placeholder="角色相信什么（可以留空）"
-          @input="setDraftText('ideal', $event.detail.value)"
+          @input="setDraftText('ideal', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -145,7 +145,7 @@
           class="desc-input"
           :value="draft.bond"
           placeholder="放不下的人或事（可以留空）"
-          @input="setDraftText('bond', $event.detail.value)"
+          @input="setDraftText('bond', inputValue($event))"
         />
       </view>
       <view class="desc-field">
@@ -154,7 +154,7 @@
           class="desc-input"
           :value="draft.flaw"
           placeholder="弱点或秘密（可以留空）"
-          @input="setDraftText('flaw', $event.detail.value)"
+          @input="setDraftText('flaw', inputValue($event))"
         />
       </view>
     </view>
@@ -162,6 +162,7 @@
   </view>
 </template>
 <script setup lang="ts">
+import { inputValue } from '../../utils/inputValue'
 import { computed, inject, ref } from 'vue'
 import BookSection from './BookSection.vue'
 import ChoiceGroup from './ChoiceGroup.vue'

@@ -144,7 +144,7 @@ async function save() {
     sheet.spells = [...spells.value, ...selected.value.map(({ name, level }) => ({ name, level }))]
   } else if (mode.value === 'prepare') {
     sheet.spells = spells.value.map(s => isBookSpell(s)
-      ? { ...s, note: picks.value.includes(s.name) ? preparedNote : null } : s)
+      ? { ...s, note: picks.value.includes(s.name) ? preparedNote : undefined } : s)
   } else {
     sheet.featureChoices = { ...sheet.featureChoices }
     for (const s of selected.value) sheet.featureChoices['spellMastery' + s.level + ':18'] = s.name
